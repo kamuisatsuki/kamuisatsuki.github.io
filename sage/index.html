@@ -261,6 +261,10 @@ document.addEventListener('click',e=>{
       <option value="1400x1400">キャンバス 1400×1400</option>
       <option value="1080x1350">Instagram 縦長（カルーセル推奨）1080×1350</option>
     </select>
+    <span id="ieCustomSize" class="advOnly" style="display:none;gap:.25rem;align-items:center">
+      <input type="number" id="ieCustomW" min="100" max="8000" value="1600" style="width:70px">×<input type="number" id="ieCustomH" min="100" max="8000" value="1200" style="width:70px">
+      <button id="ieCustomApply">サイズ適用</button>
+    </span>
     <span style="display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;flex:1 1 100%">
       <button id="ieZoomFit" style="white-space:nowrap" title="全体表示 (Ctrl+0)">全体</button>
       <button id="ieZoomOut" style="white-space:nowrap" title="縮小 (Ctrl+-)">−</button>
@@ -2081,6 +2085,12 @@ $('ieCanvasWrap').addEventListener('pointercancel',iePinchEnd,true);
 try{ if(sessionStorage.getItem('sage:screen')==='editor') setTimeout(()=>$('openImgEditor').click(),50); }catch(e){}
 $('openImgEditor').onclick = async ()=>{ try{sessionStorage.setItem('sage:screen','editor');}catch(e){} if(window.ieRestorePromise) await Promise.race([window.ieRestorePromise,new Promise(r=>setTimeout(r,4000))]); $('imgEditor').style.display=window.matchMedia('(min-width:761px)').matches?'grid':'flex'; if(!ie.layers.length){ $('ieTemplates').style.display='block'; ieRenderThumbs(); } ieDraw(); ieInfo(); requestAnimationFrame(ieApplyView); };
 $('ieClose').onclick = ()=>{ $('imgEditor').style.display='none'; try{sessionStorage.removeItem('sage:screen');}catch(e){} };
+$('ieCustomApply').onclick=()=>{
+  const w=Math.max(100,Math.min(8000,parseInt($('ieCustomW').value,10)||1600));
+  const h=Math.max(100,Math.min(8000,parseInt($('ieCustomH').value,10)||1200));
+  ieCanvas().width=w; ieCanvas().height=h; ie.layers.forEach(l=>{if(l.frame){l.x=0;l.y=0;l.w=w;l.h=h;}});
+  ieDraw(); ieApplyView(); ieHistCommit();
+};
 $('ieSize').addEventListener('change',()=>{
   const [w,h] = $('ieSize').value.split('x').map(Number);
   ieCanvas().width=w; ieCanvas().height=h; ie.layers.forEach(l=>{if(l.frame){l.x=0;l.y=0;l.w=w;l.h=h;}}); ieDraw(); ieApplyView(); ieHistCommit();
@@ -3456,7 +3466,7 @@ const ieAdvancedIds=['ieFontCustom','ieKerning',
   'ieShapeGrad','ieShapeGradDir','ieFontGrad','ieFontGradDir',
   'ieBgGrad','ieBg2','ieBgGradDir','ieFrameShadowMode','ieStrokeGrad','ieStrokeGradDir','ieOutlineGrad','ieOutlineGradDir',
   'ieSwapFillStroke','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike',
-  'ieBlend','ieTexture','ieTextureOpacity','ieTextureBlend','ieTextureScale','ieTextureColorOn','ieTextureColor','ieTextureImgBtn',
+  'ieCustomSize','ieBlend','ieTexture','ieTextureOpacity','ieTextureBlend','ieTextureScale','ieTextureColorOn','ieTextureColor','ieTextureImgBtn',
   'ieShapeColor2','ieFontColor2','ieOutlineColor2','ieStrokeColor2','ieGroup','ieUngroup','ieMask','ieUnmask','ieKey','ieExportPdf','ieExportPsd','ieShadowOpacity','ieGrid','ieSnap','ieGridSize'];
 function ieIsAdvanced(){ const m=$('ieMode'); return !!m&&m.value==='advanced'; }
 function ieApplyMode(){
@@ -3466,7 +3476,7 @@ function ieApplyMode(){
     const el=$(id); if(!el) return;
     // カラーコード入力は、同じlabel内のカラーピッカーまで隠さないよう入力欄だけを切り替える
     const wrap=id.endsWith('Code') ? el : (el.closest('label')||el);
-    wrap.style.display=adv?'':'none';
+    wrap.style.display=adv?(id==='ieCustomSize'?'flex':''):'none';
   });
   ieFontPanelBuilt=false;
   const custOpt=[...$('ieFont').options].find(o=>o.value==='__custom');
@@ -4335,7 +4345,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   const arrange=makeGroup(bar1,'配置・整列・レイヤー操作',false);
   const image=makeGroup(bar1,'画像',true);
   const canvas=makeGroup(bar1,'キャンバス・表示',true); canvas.parentElement.classList.add('ieCanvasGroup');
-  canvas.appendChild($('ieMode'));
+  canvas.appendChild($('ieMode')); canvas.appendChild($('ieCustomSize'));
   const canvasMq=window.matchMedia('(min-width:761px)');
   const placeCanvasGroup=()=>{ (canvasMq.matches?document.getElementById('imgEditor'):bar1).appendChild(canvas.parentElement); };
   placeCanvasGroup();
