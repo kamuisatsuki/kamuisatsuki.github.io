@@ -108,7 +108,7 @@ document.addEventListener('click',e=>{
       display:none;
       grid-template-columns:minmax(0,1fr) 380px;
       grid-template-rows:auto minmax(0,1fr) auto;
-      grid-template-areas:"header header" "canvas menu1" "footer footer";
+      grid-template-areas:"header header" "canvas menu1" "footer menu1";
     }
     #imgEditor>header{grid-area:header;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap}
     #imgEditor>header>*{flex:none}
@@ -120,6 +120,7 @@ document.addEventListener('click',e=>{
     .ieCanvasGroup .ieGroupBody{flex-wrap:wrap;align-items:center;justify-content:flex-start}
     .ieCanvasGroup .ieGroupBody>label{flex:none}
     .ieCanvasGroup .ieGroupBody>select{flex:none;width:auto}
+    .ieCanvasGroup .ieGroupBody>span{flex:none}
     .ieCanvasGroup summary{display:none}
   }
 
@@ -268,7 +269,6 @@ document.addEventListener('click',e=>{
       <button id="ieZoom100" style="white-space:nowrap" title="100%表示 (Ctrl+1)">100%</button>
       <button id="ieToolSelect" style="white-space:nowrap" title="選択ツール (V)">↖ 選択</button>
       <button id="ieHand" style="white-space:nowrap" title="手のひらツール (H／Space長押し)">✋ 手のひら</button>
-      <button id="ieToolZoom" style="white-space:nowrap" title="ズームツール (Z／Alt+クリックで縮小)">🔍 ズーム</button>
       <button id="ieShortcuts" style="white-space:nowrap" title="ショートカット一覧">⌨ ショートカット</button>
     </span>
     <label>背景 <input type="color" id="ieBg" value="#ffffff"> <input id="ieBgCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
@@ -1976,16 +1976,14 @@ $('ieCanvasWrap').addEventListener('wheel',ev=>{
 function ieHandleHit(){return Math.max(24,28/(ieView.mode==='fit'?ieView.scale:ieView.zoom));}
 function ieHandActive(){return ieView.hand||ieView.space;}
 function ieUpdateHandCursor(){
-  ieCanvas().style.cursor=ieHandActive()?'grab':(ieView.zoomTool?'zoom-in':'');
+  ieCanvas().style.cursor=ieHandActive()?'grab':(ieView.zoomTool==='out'?'zoom-out':ieView.zoomTool?'zoom-in':'');
   $('ieHand').style.outline=ieView.hand?'2px solid var(--accent)':'';
 }
-function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=(t==='zoom');
+function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=false;
   $('ieToolSelect').style.outline=t==='select'?'2px solid var(--accent)':'';
-  $('ieToolZoom').style.outline=t==='zoom'?'2px solid var(--accent)':'';
   ieUpdateHandCursor();}
 $('ieShortcuts').onclick=()=>$('ieShortcutDialog').showModal();
 $('ieToolSelect').onclick=()=>ieSetTool('select');
-$('ieToolZoom').onclick=()=>ieSetTool('zoom');
 $('ieHand').onclick=()=>ieSetTool(ieView.hand?'select':'hand');
 ieSetTool('select');
 function ieEditorActive(){ return $('imgEditor').style.display!=='none'&&$('ieTemplates').style.display!=='block'; }
@@ -1997,7 +1995,6 @@ document.addEventListener('keydown',ev=>{
   if(ev.code==='Space'&&!ev.repeat&&tag!=='button'){ieView.space=true;ieUpdateHandCursor();ev.preventDefault();}
   if((ev.key==='h'||ev.key==='H')&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ieSetTool(ieView.hand?'select':'hand');}
   if((ev.key==='v'||ev.key==='V')&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ieSetTool('select');}
-  if((ev.key==='z'||ev.key==='Z')&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ieSetTool('zoom');}
 });
 document.addEventListener('keyup',ev=>{
   if(ev.code==='Space'){ieView.space=false;ieUpdateHandCursor();}
@@ -2013,7 +2010,7 @@ $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
       return;
     }
     const cur=ieView.mode==='fit'?ieView.scale:ieView.zoom;
-    ieZoomAt(ev.clientX,ev.clientY,cur*(ev.altKey?1/1.5:1.5));
+    ieZoomAt(ev.clientX,ev.clientY,cur*(((ieView.zoomTool==='out')!==ev.altKey)?1/1.5:1.5));
     return;
   }
 },true);
@@ -2023,7 +2020,7 @@ $('ieCanvasWrap').addEventListener('pointerup',ev=>{
   if(iePinchBlock||iePointers.size>1)return;
   if(Math.hypot(ev.clientX-tap.x,ev.clientY-tap.y)>12)return;
   const cur=ieView.mode==='fit'?ieView.scale:ieView.zoom;
-  ieZoomAt(ev.clientX,ev.clientY,cur*1.5);
+  ieZoomAt(ev.clientX,ev.clientY,cur*(ieView.zoomTool==='out'?1/1.5:1.5));
 },true);
 $('ieCanvasWrap').addEventListener('pointercancel',ev=>{
   if(ieZoomTap&&ev.pointerId===ieZoomTap.id)ieZoomTap=null;
@@ -4272,7 +4269,10 @@ $('ieUnmask').onclick=ieReleaseMask;
   const arrange=makeGroup(bar1,'配置・整列・レイヤー操作',false);
   const image=makeGroup(bar1,'画像',true);
   const canvas=makeGroup(bar1,'キャンバス・表示',true); canvas.parentElement.classList.add('ieCanvasGroup');
-  if(window.matchMedia('(min-width:761px)').matches)document.getElementById('imgEditor').appendChild(canvas.parentElement);
+  const canvasMq=window.matchMedia('(min-width:761px)');
+  const placeCanvasGroup=()=>{ (canvasMq.matches?document.getElementById('imgEditor'):bar1).appendChild(canvas.parentElement); };
+  placeCanvasGroup();
+  canvasMq.addEventListener('change',placeCanvasGroup);
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
   move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
@@ -4574,7 +4574,7 @@ document.addEventListener('keydown',ev=>{
 </script>
 <dialog id="ieShortcutDialog" style="max-width:min(92vw,560px);max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
 <h3 style="margin:.2rem 0 .6rem">ショートカット一覧</h3>
-<pre style="white-space:pre-wrap;font-family:inherit;font-size:.85rem;line-height:1.7;margin:0">V 選択／H 手のひら（Space長押し）／Z ズーム（Alt+クリックで縮小）
+<pre style="white-space:pre-wrap;font-family:inherit;font-size:.85rem;line-height:1.7;margin:0">V 選択／H 手のひら（Space長押し）
 Ctrl+＋ 拡大／Ctrl+− 縮小／Ctrl+0 全体／Ctrl+1 100%
 Ctrl+ホイール カーソル中心ズーム
 Ctrl+Space+クリック ズームイン／Ctrl+Alt+Space+クリック ズームアウト
