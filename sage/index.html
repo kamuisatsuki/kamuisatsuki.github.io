@@ -86,7 +86,7 @@ document.addEventListener('click',e=>{
     #noteBody{flex:none !important;min-height:42dvh}
     #imgEditor{overflow-y:auto;-webkit-overflow-scrolling:touch}
     #imgEditor>header{position:sticky;top:0;z-index:10;flex:none}
-    .ieCanvasWrap{order:1;position:sticky;top:52px;z-index:6;flex:none !important;overflow:visible !important;background:var(--bg);border-bottom:1px solid var(--line)}
+    .ieCanvasWrap{order:1;position:sticky;top:52px;z-index:6;align-self:flex-start;width:100%;flex:none !important;overflow:visible !important;background:var(--bg);border-bottom:1px solid var(--line)}
     #ieCanvas{width:auto;max-width:100%;max-height:44dvh;height:auto}
     .ieToolbar{order:2;flex:none;position:relative;z-index:1}
     #ieTemplates{position:fixed !important;z-index:20}
@@ -98,7 +98,7 @@ document.addEventListener('click',e=>{
   /* スマホの操作ボタン（戻る／ホーム等）に最下部の項目が隠れないようにする */
   @media(max-width:760px){
     #ieMobileBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;gap:.4rem;padding:.5rem .6rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
-    #ieMobileBar button{flex:1} body.ieOpen #ieMobileBar{display:flex}
+    #ieMobileBar button{flex:1;white-space:nowrap;padding:.5rem .2rem} body.ieOpen #ieMobileBar{display:flex}
     #imgEditor{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     .noteSection{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     #ieLayers{max-height:calc(100dvh - 120px);overflow-y:auto}
@@ -298,6 +298,7 @@ document.addEventListener('click',e=>{
       <option value="f">ガイド：F型</option>
     </select>
     <button id="ieAddImg">画像を追加</button>
+    <button id="ieReplaceImg">写真を差し替え</button>
     <input type="file" id="ieImgFile" accept="image/*" multiple style="display:none">
     <button id="ieAddText">文字を追加</button>
     <select id="ieShape">
@@ -2186,10 +2187,24 @@ try{
     if(prefs.guide)$('ieGuide').value=prefs.guide;
   }
 }catch(e){}
-$('ieAddImg').onclick = ()=>$('ieImgFile').click();
+let ieReplaceTarget=-1;
+$('ieAddImg').onclick = ()=>{ieReplaceTarget=-1;$('ieImgFile').click();};
+$('ieReplaceImg').onclick = ()=>{
+  const l=ie.layers[ie.sel];
+  if(!l||l.type!=='img'){toast('差し替える写真を選択してね');return;}
+  ieReplaceTarget=ie.sel; $('ieImgFile').click();
+};
 $('ieImgFile').addEventListener('change', async ev=>{
   for(const f of ev.target.files){
     const bmp = await createImageBitmap(f);
+    if(ieReplaceTarget>=0 && ie.layers[ieReplaceTarget] && ie.layers[ieReplaceTarget].type==='img'){
+      const old=ie.layers[ieReplaceTarget];
+      const sc=Math.min(old.w/bmp.width, old.h/bmp.height);
+      ie.layers[ieReplaceTarget]={...old,bmp,crop:null,key:null,_hasAlpha:undefined,_hasAlphaKey:undefined,
+        x:Math.round(old.x+(old.w-bmp.width*sc)/2), y:Math.round(old.y+(old.h-bmp.height*sc)/2),
+        w:Math.round(bmp.width*sc), h:Math.round(bmp.height*sc)};
+      ie.sel=ieReplaceTarget; ieReplaceTarget=-1; continue;
+    }
     if(ieFrameTarget>=0 && ie.layers[ieFrameTarget] && ie.layers[ieFrameTarget].type==='frame'){
       const fr=ie.layers[ieFrameTarget];
       const sc=Math.min(fr.w/bmp.width, fr.h/bmp.height);
@@ -4467,7 +4482,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
   move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
   move(arrange,['ieAngle','ieAngleReset','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
-  move(image,['ieAddImg','ieImgFile','ieCrop','ieKey']);
+  move(image,['ieAddImg','ieReplaceImg','ieImgFile','ieCrop','ieKey']);
   move(canvas,['ieSize','ieCustomSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
   const zoomSpan=document.getElementById('ieZoomFit')?.closest('span');
   if(zoomSpan)canvas.insertBefore(zoomSpan,canvas.children[1]||null);
