@@ -10,7 +10,7 @@ window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G');
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
-  const name=b.id||b.textContent.trim().slice(0,40); if(!name)return;
+  const name=b.id||b.dataset.ga||b.getAttribute('aria-label')||(b.dataset.align?'align:'+b.dataset.align:'')||(b.dataset.distribute?'distribute:'+b.dataset.distribute:'')||(b.dataset.tpl?'template:'+b.dataset.tpl:'')||(b.dataset.mode?'colorMode:'+b.dataset.mode:'')||(b.classList.contains('cpSw')?'colorSwatch':b.textContent.trim().slice(0,40)); if(!name)return;
   gtag('event','button_click',{button_name:name});
 });
 </script>
@@ -156,9 +156,11 @@ document.addEventListener('click',e=>{
     <span class="title" title="Satsuki Article &amp; Graphic Editor">SAGE</span>
     <span style="opacity:.75">記事下書き</span>
     <span class="spacer"></span>
-    <button id="noteNew" class="primary">＋新規下書き</button>
+    <span style="font-size:.75rem;opacity:.6">下書き</span>
+    <button id="noteNew" class="primary">＋新規</button>
     <button id="noteDuplicate">複製</button>
     <button id="noteDelete">削除</button>
+    <span style="font-size:.75rem;opacity:.6">書き出し</span>
     <button id="notesBackup">全下書き保存</button>
     <button id="notesRestore">全下書き読込</button>
     <input type="file" id="notesFile" accept=".json,application/json" style="display:none">
@@ -169,7 +171,7 @@ document.addEventListener('click',e=>{
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
     <nav style="width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0">
       <div id="noteList" style="flex:1;overflow-y:auto;padding:.6rem"></div>
-      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br>© 2026 ToritenSoftwareStudio.</p>
+      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。</p>
     </nav>
     <section class="noteSection" style="flex:1;display:flex;flex-direction:column;min-width:0">
       <div style="padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
@@ -178,8 +180,9 @@ document.addEventListener('click',e=>{
         <select id="noteState"><option value="draft">下書き</option><option value="posted">投稿済み</option></select>
       </div>
       <div style="padding:.55rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
-        <button id="openImgEditor">画像エディタ</button>
-        <button id="noteImgBtn">画像を添付（複数可・自動リサイズ）</button>
+        <span style="font-size:.75rem;opacity:.6">画像</span>
+        <button id="openImgEditor">画像エディタで作る</button>
+        <button id="noteImgBtn" title="複数選ぶと結合して添付">画像を添付（リサイズ・結合）</button>
         <input type="file" id="noteImgFile" accept="image/*" multiple style="display:none">
         <select id="imgLayout">
           <option value="auto">配置：おまかせ</option>
@@ -1965,9 +1968,11 @@ $('ieShortcuts').onclick=()=>$('ieShortcutDialog').showModal();
 $('ieToolSelect').onclick=()=>ieSetTool('select');
 $('ieToolZoom').onclick=()=>ieSetTool('zoom');
 $('ieHand').onclick=()=>ieSetTool(ieView.hand?'select':'hand');
+ieSetTool('select');
 function ieEditorActive(){ return $('imgEditor').style.display!=='none'&&$('ieTemplates').style.display!=='block'; }
 document.addEventListener('keydown',ev=>{
   if(!ieEditorActive())return;
+  if($('ieShortcutDialog').open)return;
   const tag=(ev.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='textarea'||tag==='select'||ev.target.isContentEditable)return;
   if(ev.code==='Space'&&!ev.repeat&&tag!=='button'){ieView.space=true;ieUpdateHandCursor();ev.preventDefault();}
@@ -1979,14 +1984,30 @@ document.addEventListener('keyup',ev=>{
   if(ev.code==='Space'){ieView.space=false;ieUpdateHandCursor();}
 });
 window.addEventListener('blur',()=>{ieView.space=false;ieUpdateHandCursor();});
-let iePanDrag=null;
+let iePanDrag=null, ieZoomTap=null;
 $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
   if((ieView.zoomTool||(ieView.space&&(ev.ctrlKey||ev.metaKey)))&&ev.button===0){
     ev.preventDefault();ev.stopPropagation();
+    if(ev.pointerType==='touch'&&ieView.zoomTool&&!ieView.space){
+      // ピンチの1本目で跳ねないよう、タッチは離したときにズームする
+      ieZoomTap={id:ev.pointerId,x:ev.clientX,y:ev.clientY};
+      return;
+    }
     const cur=ieView.mode==='fit'?ieView.scale:ieView.zoom;
     ieZoomAt(ev.clientX,ev.clientY,cur*(ev.altKey?1/1.5:1.5));
     return;
   }
+},true);
+$('ieCanvasWrap').addEventListener('pointerup',ev=>{
+  if(!ieZoomTap||ev.pointerId!==ieZoomTap.id)return;
+  const tap=ieZoomTap; ieZoomTap=null;
+  if(iePinchBlock||iePointers.size>1)return;
+  if(Math.hypot(ev.clientX-tap.x,ev.clientY-tap.y)>12)return;
+  const cur=ieView.mode==='fit'?ieView.scale:ieView.zoom;
+  ieZoomAt(ev.clientX,ev.clientY,cur*1.5);
+},true);
+$('ieCanvasWrap').addEventListener('pointercancel',ev=>{
+  if(ieZoomTap&&ev.pointerId===ieZoomTap.id)ieZoomTap=null;
 },true);
 $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
   if(ev.target===$('ieCanvasWrap')&&ev.button===0&&!ieHandActive()){
@@ -2017,7 +2038,7 @@ $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
     iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,
              zoom:ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom,
              panX:ieView.panX,panY:ieView.panY};
-    iePinchBlock=true;
+    iePinchBlock=true; ieZoomTap=null;
     if(ie.drag&&(ie.drag.mode==='move'||ie.drag.mode==='scale'||ie.drag.mode==='scaleMulti'))ieHistCommit();
     ie.drag=null;ie.marquee=null;iePanDrag=null;ieDraw();
   }
@@ -2276,6 +2297,7 @@ function ieSwapFillStroke(){
 $('ieSwapFillStroke').onclick=ieSwapFillStroke;
 document.addEventListener('keydown',ev=>{
   if(!ieEditorActive()||ev.repeat)return;
+  if($('ieShortcutDialog').open)return;
   const tag=(ev.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='textarea'||tag==='select'||ev.target.isContentEditable)return;
   if(ev.shiftKey&&(ev.key==='X'||ev.key==='x')&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();ieSwapFillStroke();}
@@ -3090,6 +3112,7 @@ function ieOpenTextEdit(idx){
   el.addEventListener('blur',()=>ieCloseTextEdit(true));
 }
 ieCanvas().addEventListener('dblclick',ev=>{
+  if(ieView.hand||ieView.zoomTool||ieView.space)return;
   const p=iePos(ev);
   for(let i=ie.layers.length-1;i>=0;i--){
     const l=ie.layers[i],m=ieMeasure(l);
@@ -3588,6 +3611,7 @@ let ieNudgeTimer=null;
 document.addEventListener('keydown',ev=>{
   if($('imgEditor').style.display==='none') return;
   if($('ieTemplates').style.display==='block') return;
+  if($('ieShortcutDialog').open) return;
   const tag=(ev.target.tagName||'').toLowerCase();
   const typing = tag==='textarea' || tag==='select' || (tag==='input' && ['text','number','date'].includes(ev.target.type));
   const mod=ev.ctrlKey||ev.metaKey, key=ev.key.toLowerCase();
@@ -4371,7 +4395,7 @@ $('ieUnmask').onclick=ieReleaseMask;
     input.style.display='none';
     const code=document.getElementById(id+'Code'); if(code)code.style.display='none';
     const btn=document.createElement('button');
-    btn.type='button'; btn.className='ieColorBtn'; btn.title='色を選ぶ';
+    btn.type='button'; btn.className='ieColorBtn'; btn.title='色を選ぶ'; btn.dataset.ga='color:'+id;
     btn.style.background=input.value;
     input.after(btn); buttons[id]=btn;
     input.addEventListener('input',syncButtons);
@@ -4486,17 +4510,17 @@ document.addEventListener('keydown',ev=>{
 Ctrl+＋ 拡大／Ctrl+− 縮小／Ctrl+0 全体／Ctrl+1 100%
 Ctrl+ホイール カーソル中心ズーム
 Ctrl+Space+クリック ズームイン／Ctrl+Alt+Space+クリック ズームアウト
-Ctrl+Z アンドゥ／Ctrl+Shift+Z リドゥ
-Ctrl+C/V/X コピー・ペースト・切り取り／Ctrl+J 複製
-Delete 削除／Esc 選択解除／矢印 1px移動（Shiftで10px）
+Ctrl+Z アンドゥ／Ctrl+Shift+Z・Ctrl+Y リドゥ
+Ctrl+C/V/X コピー・ペースト・切り取り／Ctrl+J・Ctrl+D 複製
+Delete・Backspace 削除／Esc 選択解除／矢印 1px移動（Shiftで10px）
 Shift+X 線と塗りを入れ替え／Ctrl+S 作業ファイル保存
 Ctrl+G グループ化（Shift+Ctrl+G 解除）
 Ctrl+7 マスク作成（Ctrl+Alt+7 解除）
 Ctrl+2 ロック（Ctrl+Alt+2 全部解除）
 Ctrl+] / [ 前面・背面（Shiftで最前面・最背面）
 Shift+クリック 複数選択／Ctrl+クリック 背面選択
-Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み
-ダブルクリック 文字編集／2本指ピンチ 拡大縮小</pre>
+Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+ドラッグ コピー＋45度刻み
+ダブルクリック 文字編集／2本指ピンチ 拡大縮小＋移動／中ボタンドラッグ 画面移動</pre>
 <button onclick="document.getElementById('ieShortcutDialog').close()" style="margin-top:.7rem">閉じる</button>
 </dialog>
 </body>
