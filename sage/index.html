@@ -2150,11 +2150,14 @@ $('ieImgFile').addEventListener('change', async ev=>{
     const files=[...ev.dataTransfer.files];
     const project=files.find(f=>/\.(aged|json)$/i.test(f.name));
     if(project){
-      const dt=new DataTransfer(); dt.items.add(project);
-      $('ieProjectFile').files=dt.files;
-      $('ieProjectFile').dispatchEvent(new Event('change'));
+      try{
+        const dt=new DataTransfer(); dt.items.add(project);
+        $('ieProjectFile').files=dt.files;
+        $('ieProjectFile').dispatchEvent(new Event('change'));
+      }catch(e){ toast('このブラウザでは落として開けないから、作業ファイル読込ボタンを使ってね'); }
       return;
     }
+    if($('ieTemplates').style.display==='block'){ toast('先にテンプレートを選んでね'); return; }
     const images=files.filter(f=>f.type.startsWith('image/'));
     if(!images.length){ toast('落とせるのは画像か作業ファイル（.aged）だよ'); return; }
     const c=ieCanvas(), r=c.getBoundingClientRect();
@@ -2164,6 +2167,15 @@ $('ieImgFile').addEventListener('change', async ev=>{
     for(const f of images){
       try{
         const bmp=await createImageBitmap(f);
+        if(!bmp.width||!bmp.height)continue;
+        if(ieFrameTarget>=0&&ie.layers[ieFrameTarget]&&ie.layers[ieFrameTarget].type==='frame'){
+          const fr=ie.layers[ieFrameTarget];
+          const fsc=Math.min(fr.w/bmp.width,fr.h/bmp.height);
+          ie.layers[ieFrameTarget]={type:'img',bmp,
+            x:Math.round(fr.x+(fr.w-bmp.width*fsc)/2),y:Math.round(fr.y+(fr.h-bmp.height*fsc)/2),
+            w:Math.round(bmp.width*fsc),h:Math.round(bmp.height*fsc),angle:0};
+          ie.sel=ieFrameTarget; ieFrameTarget=-1; added++; continue;
+        }
         const sc=Math.min(1,(c.width*0.7)/bmp.width,(c.height*0.7)/bmp.height);
         const w=Math.round(bmp.width*sc), h=Math.round(bmp.height*sc);
         ie.layers.push({type:'img',bmp,
@@ -2175,8 +2187,14 @@ $('ieImgFile').addEventListener('change', async ev=>{
     else toast('画像を読めなかった');
   });
   // エディタ外に落としてもブラウザがファイルを開かないようにする
-  window.addEventListener('dragover',ev=>{ if(hasFiles(ev))ev.preventDefault(); });
-  window.addEventListener('drop',ev=>{ if(hasFiles(ev))ev.preventDefault(); });
+  const hasDrag=ev=>ev.dataTransfer&&[...ev.dataTransfer.types].some(t=>t==='Files'||t==='text/uri-list');
+  window.addEventListener('dragover',ev=>{ if(hasDrag(ev))ev.preventDefault(); });
+  window.addEventListener('drop',ev=>{
+    if(!hasDrag(ev))return;
+    ev.preventDefault();
+    // Webページから画像をドラッグした場合はファイルが来ない（URLだけ）ので案内する
+    if(!hasFiles(ev)&&ed.style.display!=='none')toast('Webの画像は直接落とせないから、一度保存してから落としてね');
+  });
 })();
 $('ieAddText').onclick = ()=>{
   ie.layers.push({type:'text', text:$('ieText').value || '文字', x:ieSnap(100), y:ieSnap(100),
