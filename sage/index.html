@@ -67,7 +67,7 @@ document.addEventListener('click',e=>{
     #tree{position:fixed;inset:0 auto 0 0;width:82vw;max-width:320px;z-index:20;transform:translateX(-105%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.25)}
     #tree.open{transform:none}
   }
-  @media(min-width:761px){#menuBtn{display:none}}
+  @media(min-width:761px){ #ieMobileBar{display:none}#menuBtn{display:none}}
   @media(max-width:760px){#noteList{width:38vw !important}}
 
   /* スマホ：画面全体を縦にスライドできるようにし、キャンバスは上部に貼り付ける */
@@ -97,6 +97,8 @@ document.addEventListener('click',e=>{
 
   /* スマホの操作ボタン（戻る／ホーム等）に最下部の項目が隠れないようにする */
   @media(max-width:760px){
+    #ieMobileBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;gap:.4rem;padding:.5rem .6rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
+    #ieMobileBar button{flex:1} body.ieOpen #ieMobileBar{display:flex}
     #imgEditor{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     .noteSection{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     #ieLayers{max-height:calc(100dvh - 120px);overflow-y:auto}
@@ -251,6 +253,10 @@ document.addEventListener('click',e=>{
     <button id="ieExportPdf" title="編集引継ぎ用ではなく、素材をレイヤーごとに分けて取り出すためのPDFです">簡易PDF</button>
     <button id="ieExportPsd" title="編集引継ぎ用ではなく、素材をレイヤーごとに分けて取り出すためのPSDです">簡易PSD</button>
   </header>
+  <div id="ieMobileBar">
+    <button id="ieMCopy">コピー</button><button id="ieMCut">カット</button><button id="ieMPaste">ペースト</button>
+    <button id="ieMDup">複製</button><button id="ieMDel">削除</button>
+  </div>
   <div class="ieToolbar" style="padding:.5rem .8rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.85rem">
     <select id="ieSize">
       <option value="800x600">キャンバス 800×600</option>
@@ -480,6 +486,13 @@ document.addEventListener('click',e=>{
     <label>グロー大きさ <input type="range" id="ieGlowSize" min="0" max="60" value="0" style="width:80px"> <span id="ieGlowSizeVal">0</span></label>
     <label>回転 <input type="range" id="ieAngle" min="-180" max="180" value="0" style="width:110px"> <span id="ieAngleVal">0°</span></label>
     <button id="ieAngleReset">角度リセット</button>
+    <span id="ieTransform" style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center">
+      <label>W <input type="number" id="ieObjW" min="1" style="width:70px"></label>
+      <button id="ieRatioLock" type="button" title="縦横比を固定">🔓</button>
+      <label>H <input type="number" id="ieObjH" min="1" style="width:70px"></label>
+      <label>シアーX <input type="number" id="ieShearX" min="-60" max="60" value="0" style="width:56px">°</label>
+      <label>シアーY <input type="number" id="ieShearY" min="-60" max="60" value="0" style="width:56px">°</label>
+    </span>
     <button id="ieFront">前面へ</button>
     <button id="ieBack">背面へ</button>
     <button id="ieDuplicate">複製</button>
@@ -1494,6 +1507,7 @@ function ieDraw(forExport){
     if(layer.clip) ieClipPath(ctx,layer.clip);
     ctx.translate(layer.x+m0.w/2, layer.y+m0.h/2);
     ctx.rotate((layer.angle||0)*Math.PI/180);
+    ctx.transform(1,Math.tan((layer.shearY||0)*Math.PI/180),Math.tan((layer.shearX||0)*Math.PI/180),1,0,0);
     ctx.scale(layer.flipX?-1:1, layer.flipY?-1:1);
     ctx.translate(-(layer.x+m0.w/2), -(layer.y+m0.h/2));
     if(layer.shadow && !(layer.type==='text'&&layer.outline) && layer.type!=='frame' && (!layer.frame || (layer.frameShadowMode||'outer')==='outer')){
@@ -2099,8 +2113,8 @@ const iePinchEnd=ev=>{
 $('ieCanvasWrap').addEventListener('pointerup',iePinchEnd,true);
 $('ieCanvasWrap').addEventListener('pointercancel',iePinchEnd,true);
 try{ if(sessionStorage.getItem('sage:screen')==='editor') setTimeout(()=>$('openImgEditor').click(),50); }catch(e){}
-$('openImgEditor').onclick = async ()=>{ try{sessionStorage.setItem('sage:screen','editor');}catch(e){} if(window.ieRestorePromise) await Promise.race([window.ieRestorePromise,new Promise(r=>setTimeout(r,4000))]); $('imgEditor').style.display=window.matchMedia('(min-width:761px)').matches?'grid':'flex'; if(!ie.layers.length){ $('ieTemplates').style.display='block'; ieRenderThumbs(); } ieDraw(); ieInfo(); requestAnimationFrame(ieApplyView); };
-$('ieClose').onclick = ()=>{ $('imgEditor').style.display='none'; try{sessionStorage.removeItem('sage:screen');}catch(e){} };
+$('openImgEditor').onclick = async ()=>{ try{sessionStorage.setItem('sage:screen','editor');}catch(e){} document.body.classList.add('ieOpen'); if(window.ieRestorePromise) await Promise.race([window.ieRestorePromise,new Promise(r=>setTimeout(r,4000))]); $('imgEditor').style.display=window.matchMedia('(min-width:761px)').matches?'grid':'flex'; if(!ie.layers.length){ $('ieTemplates').style.display='block'; ieRenderThumbs(); } ieDraw(); ieInfo(); requestAnimationFrame(ieApplyView); };
+$('ieClose').onclick = ()=>{ $('imgEditor').style.display='none'; try{sessionStorage.removeItem('sage:screen');}catch(e){} document.body.classList.remove('ieOpen'); };
 $('ieCustomApply').onclick=()=>{
   const w=Math.max(100,Math.min(8000,parseInt($('ieCustomW').value,10)||1600));
   const h=Math.max(100,Math.min(8000,parseInt($('ieCustomH').value,10)||1200));
@@ -2276,6 +2290,22 @@ $('ieOutlineGradDir').addEventListener('change',()=>{ ieSelected().forEach(i=>{c
 $('ieStrokeGrad').addEventListener('change',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='shape')l.strokeGrad=$('ieStrokeGrad').checked;}); ieDraw(); });
 $('ieStrokeColor2').addEventListener('input',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='shape'){l.strokeColor2=$('ieStrokeColor2').value;l.strokeGradStops=null;}}); ieDraw(); });
 $('ieStrokeGradDir').addEventListener('change',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='shape')l.strokeGradDir=$('ieStrokeGradDir').value;}); ieDraw(); });
+let ieRatioLocked=false;
+$('ieRatioLock').onclick=()=>{ieRatioLocked=!ieRatioLocked;$('ieRatioLock').textContent=ieRatioLocked?'🔒':'🔓';};
+function ieSyncTransform(){const l=ie.layers[ie.sel];if(!l)return;const m=ieMeasure(l);
+  if(document.activeElement!==$('ieObjW'))$('ieObjW').value=Math.round(m.w);
+  if(document.activeElement!==$('ieObjH'))$('ieObjH').value=Math.round(m.h);
+  if(document.activeElement!==$('ieShearX'))$('ieShearX').value=l.shearX||0;
+  if(document.activeElement!==$('ieShearY'))$('ieShearY').value=l.shearY||0;}
+[['ieObjW','w'],['ieObjH','h']].forEach(([id,key])=>{$(id).addEventListener('change',()=>{
+  const l=ie.layers[ie.sel];if(!l)return;const m=ieMeasure(l);const v=Math.max(1,parseFloat($(id).value)||m[key]);
+  const ratio=v/m[key];
+  if(l.type==='text'){l.size=Math.max(8,(l.size||100)*(key==='h'?ratio:ratio));}
+  else{l[key]=v;if(ieRatioLocked)l[key==='w'?'h':'w']=Math.round(m[key==='w'?'h':'w']*ratio);}
+  ieDraw();ieInfo();ieHistCommit();});});
+[['ieShearX','shearX'],['ieShearY','shearY']].forEach(([id,key])=>{$(id).addEventListener('change',()=>{
+  ieSelected().forEach(idx=>{ie.layers[idx][key]=Math.max(-60,Math.min(60,parseFloat($(id).value)||0));});
+  ieDraw();ieHistCommit();});});
 $('ieAngle').addEventListener('input',()=>{
   const a=parseInt($('ieAngle').value,10);
   ieSelected().forEach(i=>{if(ie.layers[i])ie.layers[i].angle=a;});
@@ -3403,6 +3433,11 @@ function iePasteClipboard(){
   return true;
 }
 $('ieCopy').onclick=ieCopySelected;
+$('ieMCopy').onclick=ieCopySelected;
+$('ieMCut').onclick=()=>{if(ieCopySelected())$('ieDelete').click();};
+$('ieMPaste').onclick=()=>{if(!iePasteClipboard())toast('コピーした要素がないよ');};
+$('ieMDup').onclick=()=>$('ieDuplicate').click();
+$('ieMDel').onclick=()=>$('ieDelete').click();
 $('iePaste').onclick=()=>{ if(!iePasteClipboard())toast('コピーした要素がないよ'); };
 $('ieDuplicate').onclick=()=>{
   const targets=ieSelected(); if(!targets.length)return;
