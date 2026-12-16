@@ -4465,9 +4465,9 @@ $('ieUnmask').onclick=ieReleaseMask;
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
   move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
-  move(effect,['ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
+  move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
   move(arrange,['ieAngle','ieAngleReset','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
-  move(image,['ieAddImg','ieImgFile','ieCrop','ieKey','iePhotoBorder','iePhotoBorderW','iePhotoBorderColor']);
+  move(image,['ieAddImg','ieImgFile','ieCrop','ieKey']);
   move(canvas,['ieSize','ieCustomSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
   const zoomSpan=document.getElementById('ieZoomFit')?.closest('span');
   if(zoomSpan)canvas.insertBefore(zoomSpan,canvas.children[1]||null);
