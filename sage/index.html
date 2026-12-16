@@ -590,8 +590,8 @@ document.addEventListener('click',e=>{
   <div id="ieLayerList" style="display:flex;flex-direction:column;gap:.3rem;max-height:52vh;overflow:auto"></div>
   <small style="color:var(--muted)">上が前面。タップで選択、目で表示切替、↑↓で順序変更。</small>
 </div>
-<div class="ieCanvasWrap" id="ieCanvasWrap" style="flex:1;min-height:0;overflow:auto;display:flex;padding:.7rem;box-sizing:border-box">
-    <canvas id="ieCanvas" width="1600" height="1200" style="margin:auto;flex:none;height:auto;background:#fff;font-synthesis:none;box-shadow:0 2px 18px rgba(0,0,0,.18);touch-action:none"></canvas>
+<div class="ieCanvasWrap" id="ieCanvasWrap" style="position:relative;flex:1;min-height:0;overflow:auto;display:flex;padding:.7rem;box-sizing:border-box">
+    <canvas id="ieOverlay" style="position:absolute;inset:0;pointer-events:none;z-index:3"></canvas><canvas id="ieCanvas" width="1600" height="1200" style="margin:auto;flex:none;height:auto;background:#fff;font-synthesis:none;box-shadow:0 2px 18px rgba(0,0,0,.18);touch-action:none"></canvas>
   </div>
 </div>
 <div id="toast"></div>
@@ -1074,6 +1074,7 @@ function ieApplyView(){
   c.style.width=Math.max(80,Math.round(c.width*scale))+'px';
   c.style.transform='translate('+ieView.panX+'px,'+ieView.panY+'px)';
   $('ieZoomVal').textContent=Math.round(scale*100)+'%';
+  if(typeof ieDrawOverlay==='function')requestAnimationFrame(ieDrawOverlay);
 }
 function ieSetZoom(z){
   ieView.mode='manual';
@@ -1902,6 +1903,35 @@ function ieDraw(forExport){
     ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h);
     ctx.restore();
   }
+  ieDrawOverlay();
+}
+function ieDrawOverlay(){
+  const ov=$('ieOverlay'),wrap=$('ieCanvasWrap'),c=ieCanvas(); if(!ov||!wrap)return;
+  const wr=wrap.getBoundingClientRect(),cr=c.getBoundingClientRect();
+  ov.width=wrap.clientWidth; ov.height=wrap.clientHeight;
+  const ctx=ov.getContext('2d'); ctx.clearRect(0,0,ov.width,ov.height);
+  const sx=cr.width/c.width, sy=cr.height/c.height, ox=cr.left-wr.left, oy=cr.top-wr.top;
+  const X=v=>ox+v*sx, Y=v=>oy+v*sy;
+  ieSelected().forEach(idx=>{
+    const l=ie.layers[idx],m=ieMeasure(l); if(!l||!m)return;
+    ctx.save();
+    ctx.translate(X(l.x+m.w/2),Y(l.y+m.h/2)); ctx.rotate((l.angle||0)*Math.PI/180); ctx.translate(-X(l.x+m.w/2),-Y(l.y+m.h/2));
+    ctx.strokeStyle='#a63d2f'; ctx.lineWidth=2;
+    ctx.strokeRect(X(l.x),Y(l.y),m.w*sx,m.h*sy);
+    if(ieSelected().length===1&&!l.frame){ctx.fillStyle='#a63d2f';
+      [[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([fx,fy])=>{
+        ctx.beginPath();ctx.arc(X(l.x+m.w*fx),Y(l.y+m.h*fy),7,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle='#a63d2f';});}
+    ctx.restore();
+  });
+  if(ieSelected().length>1){const b=ieSelectionBounds(); if(b){
+    ctx.strokeStyle='#315f8a';ctx.lineWidth=2;ctx.setLineDash([6,4]);
+    ctx.strokeRect(X(b.x),Y(b.y),b.w*sx,b.h*sy);ctx.setLineDash([]);
+    ctx.fillStyle='#315f8a';
+    [[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([fx,fy])=>{
+      ctx.beginPath();ctx.arc(X(b.x+b.w*fx),Y(b.y+b.h*fy),7,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle='#315f8a';});
+  }}
 }
 function ieInfo(){
   if(typeof ieRenderLayers==='function' && $('ieLayers') && $('ieLayers').style.display!=='none') ieRenderLayers();
@@ -2036,7 +2066,7 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
   if(!iePanDrag)return;
   ieView.panX=iePanDrag.panX+(ev.clientX-iePanDrag.x);
   ieView.panY=iePanDrag.panY+(ev.clientY-iePanDrag.y);
-  ieCanvas().style.transform='translate('+ieView.panX+'px,'+ieView.panY+'px)';
+  ieCanvas().style.transform='translate('+ieView.panX+'px,'+ieView.panY+'px)'; if(typeof ieDrawOverlay==='function')ieDrawOverlay();
 },true);
 const iePanEnd=()=>{if(iePanDrag){iePanDrag=null;ieUpdateHandCursor();}};
 $('ieCanvasWrap').addEventListener('pointerup',iePanEnd,true);
