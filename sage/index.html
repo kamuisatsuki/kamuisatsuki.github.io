@@ -2130,6 +2130,54 @@ $('ieImgFile').addEventListener('change', async ev=>{
   }
   ev.target.value=''; ieDraw(); ieInfo(); ieHistCommit();
 });
+// --- ファイルのドラッグ＆ドロップ ---
+// 画像は落とした位置を中心に追加、.aged/.jsonは作業ファイルとして読み込む
+(function ieFileDrop(){
+  const ed=$('imgEditor');
+  const hasFiles=ev=>ev.dataTransfer&&[...ev.dataTransfer.types].includes('Files');
+  ed.addEventListener('dragover',ev=>{
+    if(!hasFiles(ev))return;
+    ev.preventDefault(); ev.dataTransfer.dropEffect='copy';
+    ed.style.outline='3px dashed var(--accent)'; ed.style.outlineOffset='-6px';
+  });
+  ed.addEventListener('dragleave',ev=>{
+    if(ev.relatedTarget&&ed.contains(ev.relatedTarget))return;
+    ed.style.outline=''; ed.style.outlineOffset='';
+  });
+  ed.addEventListener('drop',async ev=>{
+    if(!hasFiles(ev))return;
+    ev.preventDefault(); ed.style.outline=''; ed.style.outlineOffset='';
+    const files=[...ev.dataTransfer.files];
+    const project=files.find(f=>/\.(aged|json)$/i.test(f.name));
+    if(project){
+      const dt=new DataTransfer(); dt.items.add(project);
+      $('ieProjectFile').files=dt.files;
+      $('ieProjectFile').dispatchEvent(new Event('change'));
+      return;
+    }
+    const images=files.filter(f=>f.type.startsWith('image/'));
+    if(!images.length){ toast('落とせるのは画像か作業ファイル（.aged）だよ'); return; }
+    const c=ieCanvas(), r=c.getBoundingClientRect();
+    const cx=Math.max(0,Math.min(c.width,(ev.clientX-r.left)*c.width/r.width));
+    const cy=Math.max(0,Math.min(c.height,(ev.clientY-r.top)*c.height/r.height));
+    let added=0;
+    for(const f of images){
+      try{
+        const bmp=await createImageBitmap(f);
+        const sc=Math.min(1,(c.width*0.7)/bmp.width,(c.height*0.7)/bmp.height);
+        const w=Math.round(bmp.width*sc), h=Math.round(bmp.height*sc);
+        ie.layers.push({type:'img',bmp,
+          x:ieSnap(cx-w/2+added*24), y:ieSnap(cy-h/2+added*24), w, h});
+        ie.sel=ie.layers.length-1; added++;
+      }catch(e){}
+    }
+    if(added){ ieDraw(); ieInfo(); ieHistCommit(); toast('画像を追加したよ'); }
+    else toast('画像を読めなかった');
+  });
+  // エディタ外に落としてもブラウザがファイルを開かないようにする
+  window.addEventListener('dragover',ev=>{ if(hasFiles(ev))ev.preventDefault(); });
+  window.addEventListener('drop',ev=>{ if(hasFiles(ev))ev.preventDefault(); });
+})();
 $('ieAddText').onclick = ()=>{
   ie.layers.push({type:'text', text:$('ieText').value || '文字', x:ieSnap(100), y:ieSnap(100),
     size:parseInt($('ieFontSize').value,10), color:$('ieFontColor').value,
