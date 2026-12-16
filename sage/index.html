@@ -117,6 +117,10 @@ document.addEventListener('click',e=>{
     #imgEditor>.ieToolbar:nth-child(3){grid-area:menu2;border-top:1px solid var(--line)}
     #imgEditor>.ieCanvasWrap{grid-area:canvas;min-height:0;min-width:0}
     .ieCanvasGroup{grid-area:footer;border-top:1px solid var(--line);border-radius:0}
+    .ieCanvasGroup .ieGroupBody{flex-wrap:nowrap;overflow-x:auto;align-items:center}
+    .ieCanvasGroup .ieGroupBody>label{flex:none}
+    .ieCanvasGroup .ieGroupBody>select{flex:none;width:auto}
+    .ieCanvasGroup summary{display:none}
   }
 
 .ieGroup{flex:1 1 100%;border:1px solid var(--line);border-radius:10px;padding:.45rem .6rem;background:var(--bg)}
