@@ -1485,6 +1485,7 @@ function ieClipPath(ctx,clip){
 }
 function ieDraw(forExport){
   const c = ieCanvas(), ctx = c.getContext('2d');
+  ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0;
   ctx.clearRect(0,0,c.width,c.height);
   if(!$('ieTransparent').checked){ ctx.fillStyle = $('ieBgGrad').checked ? ieGradient(ctx,0,0,c.width,c.height,$('ieBg').value,$('ieBg2').value,$('ieBgGradDir').value) : $('ieBg').value; ctx.fillRect(0,0,c.width,c.height); }
   const drawnGroupOutlines=new Set();
@@ -1537,7 +1538,8 @@ function ieDraw(forExport){
     ctx.globalCompositeOperation=layer.blend||'source-over';
     if(layer.type!=='shape') ctx.globalAlpha=(layer.opacity==null?100:layer.opacity)/100;
     if(layer.type === 'img'){
-      if(layer.photoBorder){
+      if(!layer.bmp){ /* 画像データがないレイヤーは枠だけ描く */ ctx.fillStyle='#ffffff'; ctx.fillRect(layer.x,layer.y,layer.w,layer.h); }
+      else if(layer.photoBorder){
         const bw=layer.photoBorderW||28;
         const src0=ieKeyedCanvas(layer);
         // 透過があるか判定（キャッシュ）
@@ -1565,8 +1567,9 @@ function ieDraw(forExport){
         ctx.restore();
         ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0;
       }
-      const src=ieKeyedCanvas(layer);
-      if(layer.crop) ctx.drawImage(src, layer.crop.x*layer.bmp.width, layer.crop.y*layer.bmp.height,
+      const src=layer.bmp?ieKeyedCanvas(layer):null;
+      if(!src){}
+      else if(layer.crop) ctx.drawImage(src, layer.crop.x*layer.bmp.width, layer.crop.y*layer.bmp.height,
         layer.crop.w*layer.bmp.width, layer.crop.h*layer.bmp.height, layer.x, layer.y, layer.w, layer.h);
       else ctx.drawImage(src, layer.x, layer.y, layer.w, layer.h);
     }
@@ -2207,7 +2210,7 @@ $('ieImgFile').addEventListener('change', async ev=>{
     if(ieReplaceTarget>=0 && ie.layers[ieReplaceTarget] && ie.layers[ieReplaceTarget].type==='img'){
       const old=ie.layers[ieReplaceTarget];
       const sc=Math.min(old.w/bmp.width, old.h/bmp.height);
-      ie.layers[ieReplaceTarget]={...old,bmp,crop:null,key:null,_hasAlpha:undefined,_hasAlphaKey:undefined,
+      ie.layers[ieReplaceTarget]={...old,bmp,crop:null,key:null,_blob:undefined,_dataUrlCache:undefined,_keyCanvas:undefined,_keySig:undefined,_hasAlpha:undefined,_hasAlphaKey:undefined,
         x:Math.round(old.x+(old.w-bmp.width*sc)/2), y:Math.round(old.y+(old.h-bmp.height*sc)/2),
         w:Math.round(bmp.width*sc), h:Math.round(bmp.height*sc)};
       ie.sel=ieReplaceTarget; ieReplaceTarget=-1; continue;
