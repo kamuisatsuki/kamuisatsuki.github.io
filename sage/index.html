@@ -599,7 +599,15 @@ function applyDark(dark){
   $('darkBtn').textContent=dark?'☾':'☀';
   $('darkBtn').setAttribute('aria-pressed',dark);
 }
-try{ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist(); }catch(e){}
+try{ if(!localStorage.getItem('sage:migrated')){
+  ['darkMode','editorMockNotes','iePrefs','ieGridFineMigrated','ieMode','ieWorkFallback','ieRecentColors'].forEach(k=>{
+    const v=localStorage.getItem(k);
+    if(v!=null&&localStorage.getItem('sage:'+k)==null)localStorage.setItem('sage:'+k,v);
+    if(v!=null)localStorage.removeItem(k);
+  });
+  localStorage.setItem('sage:migrated','1');
+}}catch(e){}
+document.addEventListener('click',()=>{try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}},{once:true});
 try{ applyDark((localStorage.getItem('sage:darkMode')??(localStorage.getItem('sage:darkMode')??localStorage.getItem('darkMode')))==='1'); }catch(e){}
 $('darkBtn').onclick=()=>{
   const dark=!document.body.classList.contains('dark');
@@ -3415,6 +3423,22 @@ let ieRestorePending=true, ieRestoreEdited=false;
 },true));
 function ieDb(){
   return new Promise((res,rej)=>{
+    if(!window.__sageDbMigrated){window.__sageDbMigrated=true;
+      try{ const old=indexedDB.open('noteImageEditor',1);
+        old.onsuccess=()=>{ try{ const odb=old.result;
+          if(odb.objectStoreNames.contains('kv')){
+            const tx=odb.transaction('kv','readonly'); const st=tx.objectStore('kv');
+            const keysReq=st.getAllKeys(); const valsReq=st.getAll();
+            valsReq.onsuccess=()=>{ try{ const nreq=indexedDB.open('sageNoteImageEditor',1);
+              nreq.onupgradeneeded=()=>{if(!nreq.result.objectStoreNames.contains('kv'))nreq.result.createObjectStore('kv');};
+              nreq.onsuccess=()=>{ try{ const ntx=nreq.result.transaction('kv','readwrite'); const nst=ntx.objectStore('kv');
+                keysReq.result.forEach((k,i)=>{ const g=nst.get(k); g.onsuccess=()=>{if(g.result===undefined)nst.put(valsReq.result[i],k);}; });
+              }catch(e){} };
+            }catch(e){} };
+          }
+        }catch(e){} };
+      }catch(e){}
+    }
     const req=indexedDB.open('sageNoteImageEditor',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('kv');
     req.onsuccess=()=>res(req.result);
@@ -3573,7 +3597,7 @@ $('ieTplBtn').onclick=async()=>{
   ie.layers=[]; ie.sel=-1; ie.selSet.clear();
   ieHist.stack=[]; ieHist.index=-1;
   try{ await ieDbSet('work',null); }catch(e){}
-  try{ localStorage.removeItem('ieWorkFallback'); }catch(e){}
+  try{ localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback'); }catch(e){}
   $('ieSaveState').textContent='';
   $('ieTemplates').style.display='block'; ieRenderThumbs();
   ieDraw(); ieInfo(); ieHistCommit();
@@ -3598,7 +3622,7 @@ $('ieRestorePrev').onclick=async()=>{
     if(!confirm('今の作業を、退避した作業に置き換える？'))return;
     ieSaveReady=false; clearTimeout(ieSaveTimer);
     try{ const cur=await ieDbGet('work'); if(cur&&cur.layers&&cur.layers.length){await ieDbSet('workPrev:'+Date.now(),cur); await iePrunePrev();} }catch(e){}
-    try{localStorage.removeItem('ieWorkFallback');}catch(e){}
+    try{localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback');}catch(e){}
     prev.savedAt=Date.now();
     await ieDbSet('work',prev);
     location.reload();
