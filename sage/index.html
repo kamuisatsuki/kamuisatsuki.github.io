@@ -250,16 +250,16 @@ document.addEventListener('click',e=>{
       <option value="1400x1400">キャンバス 1400×1400</option>
       <option value="1080x1350">Instagram 縦長（カルーセル推奨）1080×1350</option>
     </select>
-    <span style="display:inline-flex;gap:.25rem;align-items:center">
-      <button id="ieZoomFit" title="全体表示 (Ctrl+0)">全体</button>
-      <button id="ieZoomOut" title="縮小 (Ctrl+-)">−</button>
+    <span style="display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;flex:1 1 100%">
+      <button id="ieZoomFit" style="white-space:nowrap" title="全体表示 (Ctrl+0)">全体</button>
+      <button id="ieZoomOut" style="white-space:nowrap" title="縮小 (Ctrl+-)">−</button>
       <span id="ieZoomVal" style="min-width:3.2em;text-align:center">全体</span>
-      <button id="ieZoomIn" title="拡大 (Ctrl++)">＋</button>
-      <button id="ieZoom100" title="100%表示 (Ctrl+1)">100%</button>
-      <button id="ieToolSelect" title="選択ツール (V)">↖ 選択</button>
-      <button id="ieHand" title="手のひらツール (H／Space長押し)">✋ 手のひら</button>
-      <button id="ieToolZoom" title="ズームツール (Z／Alt+クリックで縮小)">🔍 ズーム</button>
-      <button id="ieShortcuts" title="ショートカット一覧">⌨ 一覧</button>
+      <button id="ieZoomIn" style="white-space:nowrap" title="拡大 (Ctrl++)">＋</button>
+      <button id="ieZoom100" style="white-space:nowrap" title="100%表示 (Ctrl+1)">100%</button>
+      <button id="ieToolSelect" style="white-space:nowrap" title="選択ツール (V)">↖ 選択</button>
+      <button id="ieHand" style="white-space:nowrap" title="手のひらツール (H／Space長押し)">✋ 手のひら</button>
+      <button id="ieToolZoom" style="white-space:nowrap" title="ズームツール (Z／Alt+クリックで縮小)">🔍 ズーム</button>
+      <button id="ieShortcuts" style="white-space:nowrap" title="ショートカット一覧">⌨ ショートカット</button>
     </span>
     <label>背景 <input type="color" id="ieBg" value="#ffffff"> <input id="ieBgCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label><input type="checkbox" id="ieBgGrad"> 背景グラデ</label>
