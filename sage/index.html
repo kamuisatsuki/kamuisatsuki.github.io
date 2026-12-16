@@ -311,6 +311,11 @@ document.addEventListener('click',e=>{
       <option value="stripes">図形：ストライプ</option>
       <option value="star">図形：星</option>
       <option value="heart">図形：ハート</option>
+      <optgroup label="グラフ（アドバンス）" id="ieChartGroup">
+        <option value="chart-bar">グラフ：棒</option>
+        <option value="chart-line">グラフ：折れ線</option>
+        <option value="chart-pie">グラフ：円</option>
+      </optgroup>
       <optgroup label="装飾">
         <option value="sparkle">装飾：キラ</option>
         <option value="note">装飾：音符</option>
@@ -349,6 +354,10 @@ document.addEventListener('click',e=>{
       </optgroup>
     </select>
     <button id="ieAddShape">図形を追加</button>
+    <label id="ieChartDataWrap">グラフのデータ（1行に「名前,数値」）
+      <textarea id="ieChartData" rows="5" style="width:100%;box-sizing:border-box">A,30
+B,50
+C,20</textarea></label>
     <label>図形色 <input type="color" id="ieShapeColor" value="#a63d2f"> <input id="ieShapeColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label>枠の太さ <input type="range" id="ieFrameWidth" min="0" max="160" value="24" style="width:90px"> <span id="ieFrameWidthVal">24px</span></label>
     <label>枠の余白 <input type="range" id="ieFrameInset" min="0" max="160" value="28" style="width:90px"> <span id="ieFrameInsetVal">28px</span></label>
@@ -1553,13 +1562,26 @@ function ieDraw(forExport){
         ctx.save();
         if(layer._hasAlpha){
           // 輪郭に沿ったフチ：シルエットをフチ色に染めて円周方向にずらして重ねる
-          const sil=document.createElement('canvas');sil.width=src0.width;sil.height=src0.height;
-          const sx2=sil.getContext('2d');sx2.drawImage(src0,0,0);
-          sx2.globalCompositeOperation='source-in';sx2.fillStyle=layer.photoBorderColor||'#ffffff';sx2.fillRect(0,0,sil.width,sil.height);
-          const steps=Math.max(12,Math.min(48,Math.round(bw/2)));
-          for(let i=0;i<steps;i++){const a2=i/steps*Math.PI*2;
-            ctx.drawImage(sil,layer.x+Math.cos(a2)*bw,layer.y+Math.sin(a2)*bw,layer.w,layer.h);}
-          ctx.drawImage(sil,layer.x,layer.y,layer.w,layer.h);
+          const bkey=[layer.photoBorderColor||'#ffffff',bw,layer.w,layer.h,src0.width,src0.height,JSON.stringify(layer.key||null)].join('|');
+          if(!(layer._borderCanvas instanceof HTMLCanvasElement)||layer._borderKey!==bkey){
+            const silKey=[layer.photoBorderColor||'#ffffff',src0.width,src0.height,JSON.stringify(layer.key||null)].join('|');
+            if(!(layer._silCanvas instanceof HTMLCanvasElement)||layer._silKey!==silKey){
+              const sil=document.createElement('canvas');sil.width=src0.width;sil.height=src0.height;
+              const sx2=sil.getContext('2d');sx2.drawImage(src0,0,0);
+              sx2.globalCompositeOperation='source-in';sx2.fillStyle=layer.photoBorderColor||'#ffffff';sx2.fillRect(0,0,sil.width,sil.height);
+              layer._silCanvas=sil;layer._silKey=silKey;
+            }
+            const sil=layer._silCanvas;
+            const bc=document.createElement('canvas');
+            bc.width=layer.w+bw*2;bc.height=layer.h+bw*2;
+            const bx=bc.getContext('2d');
+            const steps=Math.max(12,Math.min(48,Math.round(bw/2)));
+            for(let i=0;i<steps;i++){const a2=i/steps*Math.PI*2;
+              bx.drawImage(sil,bw+Math.cos(a2)*bw,bw+Math.sin(a2)*bw,layer.w,layer.h);}
+            bx.drawImage(sil,bw,bw,layer.w,layer.h);
+            layer._borderCanvas=bc;layer._borderKey=bkey;
+          }
+          ctx.drawImage(layer._borderCanvas,layer.x-bw,layer.y-bw);
         }else{
           ctx.fillStyle=layer.photoBorderColor||'#ffffff';
           ctx.fillRect(layer.x-bw,layer.y-bw,layer.w+bw*2,layer.h+bw*2);
@@ -1596,7 +1618,64 @@ function ieDraw(forExport){
       const iePaintNorm=(()=>{const keep=ctx.fillStyle;ctx.fillStyle=paint;const v=ctx.fillStyle;ctx.fillStyle=keep;return v;})();
       if(ieDecoStroke)ctx.fill=(...a)=>{ieOrigFill(...a);if(ctx.fillStyle===iePaintNorm)ieStrokeShape();};
       try{
-      if(layer.shape==='rect'){ ctx.beginPath(); ctx.rect(x,y,w,h); ctx.fill(); ieStrokeShape(); }
+      if(layer.shape&&layer.shape.startsWith('chart-')){
+        const rows=String(layer.chartData||'').split('\n').map(t=>t.trim()).filter(Boolean).map(t=>{
+          const i=t.lastIndexOf(','); const name=i>=0?t.slice(0,i):t; const v=parseFloat(i>=0?t.slice(i+1):t);
+          return {name:name||'',v:isFinite(v)?v:0};
+        }).filter(r=>r.v!==0||r.name);
+        const cols=['#a63d2f','#315f8a','#3d7a4a','#c98a2d','#7a4a8a','#2d8a8a','#8a2d5a','#5a6b2d'];
+        const fs=Math.max(20,Math.min(w,h)*0.055);
+        ctx.font='700 '+fs+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        if(layer.shape==='chart-pie'){
+          const total=rows.reduce((a,r)=>a+Math.max(0,r.v),0)||1;
+          let a0=-Math.PI/2; const cx=x+w/2,cy=y+h/2,r=Math.min(w,h)/2*0.92;
+          rows.forEach((row,i)=>{
+            const a1=a0+Math.max(0,row.v)/total*Math.PI*2;
+            ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a0,a1);ctx.closePath();
+            ctx.fillStyle=cols[i%cols.length];ctx.fill();
+            ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(2,r*0.02);ctx.stroke();
+            const am=(a0+a1)/2;
+            ctx.fillStyle='#ffffff';
+            ctx.fillText(row.name+' '+row.v,cx+Math.cos(am)*r*0.62,cy+Math.sin(am)*r*0.62);
+            a0=a1;
+          });
+        }else{
+          const max=Math.max(...rows.map(r=>Math.max(0,r.v)),1);
+          const padL=w*0.08,padB=h*0.14,padT=h*0.12;
+          const gw=w-padL*1.4,gh=h-padB-padT,base=y+padT+gh;
+          ctx.strokeStyle='#999999';ctx.lineWidth=2;
+          ctx.beginPath();ctx.moveTo(x+padL,base);ctx.lineTo(x+padL+gw,base);ctx.stroke();
+          const slot=gw/Math.max(rows.length,1);
+          if(layer.shape==='chart-bar'){
+            rows.forEach((row,i)=>{
+              const bh=gh*Math.max(0,row.v)/max,bw=slot*0.62,bx=x+padL+slot*i+(slot-bw)/2;
+              ctx.fillStyle=cols[i%cols.length];
+              ctx.fillRect(bx,base-bh,bw,bh);
+              ctx.fillStyle='#2b2723';
+              ctx.fillText(String(row.v),bx+bw/2,base-bh-fs*0.7);
+              ctx.fillText(row.name,bx+bw/2,base+fs*0.9);
+            });
+          }else{
+            ctx.strokeStyle=layer.color||'#a63d2f';ctx.lineWidth=Math.max(3,h*0.012);ctx.lineJoin='round';
+            ctx.beginPath();
+            rows.forEach((row,i)=>{
+              const px=x+padL+slot*(i+0.5),py=base-gh*Math.max(0,row.v)/max;
+              i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+            });
+            ctx.stroke();
+            rows.forEach((row,i)=>{
+              const px=x+padL+slot*(i+0.5),py=base-gh*Math.max(0,row.v)/max;
+              ctx.beginPath();ctx.arc(px,py,Math.max(5,h*0.016),0,Math.PI*2);
+              ctx.fillStyle=layer.color||'#a63d2f';ctx.fill();
+              ctx.fillStyle='#2b2723';
+              ctx.fillText(String(row.v),px,py-fs*0.9);
+              ctx.fillText(row.name,px,base+fs*0.9);
+            });
+          }
+        }
+        ctx.textAlign='left';ctx.textBaseline='alphabetic';
+      }
+      else if(layer.shape==='rect'){ ctx.beginPath(); ctx.rect(x,y,w,h); ctx.fill(); ieStrokeShape(); }
       else if(layer.shape==='round'){ ctx.beginPath(); ctx.roundRect(x,y,w,h,Math.min(w,h)*0.18); ctx.fill(); ieStrokeShape(); }
       else if(layer.shape==='circle'){ ctx.beginPath(); ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2); ctx.fill(); ieStrokeShape(); }
       else if(layer.shape==='triangle'){ ctx.beginPath(); ctx.moveTo(x+w/2,y); ctx.lineTo(x+w,y+h); ctx.lineTo(x,y+h); ctx.closePath(); ctx.fill(); ieStrokeShape(); }
@@ -1937,9 +2016,9 @@ function ieDrawOverlay(){
   const ov=$('ieOverlay'),wrap=$('ieCanvasWrap'),c=ieCanvas(); if(!ov||!wrap)return;
   const wr=wrap.getBoundingClientRect(),cr=c.getBoundingClientRect();
   ov.style.left=wrap.scrollLeft+'px'; ov.style.top=wrap.scrollTop+'px';
-  ov.width=wrap.clientWidth; ov.height=wrap.clientHeight;
+  const dpr=window.devicePixelRatio||1; ov.width=wrap.clientWidth*dpr; ov.height=wrap.clientHeight*dpr;
   ov.style.width=wrap.clientWidth+'px'; ov.style.height=wrap.clientHeight+'px';
-  const ctx=ov.getContext('2d'); ctx.clearRect(0,0,ov.width,ov.height);
+  const ctx=ov.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,wrap.clientWidth,wrap.clientHeight);
   const sx=cr.width/c.width, sy=cr.height/c.height, ox=cr.left-wr.left, oy=cr.top-wr.top;
   const X=v=>ox+v*sx, Y=v=>oy+v*sy;
   ieSelected().forEach(idx=>{
@@ -2006,7 +2085,7 @@ function ieInfo(){
   if(typeof ieSyncTransform==='function')ieSyncTransform();
   if(l&&l.type==='img'){$('iePhotoBorder').checked=!!l.photoBorder;$('iePhotoBorderW').value=l.photoBorderW||28;$('iePhotoBorderWVal').textContent=(l.photoBorderW||28)+'px';if(l.photoBorderColor)$('iePhotoBorderColor').value=l.photoBorderColor;}
   else{$('iePhotoBorder').checked=false;}
-  if(l&&l.type==='shape'){$('ieStrokeDash').checked=!!l.strokeDash;}else{$('ieStrokeDash').checked=false;}
+  if(l&&l.type==='shape'){$('ieStrokeDash').checked=!!l.strokeDash;if(l.chartData!=null)$('ieChartData').value=l.chartData;}else{$('ieStrokeDash').checked=false;}
   $('ieReplaceImg').disabled=!(l&&l.type==='img');
 }
 function iePos(ev){
@@ -2160,6 +2239,7 @@ $('ieClose').onclick = ()=>{ $('imgEditor').style.display='none'; try{sessionSto
 $('ieCustomApply').onclick=()=>{
   const w=Math.max(100,Math.min(8000,parseInt($('ieCustomW').value,10)||1600));
   const h=Math.max(100,Math.min(8000,parseInt($('ieCustomH').value,10)||1200));
+  if(w*h>16700000){toast('大きすぎるよ。総ピクセル数は約1670万まで（iPhoneの上限）');return;}
   ieCanvas().width=w; ieCanvas().height=h; ie.layers.forEach(l=>{if(l.frame){l.x=0;l.y=0;l.w=w;l.h=h;}});
   ieSyncSizeUI(w,h);
   ieDraw(); ieApplyView(); ieHistCommit();
@@ -2288,7 +2368,7 @@ $('ieImgFile').addEventListener('change', async ev=>{
     else toast('画像を読めなかった');
   });
   // エディタ外に落としてもブラウザがファイルを開かないようにする
-  const hasDrag=ev=>ev.dataTransfer&&[...ev.dataTransfer.types].some(t=>t==='Files'||t==='text/uri-list');
+  const hasDrag=ev=>{if(ev.target&&ev.target.closest&&ev.target.closest('input,textarea,[contenteditable]'))return false;return ev.dataTransfer&&[...ev.dataTransfer.types].some(t=>t==='Files'||t==='text/uri-list');};
   window.addEventListener('dragover',ev=>{ if(hasDrag(ev))ev.preventDefault(); });
   window.addEventListener('drop',ev=>{
     if(!hasDrag(ev))return;
@@ -2383,20 +2463,26 @@ $('ieAngleReset').onclick=()=>{
   ieSelected().forEach(i=>{if(ie.layers[i])ie.layers[i].angle=0;});
   $('ieAngle').value=0; $('ieAngleVal').textContent='0°'; ieDraw(); ieHistCommit();
 };
+$('ieChartData').addEventListener('input',()=>{
+  ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.shape&&l.shape.startsWith('chart-'))l.chartData=$('ieChartData').value;});
+  ieDraw(); ieHistPush();
+});
 $('ieAddShape').onclick=()=>{
+  if(!ieIsAdvanced()&&$('ieShape').value.startsWith('chart-')){toast('グラフはアドバンスモード用だよ');return;}
   const c=ieCanvas();
   const isFrame=$('ieShape').value.startsWith('frame-');
   ie.layers.push({type:'shape',shape:$('ieShape').value,frame:isFrame,
     x:isFrame?0:ieSnap(c.width*0.35),y:isFrame?0:ieSnap(c.height*0.35),w:isFrame?c.width:400,h:isFrame?c.height:300,
-    frameWidth:parseInt($('ieFrameWidth').value,10),frameInset:parseInt($('ieFrameInset').value,10),frameFill:$('ieFrameFill').checked,frameInnerFill:$('ieFrameInnerFill').checked,frameInnerColor:$('ieFrameInnerColor').value,frameShadowMode:$('ieFrameShadowMode').value,color:$('ieShapeColor').value,grad:$('ieShapeGrad').checked,color2:$('ieShapeColor2').value,gradDir:$('ieShapeGradDir').value,shadow:$('ieShadow').checked,shadowColor:$('ieShadowColor').value,shadowOpacity:parseInt($('ieShadowOpacity').value,10),shadowBlur:parseInt($('ieShadowBlur').value,10),shadowX:parseInt($('ieShadowX').value,10),shadowY:parseInt($('ieShadowY').value,10),opacity:parseInt($('ieOpacity').value,10),angle:parseInt($('ieAngle').value,10)||0,strokeColor:$('ieStrokeColor').value,strokeWidth:parseInt($('ieStrokeWidth').value,10)||0,strokeGrad:$('ieStrokeGrad').checked,strokeColor2:$('ieStrokeColor2').value,strokeGradDir:$('ieStrokeGradDir').value,blend:$('ieBlend').value});
+    frameWidth:parseInt($('ieFrameWidth').value,10),frameInset:parseInt($('ieFrameInset').value,10),frameFill:$('ieFrameFill').checked,frameInnerFill:$('ieFrameInnerFill').checked,frameInnerColor:$('ieFrameInnerColor').value,frameShadowMode:$('ieFrameShadowMode').value,color:$('ieShapeColor').value,grad:$('ieShapeGrad').checked,color2:$('ieShapeColor2').value,gradDir:$('ieShapeGradDir').value,shadow:$('ieShadow').checked,shadowColor:$('ieShadowColor').value,shadowOpacity:parseInt($('ieShadowOpacity').value,10),shadowBlur:parseInt($('ieShadowBlur').value,10),shadowX:parseInt($('ieShadowX').value,10),shadowY:parseInt($('ieShadowY').value,10),opacity:parseInt($('ieOpacity').value,10),angle:parseInt($('ieAngle').value,10)||0,strokeColor:$('ieStrokeColor').value,strokeWidth:parseInt($('ieStrokeWidth').value,10)||0,strokeGrad:$('ieStrokeGrad').checked,strokeColor2:$('ieStrokeColor2').value,strokeGradDir:$('ieStrokeGradDir').value,blend:$('ieBlend').value,chartData:$('ieChartData').value});
   ie.sel=ie.layers.length-1; if(!isFrame&&$('ieTexture').value!=='none')ieApplyTexture($('ieTexture').value); ieDraw(); ieInfo(); ieHistCommit();
 };
 $('ieShape').addEventListener('change',()=>{
   const l=ie.layers[ie.sel]; if(!l||l.type!=='shape')return;
   l.shape=$('ieShape').value;
   l.frame=l.shape.startsWith('frame-');
+  if(l.shape.startsWith('chart-')&&l.chartData==null)l.chartData=$('ieChartData').value;
   if(l.frame){const c=ieCanvas();l.x=0;l.y=0;l.w=c.width;l.h=c.height;l.angle=0;}
-  ieDraw();
+  ieDraw(); ieHistCommit();
 });
 $('ieShapeColor').addEventListener('input',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='shape'){l.color=$('ieShapeColor').value;delete l.gradStops;}}); ieDraw(); });
 [['ieFrameWidth','frameWidth','ieFrameWidthVal'],['ieFrameInset','frameInset','ieFrameInsetVal']].forEach(([id,key,valId])=>{
@@ -3370,7 +3456,7 @@ function ieLayerName(l){
   if(l.type==='text') return '文字：'+(l.text.split('\n')[0].slice(0,14)||'（空）');
   if(l.type==='img') return '画像';
   if(l.type==='frame') return '画像枠';
-  if(l.type==='shape') return '図形：'+({rect:'四角',round:'角丸四角',circle:'円',triangle:'三角',line:'線',dots:'ドット',stripes:'ストライプ',star:'星',heart:'ハート'}[l.shape]||l.shape);
+  if(l.type==='shape') return '図形：'+({rect:'四角',round:'角丸四角',circle:'円',triangle:'三角',line:'線',dots:'ドット',stripes:'ストライプ',star:'星',heart:'ハート','chart-bar':'グラフ（棒）','chart-line':'グラフ（折れ線）','chart-pie':'グラフ（円）'}[l.shape]||l.shape);
   return l.type;
 }
 function ieRenderLayers(){
@@ -3595,7 +3681,7 @@ const ieAdvancedIds=['ieFontCustom','ieKerning',
   'ieShapeGrad','ieShapeGradDir','ieFontGrad','ieFontGradDir',
   'ieBgGrad','ieBg2','ieBgGradDir','ieFrameShadowMode','ieStrokeGrad','ieStrokeGradDir','ieOutlineGrad','ieOutlineGradDir',
   'ieSwapFillStroke','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike',
-  'ieCustomSize','ieBlend','ieTexture','ieTextureOpacity','ieTextureBlend','ieTextureScale','ieTextureColorOn','ieTextureColor','ieTextureImgBtn',
+  'ieChartData','ieShearX','ieShearY','ieCustomSize','ieBlend','ieTexture','ieTextureOpacity','ieTextureBlend','ieTextureScale','ieTextureColorOn','ieTextureColor','ieTextureImgBtn',
   'ieShapeColor2','ieFontColor2','ieOutlineColor2','ieStrokeColor2','ieGroup','ieUngroup','ieMask','ieUnmask','ieKey','ieExportPdf','ieExportPsd','ieShadowOpacity','ieGrid','ieSnap','ieGridSize'];
 function ieIsAdvanced(){ const m=$('ieMode'); return !!m&&m.value==='advanced'; }
 function ieApplyMode(){
@@ -3607,6 +3693,7 @@ function ieApplyMode(){
     const wrap=id.endsWith('Code') ? el : (el.closest('label')||el);
     wrap.style.display=adv?(id==='ieCustomSize'?'flex':''):'none';
   });
+  const cg=$('ieChartGroup'); if(cg)cg.hidden=!adv;
   ieFontPanelBuilt=false;
   const custOpt=[...$('ieFont').options].find(o=>o.value==='__custom');
   if(custOpt)custOpt.hidden=!adv;
@@ -3736,7 +3823,7 @@ async function ieAutoSave(){
   try{
     const layers=[];
     for(const l of ie.layers){
-      const copy={...l}; delete copy.bmp; delete copy._blob; delete copy._keyCanvas; delete copy._keySig; delete copy._dataUrl; delete copy._dataUrlCache; delete copy._measureKey; delete copy._measureVal;
+      const copy={...l}; delete copy.bmp; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
       if(l.type==='img') copy.blob=await ieLayerBlob(l);
       layers.push(copy);
     }
@@ -3748,7 +3835,7 @@ async function ieAutoSave(){
       let total=0;
       for(let li=0;li<layers.length;li++){
         const l=layers[li];
-        const copy={...l}; delete copy.blob; delete copy._dataUrlCache;
+        const copy={...l}; delete copy.blob; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
         if(l.blob){
           const orig=ie.layers[li];
           let url=orig&&orig._dataUrlCache;
@@ -3910,11 +3997,11 @@ document.addEventListener('keydown',ev=>{
   else if(mod && key==='c'){ ev.preventDefault(); ieCopySelected(); }
   else if(mod && key==='x'){ ev.preventDefault(); if(ieCopySelected())$('ieDelete').click(); }
   else if(mod && key==='v'){ /* pasteイベント側で外部画像・文字も受ける。来なければ内部ペースト */ setTimeout(()=>{ if(!window.__iePasteHandled)iePasteClipboard(); window.__iePasteHandled=false; },0); }
-  else if(mod && key==='n'){ ev.preventDefault(); $('ieTplBtn').click(); }
+  else if(ev.altKey && ev.code==='KeyN'){ ev.preventDefault(); $('ieTplBtn').click(); }
   else if(mod && key==='o'){ ev.preventDefault(); $('ieLoadProject').click(); }
-  else if(!mod && key==='t'){ ev.preventDefault(); $('ieAddText').click(); }
-  else if(!mod && key==='m'){ ev.preventDefault(); $('ieShape').value='rect'; $('ieAddShape').click(); }
-  else if(!mod && key==='l'){ ev.preventDefault(); $('ieShape').value='circle'; $('ieAddShape').click(); }
+  else if(!mod && !ev.altKey && key==='t'){ ev.preventDefault(); $('ieAddText').click(); }
+  else if(!mod && !ev.altKey && key==='m'){ ev.preventDefault(); $('ieShape').value='rect'; $('ieAddShape').click(); }
+  else if(!mod && !ev.altKey && key==='l'){ ev.preventDefault(); $('ieShape').value='circle'; $('ieAddShape').click(); }
   else if(mod && key==='j'){ ev.preventDefault(); $('ieDuplicate').click(); }
   else if(mod && key==='d'){ ev.preventDefault();
     const targets=ieSelected(); if(targets.length){
@@ -4000,7 +4087,7 @@ function ieBlobToDataUrl(blob){
 $('ieSaveProject').onclick=async()=>{
   const layers=[];
   for(const l of ie.layers){
-    const copy={...l}; delete copy.bmp; delete copy._blob; delete copy._keyCanvas; delete copy._keySig;
+    const copy={...l}; delete copy.bmp; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
     if(l.type==='img') copy.image=await ieBlobToDataUrl(await ieLayerBlob(l));
     layers.push(copy);
   }
@@ -4473,9 +4560,9 @@ $('ieUnmask').onclick=ieReleaseMask;
     const d=document.createElement('details');
     d.className='ieGroup';
     try{const saved=JSON.parse(localStorage.getItem('sage:ieGroups')||'{}');
-      d.open=title in saved?!!saved[title]:!!open;}catch(e){d.open=!!open;}
+      d.open=title==='キャンバス・表示'?true:(title in saved?!!saved[title]:!!open);}catch(e){d.open=!!open;}
     d.addEventListener('toggle',()=>{try{const saved=JSON.parse(localStorage.getItem('sage:ieGroups')||'{}');
-      saved[title]=d.open;localStorage.setItem('sage:ieGroups',JSON.stringify(saved));}catch(e){}});
+      if(title!=='キャンバス・表示')saved[title]=d.open;localStorage.setItem('sage:ieGroups',JSON.stringify(saved));}catch(e){}});
     const sum=document.createElement('summary'); sum.textContent=title;
     const body=document.createElement('div'); body.className='ieGroupBody';
     d.append(sum,body); bar.appendChild(d);
@@ -4506,7 +4593,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   canvasMq.addEventListener('change',placeCanvasGroup);
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
-  move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeDash','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
+  move(shape,['ieShape','ieAddShape','ieChartData','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeDash','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
   move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
   move(arrange,['ieAngle','ieAngleReset','ieTransform','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
   move(image,['ieAddImg','ieReplaceImg','ieImgFile','ieCrop','ieKey']);
@@ -4811,7 +4898,7 @@ Ctrl+ホイール カーソル中心ズーム
 Ctrl+Space+クリック ズームイン／Ctrl+Alt+Space+クリック ズームアウト
 Ctrl+Z アンドゥ／Ctrl+Shift+Z・Ctrl+Y リドゥ
 Ctrl+C/V/X コピー・ペースト・切り取り／Ctrl+J 複製／Ctrl+D 変形の繰り返し（直前の移動・回転で複製）
-Ctrl+N 新規作成／Ctrl+O 作業ファイル読込／T 文字追加／M 四角追加／L 円追加
+Alt+N 新規作成／Ctrl+O 作業ファイル読込／T 文字追加／M 四角追加／L 円追加
 Delete・Backspace 削除／Esc 選択解除／矢印 1px移動（Shiftで10px）
 Shift+X 塗りと縁取りを入れ替え／Ctrl+S 作業ファイル保存
 Ctrl+G グループ化（Shift+Ctrl+G 解除）
