@@ -98,7 +98,7 @@ document.addEventListener('click',e=>{
   /* スマホの操作ボタン（戻る／ホーム等）に最下部の項目が隠れないようにする */
   @media(max-width:760px){
     #ieMobileBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:45;gap:.4rem;padding:.5rem .6rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
-    #ieMobileBar button{flex:1;white-space:nowrap;padding:.5rem .2rem} body.ieOpen #ieMobileBar{display:flex}
+    #ieMobileBar button{flex:1;white-space:nowrap;padding:.5rem .2rem} body.ieOpen #ieMobileBar{display:flex} body.ieTemplatesOpen #ieMobileBar{display:none}
     #imgEditor{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     .noteSection{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     #ieLayers{max-height:calc(100dvh - 120px);overflow-y:auto}
@@ -2191,6 +2191,7 @@ try{
     if(prefs.guide)$('ieGuide').value=prefs.guide;
   }
 }catch(e){}
+new MutationObserver(()=>{document.body.classList.toggle('ieTemplatesOpen',$('ieTemplates').style.display==='block');}).observe($('ieTemplates'),{attributes:true,attributeFilter:['style']});
 let ieReplaceTarget=-1;
 $('ieAddImg').onclick = ()=>{ieReplaceTarget=-1;$('ieImgFile').click();};
 $('ieReplaceImg').onclick = ()=>{
