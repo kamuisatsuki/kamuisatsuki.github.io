@@ -253,7 +253,9 @@ document.addEventListener('click',e=>{
       <span id="ieZoomVal" style="min-width:3.2em;text-align:center">全体</span>
       <button id="ieZoomIn" title="拡大 (Ctrl++)">＋</button>
       <button id="ieZoom100" title="100%表示 (Ctrl+1)">100%</button>
+      <button id="ieToolSelect" title="選択ツール (V)">↖ 選択</button>
       <button id="ieHand" title="手のひらツール (H／Space長押し)">✋ 手のひら</button>
+      <button id="ieToolZoom" title="ズームツール (Z／Alt+クリックで縮小)">🔍 ズーム</button>
     </span>
     <label>背景 <input type="color" id="ieBg" value="#ffffff"> <input id="ieBgCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label><input type="checkbox" id="ieBgGrad"> 背景グラデ</label>
@@ -1954,14 +1956,22 @@ function ieUpdateHandCursor(){
   ieCanvas().style.cursor=ieHandActive()?'grab':'';
   $('ieHand').style.outline=ieView.hand?'2px solid var(--accent)':'';
 }
-$('ieHand').onclick=()=>{ieView.hand=!ieView.hand;ieUpdateHandCursor();};
+function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=(t==='zoom');
+  $('ieToolSelect').style.outline=t==='select'?'2px solid var(--accent)':'';
+  $('ieToolZoom').style.outline=t==='zoom'?'2px solid var(--accent)':'';
+  ieUpdateHandCursor();}
+$('ieToolSelect').onclick=()=>ieSetTool('select');
+$('ieToolZoom').onclick=()=>ieSetTool('zoom');
+$('ieHand').onclick=()=>ieSetTool(ieView.hand?'select':'hand');
 function ieEditorActive(){ return $('imgEditor').style.display!=='none'&&$('ieTemplates').style.display!=='block'; }
 document.addEventListener('keydown',ev=>{
   if(!ieEditorActive())return;
   const tag=(ev.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='textarea'||tag==='select'||ev.target.isContentEditable)return;
   if(ev.code==='Space'&&!ev.repeat&&tag!=='button'){ieView.space=true;ieUpdateHandCursor();ev.preventDefault();}
-  if((ev.key==='h'||ev.key==='H')&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ieView.hand=!ieView.hand;ieUpdateHandCursor();}
+  if((ev.key==='h'||ev.key==='H')&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ieSetTool(ieView.hand?'select':'hand');}
+  if((ev.key==='v'||ev.key==='V')&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ieSetTool('select');}
+  if((ev.key==='z'||ev.key==='Z')&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ieSetTool('zoom');}
 });
 document.addEventListener('keyup',ev=>{
   if(ev.code==='Space'){ieView.space=false;ieUpdateHandCursor();}
@@ -1969,7 +1979,7 @@ document.addEventListener('keyup',ev=>{
 window.addEventListener('blur',()=>{ieView.space=false;ieUpdateHandCursor();});
 let iePanDrag=null;
 $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
-  if(ieView.space&&(ev.ctrlKey||ev.metaKey)&&ev.button===0){
+  if((ieView.zoomTool||(ieView.space&&(ev.ctrlKey||ev.metaKey)))&&ev.button===0){
     ev.preventDefault();ev.stopPropagation();
     const cur=ieView.mode==='fit'?ieView.scale:ieView.zoom;
     ieZoomAt(ev.clientX,ev.clientY,cur*(ev.altKey?1/1.5:1.5));
