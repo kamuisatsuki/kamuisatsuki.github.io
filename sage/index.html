@@ -102,7 +102,7 @@ document.addEventListener('click',e=>{
     #ieLayers{max-height:calc(100dvh - 120px);overflow-y:auto}
   }
 
-  /* PC：アートボードとメニューを常時同時表示。メニュー側だけスクロールする */
+  /* PC：キャンバスとメニューを常時同時表示。メニュー側だけスクロールする */
   @media(min-width:761px){
     #imgEditor{
       display:none;
@@ -170,7 +170,7 @@ document.addEventListener('click',e=>{
     <button id="notesRestore">全下書き読込</button>
     <input type="file" id="notesFile" accept=".json,application/json" style="display:none">
     <button id="noteCopy" class="primary">本文コピー</button>
-    <button id="noteMdDownload" style="display:none">.md保存</button>
+    <button id="noteMdDownload" style="display:none">.mdダウンロード</button>
     <button id="noteMdBtn">.md書き出し</button>
   </header>
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
@@ -190,15 +190,15 @@ document.addEventListener('click',e=>{
         <button id="noteImgBtn" title="複数選ぶと結合して添付">画像を添付（リサイズ・結合）</button>
         <input type="file" id="noteImgFile" accept="image/*" multiple style="display:none">
         <select id="imgLayout">
-          <option value="auto">配置：おまかせ</option>
-          <option value="h">配置：横並び</option>
-          <option value="v">配置：縦並び</option>
-          <option value="grid">配置：グリッド</option>
+          <option value="auto">並べ方：おまかせ</option>
+          <option value="h">並べ方：横並び</option>
+          <option value="v">並べ方：縦並び</option>
+          <option value="grid">並べ方：グリッド</option>
         </select>
         <select id="imgBg">
           <option value="#ffffff">背景：白</option>
           <option value="#000000">背景：黒</option>
-          <option value="transparent">背景：透過</option>
+          <option value="transparent">背景：透明</option>
         </select>
         <select id="imgPreset">
           <option value="2400">記事用：長辺2400px</option>
@@ -237,7 +237,7 @@ document.addEventListener('click',e=>{
     <button id="ieSaveProject">作業ファイル保存</button>
     <button id="ieLoadProject">作業ファイル読込</button>
     <input type="file" id="ieProjectFile" accept=".aged,.json,application/json" style="display:none">
-    <span id="ieSaveState" style="font-size:.8rem;color:var(--muted)"></span> <button id="ieRestorePrev" type="button" style="display:none">退避した前回の作業を開く</button>
+    <span id="ieSaveState" style="font-size:.8rem;color:var(--muted)"></span> <button id="ieRestorePrev" type="button" style="display:none">前回の作業を復元</button>
     <span class="title" title="Satsuki Article &amp; Graphic Editor">SAGE</span>
     <span class="spacer"></span>
     <a id="ieDownload" class="primary" style="display:none;padding:.45rem .8rem;border-radius:8px;text-decoration:none" download="note-image.jpg">保存</a>
@@ -270,9 +270,9 @@ document.addEventListener('click',e=>{
     <label><input type="checkbox" id="ieBgGrad"> 背景グラデ</label>
     <label>背景2 <input type="color" id="ieBg2" value="#dff3e4"> <input id="ieBg2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <select id="ieBgGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
-    <label><input type="checkbox" id="ieTransparent"> 透過</label>
+    <label><input type="checkbox" id="ieTransparent"> 背景を透明に（PNG）</label>
     <label><input type="checkbox" id="ieGrid" checked> グリッド</label>
-    <label><input type="checkbox" id="ieSnap" checked> スナップ</label>
+    <label><input type="checkbox" id="ieSnap" checked> グリッドに吸着</label>
     <select id="ieGridSize"><option value="10">10px</option><option value="25" selected>25px</option><option value="50">50px</option><option value="100">100px</option><option value="200">200px</option></select>
     <select id="ieGuide">
       <option value="none">ガイド：なし</option>
@@ -322,40 +322,40 @@ document.addEventListener('click',e=>{
         <option value="key">装飾：鍵</option>
         <option value="cat">装飾：猫耳</option>
       </optgroup>
-      <optgroup label="アートボード用フレーム">
+      <optgroup label="キャンバス用フレーム">
         <option value="frame-line">フレーム：細線</option>
         <option value="frame-double">フレーム：二重線</option>
         <option value="frame-corner">フレーム：角飾り</option>
         <option value="frame-dash">フレーム：破線</option>
         <option value="frame-round">フレーム：角丸</option>
-        <option value="frame-mat">額縁：アートボード全面</option>
+        <option value="frame-mat">フレーム：キャンバス全面</option>
       </optgroup>
     </select>
     <button id="ieAddShape">図形を追加</button>
     <label>図形色 <input type="color" id="ieShapeColor" value="#a63d2f"> <input id="ieShapeColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
-    <label>フレーム太さ <input type="range" id="ieFrameWidth" min="0" max="160" value="24" style="width:90px"> <span id="ieFrameWidthVal">24px</span></label>
+    <label>枠の太さ <input type="range" id="ieFrameWidth" min="0" max="160" value="24" style="width:90px"> <span id="ieFrameWidthVal">24px</span></label>
     <label>フレーム余白 <input type="range" id="ieFrameInset" min="0" max="160" value="28" style="width:90px"> <span id="ieFrameInsetVal">28px</span></label>
-    <label><input type="checkbox" id="ieFrameFill"> 枠を帯状に塗る</label>
-    <label><input type="checkbox" id="ieFrameInnerFill"> フレーム内側を塗りつぶし</label>
+    <label><input type="checkbox" id="ieFrameFill"> 枠を太い帯にする</label>
+    <label><input type="checkbox" id="ieFrameInnerFill"> 枠の内側にも色をつける</label>
     <label>内側色 <input type="color" id="ieFrameInnerColor" value="#ffffff"> <input id="ieFrameInnerColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label><input type="checkbox" id="ieShapeGrad"> 図形グラデ</label>
     <label>図形色2 <input type="color" id="ieShapeColor2" value="#f3e2dd"> <input id="ieShapeColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <select id="ieShapeGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
-    <label>線色 <input type="color" id="ieStrokeColor" value="#2b2723"> <input id="ieStrokeColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
-    <label>線幅 <input type="range" id="ieStrokeWidth" min="0" max="60" value="0" style="width:80px"> <span id="ieStrokeWidthVal">0px</span></label>
+    <label>縁取りの色 <input type="color" id="ieStrokeColor" value="#2b2723"> <input id="ieStrokeColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
+    <label>縁取りの太さ <input type="range" id="ieStrokeWidth" min="0" max="60" value="0" style="width:80px"> <span id="ieStrokeWidthVal">0px</span></label>
     <label><input type="checkbox" id="ieStrokeGrad"> 線グラデ</label>
-    <label>線色2 <input type="color" id="ieStrokeColor2" value="#a63d2f"> <input id="ieStrokeColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
+    <label>縁取りの色2 <input type="color" id="ieStrokeColor2" value="#a63d2f"> <input id="ieStrokeColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <select id="ieStrokeGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
-    <button id="ieSwapFillStroke" type="button">線と塗りを入れ替え（Shift+X）</button>
+    <button id="ieSwapFillStroke" type="button">塗りと縁取りを入れ替え（Shift+X）</button>
     <label>描画モード <select id="ieBlend"><option value="source-over">通常</option><option value="multiply">乗算</option><option value="screen">スクリーン</option><option value="overlay">オーバーレイ</option><option value="soft-light">ソフトライト</option><option value="hard-light">ハードライト</option><option value="darken">比較（暗）</option><option value="lighten">比較（明）</option><option value="difference">差の絶対値</option><option value="exclusion">除外</option></select></label>
-    <label>透過率 <input type="range" id="ieOpacity" min="5" max="100" value="100" style="width:80px"> <span id="ieOpacityVal">100%</span></label>
+    <label>不透明度 <input type="range" id="ieOpacity" min="5" max="100" value="100" style="width:80px"> <span id="ieOpacityVal">100%</span></label>
     <label><input type="checkbox" id="ieShadow"> 影</label>
     <label>影色 <input type="color" id="ieShadowColor" value="#000000"> <input id="ieShadowColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
-    <label>影不透明度 <input type="range" id="ieShadowOpacity" min="0" max="100" value="45" style="width:80px"> <span id="ieShadowOpacityVal">45%</span></label>
+    <label>影の不透明度 <input type="range" id="ieShadowOpacity" min="0" max="100" value="45" style="width:80px"> <span id="ieShadowOpacityVal">45%</span></label>
     <select id="ieFrameShadowMode"><option value="outer">影：外側</option><option value="inner">影：内側</option></select>
     <label>影ぼかし <input type="range" id="ieShadowBlur" min="0" max="80" value="18" style="width:80px"></label>
-    <label>影X <input type="range" id="ieShadowX" min="-60" max="60" value="10" style="width:80px"> <input type="number" id="ieShadowXNum" min="-60" max="60" value="10" style="width:56px">px <button id="ieShadowXReset" type="button">リセット</button></label>
-    <label>影Y <input type="range" id="ieShadowY" min="-60" max="60" value="12" style="width:80px"> <input type="number" id="ieShadowYNum" min="-60" max="60" value="12" style="width:56px">px <button id="ieShadowYReset" type="button">リセット</button></label>
+    <label>影のずれ（横） <input type="range" id="ieShadowX" min="-60" max="60" value="10" style="width:80px"> <input type="number" id="ieShadowXNum" min="-60" max="60" value="10" style="width:56px">px <button id="ieShadowXReset" type="button">リセット</button></label>
+    <label>影のずれ（縦） <input type="range" id="ieShadowY" min="-60" max="60" value="12" style="width:80px"> <input type="number" id="ieShadowYNum" min="-60" max="60" value="12" style="width:56px">px <button id="ieShadowYReset" type="button">リセット</button></label>
     <select id="ieTexture">
       <option value="none">質感：なし</option>
       <option value="gold">質感：金</option>
@@ -379,7 +379,7 @@ document.addEventListener('click',e=>{
     </select>
     <label>質感の大きさ <input type="range" id="ieTextureScale" min="25" max="400" value="100" style="width:80px"> <span id="ieTextureScaleVal">100%</span></label>
     <label><input type="checkbox" id="ieTextureColorOn"> 質感色 <input type="color" id="ieTextureColor" value="#c9a227"> <input id="ieTextureColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
-    <button id="ieTextureImgBtn" type="button">テクスチャ画像を選ぶ</button>
+    <button id="ieTextureImgBtn" type="button">質感の画像を選ぶ</button>
     <input type="file" id="ieTextureImgFile" accept="image/*" style="display:none">
   </div>
   <div class="ieToolbar" style="padding:.5rem .8rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.85rem">
@@ -452,11 +452,11 @@ document.addEventListener('click',e=>{
     <label>字間 <input type="range" id="ieTracking" min="-20" max="100" value="0" style="width:80px"></label>
     <label>行間 <input type="range" id="ieLeading" min="90" max="200" value="125" style="width:80px"></label>
     <label><input type="checkbox" id="ieOutline"> 縁取り</label>
-    <label>縁色 <input type="color" id="ieOutlineColor" value="#ffffff"> <input id="ieOutlineColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
+    <label>縁取りの色 <input type="color" id="ieOutlineColor" value="#ffffff"> <input id="ieOutlineColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label><input type="checkbox" id="ieOutlineGrad"> 縁グラデ</label>
-    <label>縁色2 <input type="color" id="ieOutlineColor2" value="#a63d2f"> <input id="ieOutlineColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
+    <label>縁取りの色2 <input type="color" id="ieOutlineColor2" value="#a63d2f"> <input id="ieOutlineColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <select id="ieOutlineGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
-    <label>縁太さ <input type="range" id="ieOutlineWidth" min="1" max="40" value="8" style="width:80px"></label>
+    <label>縁取りの太さ <input type="range" id="ieOutlineWidth" min="1" max="40" value="8" style="width:80px"></label>
     <label>横比率 <input type="range" id="ieScaleX" min="50" max="200" value="100" style="width:80px"> <input type="number" id="ieScaleXNum" min="50" max="200" value="100" style="width:56px">% <button id="ieScaleXReset" type="button">リセット</button></label>
     <label>縦比率 <input type="range" id="ieScaleY" min="50" max="200" value="100" style="width:80px"> <input type="number" id="ieScaleYNum" min="50" max="200" value="100" style="width:56px">% <button id="ieScaleYReset" type="button">リセット</button></label>
     <label><input type="checkbox" id="ieUnderline"> 下線</label>
@@ -465,7 +465,7 @@ document.addEventListener('click',e=>{
       <option value="none">なし</option>
       <option value="glow">グロー（光るフチ）</option>
     </select></label>
-    <label>グロー不透明度 <input type="range" id="ieGlowOpacity" min="5" max="100" value="100" style="width:80px"> <span id="ieGlowOpacityVal">100%</span></label>
+    <label>グローの不透明度 <input type="range" id="ieGlowOpacity" min="5" max="100" value="100" style="width:80px"> <span id="ieGlowOpacityVal">100%</span></label>
     <label>グローぼかし <input type="range" id="ieGlowBlur" min="0" max="120" value="35" style="width:80px"> <span id="ieGlowBlurVal">35</span></label>
     <label>グロー大きさ <input type="range" id="ieGlowSize" min="0" max="60" value="0" style="width:80px"> <span id="ieGlowSizeVal">0</span></label>
     <label>回転 <input type="range" id="ieAngle" min="-180" max="180" value="0" style="width:110px"> <span id="ieAngleVal">0°</span></label>
@@ -574,7 +574,7 @@ document.addEventListener('click',e=>{
       <b>自分でやる</b><br><small>白紙から自由に作る</small>
     </button>
   </div>
-  <p style="color:var(--muted);font-size:.85rem">テンプレートの点線枠は、ダブルタップ（ダブルクリック）で画像を入れられます。文字は選択して書き換えてください。</p>
+  <p style="color:var(--muted);font-size:.85rem">テンプレートの画像枠は、ダブルタップ（ダブルクリック）で画像を入れられます。文字は選択して書き換えてください。</p>
   <button id="ieTplCancel">キャンセル</button>
   <p style="margin:1.2rem 0 0;font-size:.8rem;opacity:.6">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
 </div>
@@ -790,7 +790,7 @@ $('noteMdBtn').onclick = ()=>{
   const fname=((n.date||'note')+'_'+(n.title||'無題')).replace(/[\\/:*?"<>|]/g,'_')+'.md';
   a.onclick=()=>{const t=document.createElement('a');t.href=url;t.download=fname;t.click();};
   a.style.display='';
-  toast('.mdを書き出した。.md保存ボタンでダウンロードできる');
+  toast('.mdを書き出した。.mdダウンロードボタンでダウンロードできる');
 };
 [['noteTitle','title'],['noteDate','date'],['noteState','state'],['noteLink','link'],['noteBody','body']].forEach(([id,key])=>{
   $(id).addEventListener('input',()=>{ if(!notes[ni])return; notes[ni][key]=$(id).value;
@@ -1586,7 +1586,7 @@ function ieDraw(forExport){
         }
         else if(isMat){
           band(0,fw);
-          // 額縁の内側に細い境目を入れて、ただの帯に見えないようにする
+          // フレームの内側に細い境目を入れて、ただの帯に見えないようにする
           ctx.save();ctx.globalAlpha*=0.35;ctx.lineWidth=Math.max(2,fw*0.06);
           pathRect(fw);ctx.stroke();ctx.restore();
         }
@@ -3072,7 +3072,7 @@ document.querySelectorAll('.tplCard').forEach(b=>{
   b.addEventListener('click',()=>ieApplyTemplate(b.dataset.tpl));
 });
 $('ieTplCancel').onclick=()=>{ $('ieTemplates').style.display='none'; };
-// 点線枠をダブルタップで画像差し込み／文字をダブルクリックでその場編集
+// 画像枠をダブルタップで画像差し込み／文字をダブルクリックでその場編集
 let ieFrameTarget=-1;
 let ieTextEdit=null;
 function ieCloseTextEdit(commit=true){
@@ -3382,13 +3382,13 @@ function ieFlipSelected(axis,on){
 $('ieFlipX').addEventListener('change',()=>ieFlipSelected('x',$('ieFlipX').checked));
 $('ieFlipY').addEventListener('change',()=>ieFlipSelected('y',$('ieFlipY').checked));
 // --- シンプル／アドバンスモード ---
-const ieAdvancedIds=['ieFontCustom','ieWeight','ieKerning',
-  'ieTracking','ieLeading','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieFlipX','ieFlipY',
-  'ieShapeGrad','ieShapeGradDir','ieFontGrad','ieFontGradDir','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset',
-  'ieBgGrad','ieBg2','ieBgGradDir','ieFrameShadowMode','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeGradDir','ieOutlineGrad','ieOutlineGradDir',
+const ieAdvancedIds=['ieFontCustom','ieKerning',
+  'ieTracking','ieLeading','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieFlipY',
+  'ieShapeGrad','ieShapeGradDir','ieFontGrad','ieFontGradDir',
+  'ieBgGrad','ieBg2','ieBgGradDir','ieFrameShadowMode','ieStrokeGrad','ieStrokeGradDir','ieOutlineGrad','ieOutlineGradDir',
   'ieSwapFillStroke','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike',
   'ieBlend','ieTexture','ieTextureOpacity','ieTextureBlend','ieTextureScale','ieTextureColorOn','ieTextureColor','ieTextureImgBtn',
-  'ieShapeColor2','ieFontColor2','ieOutlineColor2','ieStrokeColor2','ieGroup','ieUngroup','ieMask','ieUnmask','ieKey','ieCrop','ieExportPdf','ieExportPsd'];
+  'ieShapeColor2','ieFontColor2','ieOutlineColor2','ieStrokeColor2','ieGroup','ieUngroup','ieMask','ieUnmask','ieKey','ieExportPdf','ieExportPsd','ieShadowOpacity','ieGrid','ieSnap','ieGridSize'];
 function ieIsAdvanced(){ const m=$('ieMode'); return !!m&&m.value==='advanced'; }
 function ieApplyMode(){
   const adv=$('ieMode').value==='advanced';
@@ -4274,7 +4274,12 @@ $('ieUnmask').onclick=ieReleaseMask;
   const alignLabel=[...bar2.children].find(el=>el.tagName==='SPAN'&&el.textContent.trim()==='整列');
   const firstAlign=arrange.querySelector('[data-align]');
   if(alignLabel&&firstAlign)arrange.insertBefore(alignLabel,firstAlign);
-  if(selInfo)bar1.insertBefore(selInfo,bar1.firstChild); bar2.style.display='none';
+  if(selInfo){bar1.insertBefore(selInfo,bar1.firstChild);
+    const opBar=document.createElement('div');
+    opBar.style.cssText='display:flex;gap:.35rem;flex-wrap:wrap;padding:.35rem 0';
+    ['ieFront','ieBack','ieDuplicate','ieDelete'].forEach(id=>{const el=document.getElementById(id);if(el)opBar.appendChild(el);});
+    selInfo.after(opBar);
+  } bar2.style.display='none';
   if(typeof ieApplyMode==='function')ieApplyMode();
 })();
 
@@ -4565,7 +4570,7 @@ Ctrl+Space+クリック ズームイン／Ctrl+Alt+Space+クリック ズーム�
 Ctrl+Z アンドゥ／Ctrl+Shift+Z・Ctrl+Y リドゥ
 Ctrl+C/V/X コピー・ペースト・切り取り／Ctrl+J・Ctrl+D 複製
 Delete・Backspace 削除／Esc 選択解除／矢印 1px移動（Shiftで10px）
-Shift+X 線と塗りを入れ替え／Ctrl+S 作業ファイル保存
+Shift+X 塗りと縁取りを入れ替え／Ctrl+S 作業ファイル保存
 Ctrl+G グループ化（Shift+Ctrl+G 解除）
 Ctrl+7 マスク作成（Ctrl+Alt+7 解除）
 Ctrl+2 ロック（Ctrl+Alt+2 全部解除）
