@@ -107,8 +107,8 @@ document.addEventListener('click',e=>{
     #imgEditor{
       display:none;
       grid-template-columns:minmax(0,1fr) 380px;
-      grid-template-rows:auto minmax(0,1fr);
-      grid-template-areas:"header header" "canvas menu1";
+      grid-template-rows:auto minmax(0,1fr) auto;
+      grid-template-areas:"header header" "canvas menu1" "footer footer";
     }
     #imgEditor>header{grid-area:header;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap}
     #imgEditor>header>*{flex:none}
@@ -116,7 +116,7 @@ document.addEventListener('click',e=>{
     #imgEditor>.ieToolbar:nth-child(2){grid-area:menu1}
     #imgEditor>.ieToolbar:nth-child(3){grid-area:menu2;border-top:1px solid var(--line)}
     #imgEditor>.ieCanvasWrap{grid-area:canvas;min-height:0;min-width:0}
-    .ieCanvasGroup{position:sticky;bottom:0;z-index:5;box-shadow:0 -4px 12px rgba(0,0,0,.12)}
+    .ieCanvasGroup{grid-area:footer;border-top:1px solid var(--line);border-radius:0}
   }
 
 .ieGroup{flex:1 1 100%;border:1px solid var(--line);border-radius:10px;padding:.45rem .6rem;background:var(--bg)}
@@ -4267,7 +4267,8 @@ $('ieUnmask').onclick=ieReleaseMask;
   const effect=makeGroup(bar1,'効果・質感（透過・影・テクスチャ）',false);
   const arrange=makeGroup(bar1,'配置・整列・レイヤー操作',false);
   const image=makeGroup(bar1,'画像',true);
-  const canvas=makeGroup(bar1,'キャンバス・表示',true); canvas.classList.add('ieCanvasGroup');
+  const canvas=makeGroup(bar1,'キャンバス・表示',true); canvas.parentElement.classList.add('ieCanvasGroup');
+  if(window.matchMedia('(min-width:761px)').matches)document.getElementById('imgEditor').appendChild(canvas.parentElement);
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
   move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
