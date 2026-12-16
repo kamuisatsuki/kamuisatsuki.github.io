@@ -256,6 +256,7 @@ document.addEventListener('click',e=>{
       <button id="ieToolSelect" title="選択ツール (V)">↖ 選択</button>
       <button id="ieHand" title="手のひらツール (H／Space長押し)">✋ 手のひら</button>
       <button id="ieToolZoom" title="ズームツール (Z／Alt+クリックで縮小)">🔍 ズーム</button>
+      <button id="ieShortcuts" title="ショートカット一覧">⌨ 一覧</button>
     </span>
     <label>背景 <input type="color" id="ieBg" value="#ffffff"> <input id="ieBgCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label><input type="checkbox" id="ieBgGrad"> 背景グラデ</label>
@@ -567,7 +568,7 @@ document.addEventListener('click',e=>{
   </div>
   <p style="color:var(--muted);font-size:.85rem">テンプレートの点線枠は、ダブルタップ（ダブルクリック）で画像を入れられます。文字は選択して書き換えてください。</p>
   <button id="ieTplCancel">キャンセル</button>
-  <p style="margin:1.2rem 0 0;font-size:.8rem;opacity:.6">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.</p>
+  <p style="margin:1.2rem 0 0;font-size:.8rem;opacity:.6">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。</p>
 </div>
 <div id="ieLayers" style="display:none;position:absolute;right:.6rem;top:3.2rem;width:min(300px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:6;padding:.6rem">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
@@ -1960,6 +1961,7 @@ function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=(t==='zoom');
   $('ieToolSelect').style.outline=t==='select'?'2px solid var(--accent)':'';
   $('ieToolZoom').style.outline=t==='zoom'?'2px solid var(--accent)':'';
   ieUpdateHandCursor();}
+$('ieShortcuts').onclick=()=>$('ieShortcutDialog').showModal();
 $('ieToolSelect').onclick=()=>ieSetTool('select');
 $('ieToolZoom').onclick=()=>ieSetTool('zoom');
 $('ieHand').onclick=()=>ieSetTool(ieView.hand?'select':'hand');
@@ -4478,5 +4480,24 @@ document.addEventListener('keydown',ev=>{
   if(ev.key==='Escape')ieHideCtxMenu();
 });
 </script>
+<dialog id="ieShortcutDialog" style="max-width:min(92vw,560px);max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
+<h3 style="margin:.2rem 0 .6rem">ショートカット一覧</h3>
+<pre style="white-space:pre-wrap;font-family:inherit;font-size:.85rem;line-height:1.7;margin:0">V 選択／H 手のひら（Space長押し）／Z ズーム（Alt+クリックで縮小）
+Ctrl+＋ 拡大／Ctrl+− 縮小／Ctrl+0 全体／Ctrl+1 100%
+Ctrl+ホイール カーソル中心ズーム
+Ctrl+Space+クリック ズームイン／Ctrl+Alt+Space+クリック ズームアウト
+Ctrl+Z アンドゥ／Ctrl+Shift+Z リドゥ
+Ctrl+C/V/X コピー・ペースト・切り取り／Ctrl+J 複製
+Delete 削除／Esc 選択解除／矢印 1px移動（Shiftで10px）
+Shift+X 線と塗りを入れ替え／Ctrl+S 作業ファイル保存
+Ctrl+G グループ化（Shift+Ctrl+G 解除）
+Ctrl+7 マスク作成（Ctrl+Alt+7 解除）
+Ctrl+2 ロック（Ctrl+Alt+2 全部解除）
+Ctrl+] / [ 前面・背面（Shiftで最前面・最背面）
+Shift+クリック 複数選択／Ctrl+クリック 背面選択
+Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み
+ダブルクリック 文字編集／2本指ピンチ 拡大縮小</pre>
+<button onclick="document.getElementById('ieShortcutDialog').close()" style="margin-top:.7rem">閉じる</button>
+</dialog>
 </body>
 </html>
