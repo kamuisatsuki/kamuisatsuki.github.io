@@ -61,7 +61,7 @@ document.addEventListener('click',e=>{
   #preview .page{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:1.05rem;line-height:1.9;white-space:pre-wrap;max-width:22em}
   #preview.vertical .page{writing-mode:vertical-rl;max-width:none;max-height:100%}
   footer{display:flex;gap:1rem;padding:.45rem .9rem;background:var(--panel);border-top:1px solid var(--line);font-size:.8rem;color:var(--muted);flex-wrap:wrap}
-  #toast{position:fixed;left:50%;bottom:4rem;transform:translateX(-50%);background:var(--ink);color:#fff;padding:.5rem 1rem;border-radius:2rem;font-size:.85rem;opacity:0;transition:opacity .25s;pointer-events:none}
+  #toast{position:fixed;z-index:150;left:50%;bottom:4rem;transform:translateX(-50%);background:var(--ink);color:#fff;padding:.5rem 1rem;border-radius:2rem;font-size:.85rem;opacity:0;transition:opacity .25s;pointer-events:none}
   body.dark{--bg:#1d1a17;--panel:#272320;--ink:#ece5da;--muted:#a2988c;--line:#3d372f;--accent:#d97b6a;--accent-soft:#3d2c28}
   @media(max-width:760px){
     #tree{position:fixed;inset:0 auto 0 0;width:82vw;max-width:320px;z-index:20;transform:translateX(-105%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.25)}
@@ -522,7 +522,7 @@ document.addEventListener('click',e=>{
     <button id="ieUnmask">マスク解除</button>
     <button id="ieDelete">削除</button>
   </div>
-  <div id="ieCropModal" style="display:none;position:fixed;inset:0;background:rgba(20,18,16,.72);z-index:30;padding:1rem;padding-bottom:calc(1rem + 72px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto">
+  <div id="ieCropModal" style="display:none;position:fixed;inset:0;background:rgba(20,18,16,.72);z-index:46;padding:1rem;padding-bottom:calc(1rem + 72px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto">
   <div style="background:var(--panel);border-radius:12px;padding:1rem;max-width:760px;margin:0 auto">
     <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.7rem">
       <b>トリミング</b>
@@ -556,7 +556,7 @@ document.addEventListener('click',e=>{
   </div>
 </div>
 
-  <div id="ieKeyModal" style="display:none;position:fixed;inset:0;background:rgba(20,18,16,.72);z-index:31;padding:1rem;padding-bottom:calc(1rem + 72px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto">
+  <div id="ieKeyModal" style="display:none;position:fixed;inset:0;background:rgba(20,18,16,.72);z-index:47;padding:1rem;padding-bottom:calc(1rem + 72px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto">
   <div style="background:var(--panel);border-radius:12px;padding:1rem;max-width:760px;margin:0 auto">
     <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:.7rem">
       <b>背景切り抜き（単色）</b>
@@ -1499,6 +1499,7 @@ function ieDraw(forExport){
         if(gl.clip)ieClipPath(ctx,gl.clip);
         ctx.translate(gl.x+gm.w/2,gl.y+gm.h/2);
         ctx.rotate((gl.angle||0)*Math.PI/180);
+        ctx.transform(1,Math.tan((gl.shearY||0)*Math.PI/180),Math.tan((gl.shearX||0)*Math.PI/180),1,0,0);
         ctx.scale(gl.flipX?-1:1,gl.flipY?-1:1);
         ctx.translate(-(gl.x+gm.w/2),-(gl.y+gm.h/2));
         ctx.globalAlpha=(gl.opacity==null?100:gl.opacity)/100; ctx.globalCompositeOperation=gl.blend||'source-over';
@@ -2001,7 +2002,8 @@ function ieInfo(){
   if(window.ieSyncColorButtons)ieSyncColorButtons();
   if(typeof ieSyncTransform==='function')ieSyncTransform();
   if(l&&l.type==='img'){$('iePhotoBorder').checked=!!l.photoBorder;$('iePhotoBorderW').value=l.photoBorderW||28;$('iePhotoBorderWVal').textContent=(l.photoBorderW||28)+'px';if(l.photoBorderColor)$('iePhotoBorderColor').value=l.photoBorderColor;}
-  if(l&&l.type==='shape'){$('ieStrokeDash').checked=!!l.strokeDash;}
+  else{$('iePhotoBorder').checked=false;}
+  if(l&&l.type==='shape'){$('ieStrokeDash').checked=!!l.strokeDash;}else{$('ieStrokeDash').checked=false;}
   $('ieReplaceImg').disabled=!(l&&l.type==='img');
 }
 function iePos(ev){
@@ -2358,12 +2360,23 @@ function ieSyncTransform(){const l=ie.layers[ie.sel];if(!l)return;const m=ieMeas
 [['ieShearX','shearX'],['ieShearY','shearY']].forEach(([id,key])=>{$(id).addEventListener('change',()=>{
   ieSelected().forEach(idx=>{ie.layers[idx][key]=Math.max(-60,Math.min(60,parseFloat($(id).value)||0));});
   ieDraw();ieHistCommit();});});
+let ieAngleStart=null;
+$('ieAngle').addEventListener('pointerdown',()=>{ieAngleStart=parseInt($('ieAngle').value,10)||0;});
+$('ieAngle').addEventListener('focus',()=>{if(ieAngleStart==null)ieAngleStart=parseInt($('ieAngle').value,10)||0;});
 $('ieAngle').addEventListener('input',()=>{
   const a=parseInt($('ieAngle').value,10);
+  if(ieAngleStart==null)ieAngleStart=(ie.layers[ie.sel]&&ie.layers[ie.sel].angle)||0;
   ieSelected().forEach(i=>{if(ie.layers[i])ie.layers[i].angle=a;});
   $('ieAngleVal').textContent=a+'°'; ieDraw();
 });
+$('ieAngle').addEventListener('change',()=>{
+  const a=parseInt($('ieAngle').value,10)||0;
+  if(ieAngleStart!=null&&a!==ieAngleStart)window.__ieLastAngleDelta=a-ieAngleStart;
+  ieAngleStart=null;
+});
 $('ieAngleReset').onclick=()=>{
+  const prev=(ie.layers[ie.sel]&&ie.layers[ie.sel].angle)||0;
+  if(prev)window.__ieLastAngleDelta=-prev;
   ieSelected().forEach(i=>{if(ie.layers[i])ie.layers[i].angle=0;});
   $('ieAngle').value=0; $('ieAngleVal').textContent='0°'; ieDraw(); ieHistCommit();
 };
@@ -3859,6 +3872,10 @@ document.addEventListener('keydown',ev=>{
   if($('imgEditor').style.display==='none') return;
   if($('ieTemplates').style.display==='block') return;
   if($('ieShortcutDialog').open) return;
+  if($('ieCropModal').style.display!=='none'||$('ieKeyModal').style.display!=='none'){
+    if(ev.key==='Escape'){$('ieCropModal').style.display='none';$('ieKeyModal').style.display='none';}
+    return;
+  }
   const tag=(ev.target.tagName||'').toLowerCase();
   const typing = tag==='textarea' || tag==='select' || (tag==='input' && ['text','number','date'].includes(ev.target.type));
   const mod=ev.ctrlKey||ev.metaKey, key=ev.key.toLowerCase();
@@ -4059,8 +4076,10 @@ function ieLayerMatrix(layer){
   const m=ieMeasure(layer), cx=layer.x+m.w/2, cy=layer.y+m.h/2;
   const a=(layer.angle||0)*Math.PI/180, fx=layer.flipX?-1:1, fy=layer.flipY?-1:1;
   const cos=Math.cos(a), sin=Math.sin(a);
-  return {a:cos*fx,b:sin*fx,c:-sin*fy,d:cos*fy,cx,cy,
-    point:(x,y)=>[cx+(x-cx)*cos*fx-(y-cy)*sin*fy, cy+(x-cx)*sin*fx+(y-cy)*cos*fy]};
+  const tx=Math.tan((layer.shearX||0)*Math.PI/180), ty=Math.tan((layer.shearY||0)*Math.PI/180);
+  const ma=cos*fx-sin*ty*fx, mb=sin*fx+cos*ty*fx, mc=cos*tx*fy-sin*fy, md=sin*tx*fy+cos*fy;
+  return {a:ma,b:mb,c:mc,d:md,cx,cy,
+    point:(x,y)=>[cx+(x-cx)*ma+(y-cy)*mc, cy+(x-cx)*mb+(y-cy)*md]};
 }
 function iePsdText(layer){
   const lines=layer.text.split('\n');
@@ -4505,7 +4524,7 @@ $('ieUnmask').onclick=ieReleaseMask;
 
 // --- 色パネル（Illustratorのカラー＋スウォッチを縮小したもの） ---
 (function ieColorPanelInit(){
-  const targets=['ieBg','ieBg2','ieShapeColor','ieShapeColor2','ieStrokeColor','ieFrameInnerColor','ieShadowColor','ieFontColor','ieFontColor2','ieOutlineColor','ieOutlineColor2','ieStrokeColor2','ieKeyColor','ieTextureColor'];
+  const targets=['ieBg','ieBg2','ieShapeColor','ieShapeColor2','ieStrokeColor','ieFrameInnerColor','ieShadowColor','ieFontColor','ieFontColor2','ieOutlineColor','ieOutlineColor2','ieStrokeColor2','ieKeyColor','ieTextureColor','iePhotoBorderColor'];
   const panel=document.createElement('div'); panel.id='ieColorPanel';
   panel.innerHTML=`
     <div class="cpAdv">
@@ -4788,7 +4807,8 @@ Ctrl+＋ 拡大／Ctrl+− 縮小／Ctrl+0 全体／Ctrl+1 100%
 Ctrl+ホイール カーソル中心ズーム
 Ctrl+Space+クリック ズームイン／Ctrl+Alt+Space+クリック ズームアウト
 Ctrl+Z アンドゥ／Ctrl+Shift+Z・Ctrl+Y リドゥ
-Ctrl+C/V/X コピー・ペースト・切り取り／Ctrl+J・Ctrl+D 複製
+Ctrl+C/V/X コピー・ペースト・切り取り／Ctrl+J 複製／Ctrl+D 変形の繰り返し（直前の移動・回転で複製）
+Ctrl+N 新規作成／Ctrl+O 作業ファイル読込／T 文字追加／M 四角追加／L 円追加
 Delete・Backspace 削除／Esc 選択解除／矢印 1px移動（Shiftで10px）
 Shift+X 塗りと縁取りを入れ替え／Ctrl+S 作業ファイル保存
 Ctrl+G グループ化（Shift+Ctrl+G 解除）
