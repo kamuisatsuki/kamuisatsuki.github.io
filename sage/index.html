@@ -3421,24 +3421,45 @@ let ieRestorePending=true, ieRestoreEdited=false;
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,ev=>{
   if(ieRestorePending&&$('imgEditor').style.display!=='none'&&$('imgEditor').contains(ev.target))ieRestoreEdited=true;
 },true));
-function ieDb(){
+function ieDbMigrate(){
+  if(window.__sageDbMigration)return window.__sageDbMigration;
+  window.__sageDbMigration=(async()=>{
+    try{
+      if(indexedDB.databases){
+        const dbs=await indexedDB.databases();
+        if(!dbs.some(d=>d.name==='noteImageEditor'))return;
+      }
+      const odb=await new Promise((res,rej)=>{
+        const r=indexedDB.open('noteImageEditor',1);
+        r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+      });
+      if(!odb.objectStoreNames.contains('kv')){odb.close();return;}
+      const entries=await new Promise((res,rej)=>{
+        const st=odb.transaction('kv','readonly').objectStore('kv');
+        const keysReq=st.getAllKeys(); const valsReq=st.getAll();
+        valsReq.onsuccess=()=>res(keysReq.result.map((k,i)=>[k,valsReq.result[i]]));
+        valsReq.onerror=()=>rej(valsReq.error);
+      });
+      odb.close();
+      if(!entries.length)return;
+      const ndb=await new Promise((res,rej)=>{
+        const r=indexedDB.open('sageNoteImageEditor',1);
+        r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('kv'))r.result.createObjectStore('kv');};
+        r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+      });
+      await new Promise((res,rej)=>{
+        const tx=ndb.transaction('kv','readwrite'); const st=tx.objectStore('kv');
+        entries.forEach(([k,v])=>{ const g=st.get(k); g.onsuccess=()=>{if(g.result===undefined)st.put(v,k);}; });
+        tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error);
+      });
+      ndb.close();
+    }catch(e){}
+  })();
+  return window.__sageDbMigration;
+}
+async function ieDb(){
+  await ieDbMigrate();
   return new Promise((res,rej)=>{
-    if(!window.__sageDbMigrated){window.__sageDbMigrated=true;
-      try{ const old=indexedDB.open('noteImageEditor',1);
-        old.onsuccess=()=>{ try{ const odb=old.result;
-          if(odb.objectStoreNames.contains('kv')){
-            const tx=odb.transaction('kv','readonly'); const st=tx.objectStore('kv');
-            const keysReq=st.getAllKeys(); const valsReq=st.getAll();
-            valsReq.onsuccess=()=>{ try{ const nreq=indexedDB.open('sageNoteImageEditor',1);
-              nreq.onupgradeneeded=()=>{if(!nreq.result.objectStoreNames.contains('kv'))nreq.result.createObjectStore('kv');};
-              nreq.onsuccess=()=>{ try{ const ntx=nreq.result.transaction('kv','readwrite'); const nst=ntx.objectStore('kv');
-                keysReq.result.forEach((k,i)=>{ const g=nst.get(k); g.onsuccess=()=>{if(g.result===undefined)nst.put(valsReq.result[i],k);}; });
-              }catch(e){} };
-            }catch(e){} };
-          }
-        }catch(e){} };
-      }catch(e){}
-    }
     const req=indexedDB.open('sageNoteImageEditor',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('kv');
     req.onsuccess=()=>res(req.result);
