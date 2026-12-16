@@ -97,7 +97,7 @@ document.addEventListener('click',e=>{
 
   /* スマホの操作ボタン（戻る／ホーム等）に最下部の項目が隠れないようにする */
   @media(max-width:760px){
-    #ieMobileBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;gap:.4rem;padding:.5rem .6rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
+    #ieMobileBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:45;gap:.4rem;padding:.5rem .6rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
     #ieMobileBar button{flex:1;white-space:nowrap;padding:.5rem .2rem} body.ieOpen #ieMobileBar{display:flex}
     #imgEditor{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     .noteSection{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
@@ -117,7 +117,7 @@ document.addEventListener('click',e=>{
     #imgEditor>.ieToolbar{overflow-y:auto;align-content:flex-start;border-left:1px solid var(--line)}
     #imgEditor>.ieToolbar:nth-child(2){grid-area:menu1}
     #imgEditor>.ieToolbar:nth-child(3){grid-area:menu2;border-top:1px solid var(--line)}
-    #imgEditor>.ieCanvasWrap{grid-area:canvas;min-height:0;min-width:0}
+    #imgEditor>.ieCanvasWrap{grid-area:canvas;min-height:0;min-width:0;position:relative}
     .ieCanvasGroup{grid-area:footer;border-top:1px solid var(--line);border-radius:0}
     .ieCanvasGroup .ieGroupBody{flex-wrap:wrap;align-items:center;justify-content:flex-start}
     .ieCanvasGroup .ieGroupBody>label{flex:none}
@@ -613,7 +613,7 @@ document.addEventListener('click',e=>{
   <div id="ieLayerList" style="display:flex;flex-direction:column;gap:.3rem;max-height:52vh;overflow:auto"></div>
   <small style="color:var(--muted)">上が前面。タップで選択、目で表示切替、↑↓で順序変更。</small>
 </div>
-<div class="ieCanvasWrap" id="ieCanvasWrap" style="position:relative;flex:1;min-height:0;overflow:auto;display:flex;padding:.7rem;box-sizing:border-box">
+<div class="ieCanvasWrap" id="ieCanvasWrap" style="flex:1;min-height:0;overflow:auto;display:flex;padding:.7rem;box-sizing:border-box">
     <canvas id="ieOverlay" style="position:absolute;left:0;top:0;pointer-events:none;z-index:3"></canvas><canvas id="ieCanvas" width="1600" height="1200" style="margin:auto;flex:none;height:auto;background:#fff;font-synthesis:none;box-shadow:0 2px 18px rgba(0,0,0,.18);touch-action:none"></canvas>
   </div>
 </div>
