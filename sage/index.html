@@ -86,9 +86,9 @@ document.addEventListener('click',e=>{
     #noteBody{flex:none !important;min-height:42dvh}
     #imgEditor{overflow-y:auto;-webkit-overflow-scrolling:touch}
     #imgEditor>header{position:sticky;top:0;z-index:10;flex:none}
-    .ieCanvasWrap{order:1;position:sticky;top:60px;z-index:4;flex:none !important;overflow:visible !important;background:var(--bg);border-bottom:1px solid var(--line)}
+    .ieCanvasWrap{order:1;position:sticky;top:52px;z-index:6;flex:none !important;overflow:visible !important;background:var(--bg);border-bottom:1px solid var(--line)}
     #ieCanvas{width:auto;max-width:100%;max-height:44dvh;height:auto}
-    .ieToolbar{order:2;flex:none}
+    .ieToolbar{order:2;flex:none;position:relative;z-index:1}
     #ieTemplates{position:fixed !important;z-index:20}
     #ieLayers{position:fixed !important;top:3.6rem !important;z-index:21}
     #ieText{flex-basis:100%}
@@ -4429,7 +4429,11 @@ $('ieUnmask').onclick=ieReleaseMask;
   };
   const makeGroup=(bar,title,open)=>{
     const d=document.createElement('details');
-    d.className='ieGroup'; d.open=!!open;
+    d.className='ieGroup';
+    try{const saved=JSON.parse(localStorage.getItem('sage:ieGroups')||'{}');
+      d.open=title in saved?!!saved[title]:!!open;}catch(e){d.open=!!open;}
+    d.addEventListener('toggle',()=>{try{const saved=JSON.parse(localStorage.getItem('sage:ieGroups')||'{}');
+      saved[title]=d.open;localStorage.setItem('sage:ieGroups',JSON.stringify(saved));}catch(e){}});
     const sum=document.createElement('summary'); sum.textContent=title;
     const body=document.createElement('div'); body.className='ieGroupBody';
     d.append(sum,body); bar.appendChild(d);
@@ -4463,7 +4467,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
   move(effect,['ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
   move(arrange,['ieAngle','ieAngleReset','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
-  move(image,['ieAddImg','ieImgFile','ieCrop','ieKey']);
+  move(image,['ieAddImg','ieImgFile','ieCrop','ieKey','iePhotoBorder','iePhotoBorderW','iePhotoBorderColor']);
   move(canvas,['ieSize','ieCustomSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
   const zoomSpan=document.getElementById('ieZoomFit')?.closest('span');
   if(zoomSpan)canvas.insertBefore(zoomSpan,canvas.children[1]||null);
