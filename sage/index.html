@@ -3410,6 +3410,7 @@ function ieApplyMode(){
     if(sum.textContent.startsWith('効果'))sum.textContent=adv?'効果・質感（透過・影・テクスチャ）':'効果（透過・影）';
   });
   if(typeof ieRenderLayers==='function')ieRenderLayers();
+  if(typeof ieDraw==='function')ieDraw();
   try{ localStorage.setItem('sage:ieMode',$('ieMode').value); }catch{}
 }
 $('ieMode').addEventListener('change',ieApplyMode);
