@@ -259,6 +259,7 @@ document.addEventListener('click',e=>{
       <option value="1920x1080">キャンバス 1920×1080</option>
       <option value="1200x1600">キャンバス 1200×1600</option>
       <option value="1400x1400">キャンバス 1400×1400</option>
+      <option value="2432x1664">キャンバス 2432×1664</option>
       <option value="1080x1350">Instagram 縦長（カルーセル推奨）1080×1350</option>
     </select>
     <span id="ieCustomSize" class="advOnly" style="display:none;gap:.25rem;align-items:center">
@@ -1088,6 +1089,21 @@ function ieSetZoom(z){
 }
 
 
+// キャンバスサイズ表示の同期（プリセット外の任意サイズでも表示が空にならないように）
+function ieSyncSizeUI(w,h){
+  const sel=$('ieSize'); if(!sel) return;
+  const val=w+'x'+h;
+  let custom=[...sel.options].find(o=>o.dataset.customSize);
+  if([...sel.options].some(o=>o.value===val&&!o.dataset.customSize)){
+    if(custom)custom.remove();
+  }else{
+    if(!custom){custom=document.createElement('option');custom.dataset.customSize='1';sel.appendChild(custom);}
+    custom.value=val; custom.textContent='キャンバス '+w+'×'+h+'（任意）';
+  }
+  sel.value=val;
+  if($('ieCustomW'))$('ieCustomW').value=w;
+  if($('ieCustomH'))$('ieCustomH').value=h;
+}
 // --- アンドゥ／リドゥ（レイヤー＋キャンバス設定の履歴） ---
 const ieHist={stack:[],index:-1,timer:null,applying:false};
 function ieSnapshot(){
@@ -1121,7 +1137,7 @@ function ieHistRestore(){
   ieHist.applying=true;
   ie.layers=snap.layers.map(l=>({...l})); ie.sel=snap.sel; ie.selSet=new Set((snap.selSet||(snap.sel>=0?[snap.sel]:[])).filter(i=>ie.layers[i])); ie.drag=null;
   ieCanvas().width=snap.w; ieCanvas().height=snap.h; ieApplyView();
-  $('ieSize').value=snap.w+'x'+snap.h;
+  ieSyncSizeUI(snap.w,snap.h);
   $('ieBg').value=snap.bg; $('ieBgGrad').checked=!!snap.bgGrad; if(snap.bg2)$('ieBg2').value=snap.bg2; $('ieBgGradDir').value=snap.bgGradDir||'h'; $('ieTransparent').checked=snap.transparent;
   ieDraw(); ieInfo(); ieHistButtons();
   ieHist.applying=false;
@@ -2089,11 +2105,15 @@ $('ieCustomApply').onclick=()=>{
   const w=Math.max(100,Math.min(8000,parseInt($('ieCustomW').value,10)||1600));
   const h=Math.max(100,Math.min(8000,parseInt($('ieCustomH').value,10)||1200));
   ieCanvas().width=w; ieCanvas().height=h; ie.layers.forEach(l=>{if(l.frame){l.x=0;l.y=0;l.w=w;l.h=h;}});
+  ieSyncSizeUI(w,h);
   ieDraw(); ieApplyView(); ieHistCommit();
 };
+['ieCustomW','ieCustomH'].forEach(id=>$(id).addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'){ev.preventDefault();$('ieCustomApply').click();}
+}));
 $('ieSize').addEventListener('change',()=>{
   const [w,h] = $('ieSize').value.split('x').map(Number);
-  ieCanvas().width=w; ieCanvas().height=h; ie.layers.forEach(l=>{if(l.frame){l.x=0;l.y=0;l.w=w;l.h=h;}}); ieDraw(); ieApplyView(); ieHistCommit();
+  ieCanvas().width=w; ieCanvas().height=h; ie.layers.forEach(l=>{if(l.frame){l.x=0;l.y=0;l.w=w;l.h=h;}}); ieSyncSizeUI(w,h); ieDraw(); ieApplyView(); ieHistCommit();
 });
 ['ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieGridSize','ieGuide'].forEach(id=>$(id).addEventListener('input',()=>ieDraw()));
 function ieSavePrefs(){
@@ -3115,7 +3135,7 @@ async function ieApplyTemplate(name){
   const d=ieTemplateData(name);
   ie.layers=d.layers; ie.sel=-1;
   ieCanvas().width=d.w; ieCanvas().height=d.h; ieApplyView();
-  $('ieSize').value=d.w+'x'+d.h; $('ieBg').value=d.bg; $('ieBgGrad').checked=false; $('ieTransparent').checked=false;
+  ieSyncSizeUI(d.w,d.h); $('ieBg').value=d.bg; $('ieBgGrad').checked=false; $('ieTransparent').checked=false;
   for(const l of ie.layers) if(l.type==='text') await ieLoadFont(l.font,l.weight);
   $('ieTemplates').style.display='none';
   ieDraw(); ieInfo(); ieHistCommit();
@@ -3140,7 +3160,7 @@ async function ieRenderThumbs(){
   }
   }finally{
   ie.layers=saved.layers; ie.sel=saved.sel;
-  ieCanvas().width=saved.w; ieCanvas().height=saved.h; ieApplyView();
+  ieCanvas().width=saved.w; ieCanvas().height=saved.h; ieSyncSizeUI(saved.w,saved.h); ieApplyView();
   $('ieBg').value=saved.bg; $('ieBgGrad').checked=saved.bgGrad; $('ieTransparent').checked=saved.transparent; $('ieGrid').checked=saved.grid; $('ieGuide').value=saved.guide;
   ieDraw();
   document.querySelectorAll('.tplCard').forEach(b=>b.disabled=false);
@@ -3676,7 +3696,7 @@ async function ieRestoreWork(){
         return;
       }
       ie.layers=layers; ie.sel=Math.max(-1,Math.min(work.sel==null?-1:work.sel,layers.length-1)); ie.selSet=new Set(ie.sel>=0?[ie.sel]:[]);
-      if(work.size&&/^\d+x\d+$/.test(work.size)){ $('ieSize').value=work.size; const [w,h]=work.size.split('x').map(Number); ieCanvas().width=w; ieCanvas().height=h; ieApplyView(); }
+      if(work.size&&/^\d+x\d+$/.test(work.size)){ const [w,h]=work.size.split('x').map(Number); ieCanvas().width=w; ieCanvas().height=h; ieSyncSizeUI(w,h); ieApplyView(); }
       if(work.bg)$('ieBg').value=work.bg;
       $('ieBgGrad').checked=!!work.bgGrad;
       if(work.bg2)$('ieBg2').value=work.bg2;
@@ -3905,7 +3925,7 @@ $('ieProjectFile').addEventListener('change',async ev=>{
       layers.push(copy);
     }
     ie.layers=layers; ie.sel=Math.max(-1,Math.min(project.sel==null?-1:project.sel,layers.length-1));
-    if(project.size&&/^\d+x\d+$/.test(project.size)){ $('ieSize').value=project.size; const [w,h]=project.size.split('x').map(Number); ieCanvas().width=w; ieCanvas().height=h; ieApplyView(); }
+    if(project.size&&/^\d+x\d+$/.test(project.size)){ const [w,h]=project.size.split('x').map(Number); ieCanvas().width=w; ieCanvas().height=h; ieSyncSizeUI(w,h); ieApplyView(); }
     if(project.bg)$('ieBg').value=project.bg;
     $('ieBgGrad').checked=!!project.bgGrad;
     if(project.bg2)$('ieBg2').value=project.bg2;
@@ -4356,7 +4376,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   move(effect,['ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
   move(arrange,['ieAngle','ieAngleReset','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
   move(image,['ieAddImg','ieImgFile','ieCrop','ieKey']);
-  move(canvas,['ieSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
+  move(canvas,['ieSize','ieCustomSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
   const zoomSpan=document.getElementById('ieZoomFit')?.closest('span');
   if(zoomSpan)canvas.insertBefore(zoomSpan,canvas.children[1]||null);
   const alignLabel=[...bar2.children].find(el=>el.tagName==='SPAN'&&el.textContent.trim()==='整列');
