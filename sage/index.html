@@ -358,6 +358,7 @@ document.addEventListener('click',e=>{
     <label>図形色2 <input type="color" id="ieShapeColor2" value="#f3e2dd"> <input id="ieShapeColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <select id="ieShapeGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
     <label>縁取りの色 <input type="color" id="ieStrokeColor" value="#2b2723"> <input id="ieStrokeColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
+    <label><input type="checkbox" id="ieStrokeDash"> 破線</label>
     <label>縁取りの太さ <input type="range" id="ieStrokeWidth" min="0" max="60" value="0" style="width:80px"> <span id="ieStrokeWidthVal">0px</span></label>
     <label><input type="checkbox" id="ieStrokeGrad"> 縁取りグラデ</label>
     <label>縁取りの色2 <input type="color" id="ieStrokeColor2" value="#a63d2f"> <input id="ieStrokeColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
@@ -511,6 +512,9 @@ document.addEventListener('click',e=>{
     <label><input type="checkbox" id="ieFlipY"> 上下反転</label>
     <button id="ieCrop">トリミング</button>
     <button id="ieKey">背景切り抜き</button>
+    <label><input type="checkbox" id="iePhotoBorder"> 写真フチ（スナップ写真風）</label>
+    <label>フチの太さ <input type="range" id="iePhotoBorderW" min="4" max="120" value="28" style="width:80px"> <span id="iePhotoBorderWVal">28px</span></label>
+    <label>フチの色 <input type="color" id="iePhotoBorderColor" value="#ffffff"></label>
     <button id="ieGroup">グループ化</button>
     <button id="ieUngroup">グループ解除</button>
     <button id="ieMask">マスク作成</button>
@@ -1531,6 +1535,34 @@ function ieDraw(forExport){
     ctx.globalCompositeOperation=layer.blend||'source-over';
     if(layer.type!=='shape') ctx.globalAlpha=(layer.opacity==null?100:layer.opacity)/100;
     if(layer.type === 'img'){
+      if(layer.photoBorder){
+        const bw=layer.photoBorderW||28;
+        const src0=ieKeyedCanvas(layer);
+        // 透過があるか判定（キャッシュ）
+        const _ak=JSON.stringify(layer.key||null); if(layer._hasAlphaKey!==_ak){layer._hasAlphaKey=_ak;layer._hasAlpha=undefined;}
+        if(layer._hasAlpha===undefined){
+          try{const tc=document.createElement('canvas');tc.width=Math.min(64,src0.width);tc.height=Math.min(64,src0.height);
+            const tx=tc.getContext('2d');tx.drawImage(src0,0,0,tc.width,tc.height);
+            const d=tx.getImageData(0,0,tc.width,tc.height).data;layer._hasAlpha=false;
+            for(let i=3;i<d.length;i+=4){if(d[i]<250){layer._hasAlpha=true;break;}}}catch(e){layer._hasAlpha=false;}
+        }
+        ctx.save();
+        if(layer._hasAlpha){
+          // 輪郭に沿ったフチ：シルエットをフチ色に染めて円周方向にずらして重ねる
+          const sil=document.createElement('canvas');sil.width=src0.width;sil.height=src0.height;
+          const sx2=sil.getContext('2d');sx2.drawImage(src0,0,0);
+          sx2.globalCompositeOperation='source-in';sx2.fillStyle=layer.photoBorderColor||'#ffffff';sx2.fillRect(0,0,sil.width,sil.height);
+          const steps=Math.max(12,Math.min(48,Math.round(bw/2)));
+          for(let i=0;i<steps;i++){const a2=i/steps*Math.PI*2;
+            ctx.drawImage(sil,layer.x+Math.cos(a2)*bw,layer.y+Math.sin(a2)*bw,layer.w,layer.h);}
+          ctx.drawImage(sil,layer.x,layer.y,layer.w,layer.h);
+        }else{
+          ctx.fillStyle=layer.photoBorderColor||'#ffffff';
+          ctx.fillRect(layer.x-bw,layer.y-bw,layer.w+bw*2,layer.h+bw*2);
+        }
+        ctx.restore();
+        ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0;
+      }
       const src=ieKeyedCanvas(layer);
       if(layer.crop) ctx.drawImage(src, layer.crop.x*layer.bmp.width, layer.crop.y*layer.bmp.height,
         layer.crop.w*layer.bmp.width, layer.crop.h*layer.bmp.height, layer.x, layer.y, layer.w, layer.h);
@@ -1553,7 +1585,7 @@ function ieDraw(forExport){
       const paint = iePaint(ctx,layer,x,y,w,h);
       ctx.fillStyle = paint;
       ctx.strokeStyle = paint;
-      const ieStrokeShape=()=>{ if(layer.strokeWidth>0){ctx.save();ctx.strokeStyle=iePaint(ctx,{color:layer.strokeColor||'#2b2723',color2:layer.strokeColor2,grad:!!layer.strokeGrad,gradDir:layer.strokeGradDir,gradStops:layer.strokeGradStops,texture:layer.strokeTexture,textureImg:layer.strokeTextureImg,textureOpacity:layer.strokeTextureOpacity,textureScale:layer.strokeTextureScale,textureBlend:layer.strokeTextureBlend,textureColor:layer.strokeTextureColor},x,y,w,h);ctx.lineWidth=layer.strokeWidth;ctx.lineJoin='round';ctx.stroke();ctx.restore();} };
+      const ieStrokeShape=()=>{ if(layer.strokeWidth>0){ctx.save();ctx.strokeStyle=iePaint(ctx,{color:layer.strokeColor||'#2b2723',color2:layer.strokeColor2,grad:!!layer.strokeGrad,gradDir:layer.strokeGradDir,gradStops:layer.strokeGradStops,texture:layer.strokeTexture,textureImg:layer.strokeTextureImg,textureOpacity:layer.strokeTextureOpacity,textureScale:layer.strokeTextureScale,textureBlend:layer.strokeTextureBlend,textureColor:layer.strokeTextureColor},x,y,w,h);ctx.lineWidth=layer.strokeWidth;ctx.lineJoin='round';if(layer.strokeDash)ctx.setLineDash([layer.strokeWidth*2.5,layer.strokeWidth*1.8]);ctx.stroke();ctx.setLineDash([]);ctx.restore();} };
       const ieOrigFill=ctx.fill.bind(ctx);
       const ieDecoStroke=layer.strokeWidth>0&&!['rect','round','circle','triangle','star','heart','dots'].includes(layer.shape)&&!(layer.shape&&layer.shape.startsWith('frame-'));
       const iePaintNorm=(()=>{const keep=ctx.fillStyle;ctx.fillStyle=paint;const v=ctx.fillStyle;ctx.fillStyle=keep;return v;})();
@@ -2407,6 +2439,12 @@ $('ieTextureImgFile').addEventListener('change',ev=>{
   r.readAsDataURL(f);ev.target.value='';
 });
 $('ieStrokeColor').addEventListener('input',()=>{ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='shape')l.strokeColor=$('ieStrokeColor').value;});ieDraw();});
+[['iePhotoBorder','photoBorder','checked'],['iePhotoBorderColor','photoBorderColor','value']].forEach(([id,key,prop])=>{
+  $(id).addEventListener('input',()=>{ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='img')l[key]=$(id)[prop];});ieDraw();});
+  $(id).addEventListener('change',()=>ieHistCommit());});
+$('iePhotoBorderW').addEventListener('input',()=>{$('iePhotoBorderWVal').textContent=$('iePhotoBorderW').value+'px';
+  ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='img')l.photoBorderW=parseInt($('iePhotoBorderW').value,10);});ieDraw();});
+$('ieStrokeDash').addEventListener('change',()=>{ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='shape')l.strokeDash=$('ieStrokeDash').checked;});ieDraw();ieHistCommit();});
 $('ieStrokeWidth').addEventListener('input',()=>{$('ieStrokeWidthVal').textContent=$('ieStrokeWidth').value+'px';ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='shape')l.strokeWidth=parseInt($('ieStrokeWidth').value,10);});ieDraw();});
 function ieSwapFillStroke(){
   if(!ieIsAdvanced()){toast('アドバンスモードで使えるよ');return;}
@@ -3061,7 +3099,7 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
       const mag=Math.max(Math.abs(dx),Math.abs(dy));
       dx=Math.sign(rawDx)*mag;dy=Math.sign(rawDy)*mag;
     }
-    ie.drag.orig.forEach(o=>{ const ll=ie.layers[o.idx]; ll.x=o.x+dx; ll.y=o.y+dy; if(o.clip&&ll.clip){ll.clip.x=o.clip.x+dx;ll.clip.y=o.clip.y+dy;} });
+    window.__ieLastDelta={x:dx,y:dy}; ie.drag.orig.forEach(o=>{ const ll=ie.layers[o.idx]; ll.x=o.x+dx; ll.y=o.y+dy; if(o.clip&&ll.clip){ll.clip.x=o.clip.x+dx;ll.clip.y=o.clip.y+dy;} });
   }
   else{
     const o=ie.drag.orig, m=ie.drag.m;
@@ -3832,7 +3870,22 @@ document.addEventListener('keydown',ev=>{
   else if(mod && key==='c'){ ev.preventDefault(); ieCopySelected(); }
   else if(mod && key==='x'){ ev.preventDefault(); if(ieCopySelected())$('ieDelete').click(); }
   else if(mod && key==='v'){ /* pasteイベント側で外部画像・文字も受ける。来なければ内部ペースト */ setTimeout(()=>{ if(!window.__iePasteHandled)iePasteClipboard(); window.__iePasteHandled=false; },0); }
-  else if(mod && (key==='d'||key==='j')){ ev.preventDefault(); $('ieDuplicate').click(); }
+  else if(mod && key==='n'){ ev.preventDefault(); $('ieTplBtn').click(); }
+  else if(mod && key==='o'){ ev.preventDefault(); $('ieLoadProject').click(); }
+  else if(!mod && key==='t'){ ev.preventDefault(); $('ieAddText').click(); }
+  else if(!mod && key==='m'){ ev.preventDefault(); $('ieShape').value='rect'; $('ieAddShape').click(); }
+  else if(!mod && key==='l'){ ev.preventDefault(); $('ieShape').value='circle'; $('ieAddShape').click(); }
+  else if(mod && key==='j'){ ev.preventDefault(); $('ieDuplicate').click(); }
+  else if(mod && key==='d'){ ev.preventDefault();
+    const targets=ieSelected(); if(targets.length){
+      const d=window.__ieLastDelta||{x:40,y:40};
+      const copies=ieCloneLayers(targets.map(i=>ie.layers[i]),d.x,d.y);
+      copies.forEach(c=>{c.angle=((c.angle||0)+(window.__ieLastAngleDelta||0));});
+      const insertAt=Math.max(...targets)+1;
+      ie.layers.splice(insertAt,0,...copies);
+      ieSetSelection(copies.map((_,k)=>insertAt+k));
+      ieDraw(); ieInfo(); ieRenderLayers(); ieHistCommit();
+    } }
   else if(mod && ev.code==='BracketRight'){ ev.preventDefault(); ieMoveOrder(1,ev.shiftKey); }
   else if(mod && ev.code==='BracketLeft'){ ev.preventDefault(); ieMoveOrder(-1,ev.shiftKey); }
   else if(ev.key==='Delete' || ev.key==='Backspace'){ ev.preventDefault(); $('ieDelete').click(); }
