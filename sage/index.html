@@ -2026,9 +2026,6 @@ $('ieCanvasWrap').addEventListener('pointercancel',ev=>{
   if(ieZoomTap&&ev.pointerId===ieZoomTap.id)ieZoomTap=null;
 },true);
 $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
-  if(ev.target===$('ieCanvasWrap')&&ev.button===0&&!ieHandActive()){
-    ie.sel=-1; ie.selSet.clear(); ieDraw(); ieInfo(); return;
-  }
   if(!ieHandActive()&&ev.button!==1)return;
   ev.preventDefault();ev.stopPropagation();
   iePanDrag={x:ev.clientX,y:ev.clientY,panX:ieView.panX,panY:ieView.panY};
@@ -2837,7 +2834,7 @@ function ieMoveOrder(dir,extreme){
   ieDraw(); ieInfo(); ieRenderLayers(); ieHistCommit();
 }
 $('ieFront').onclick = ()=>ieMoveOrder(1,true);
-ieCanvas().addEventListener('pointerdown', ev=>{
+$('ieCanvasWrap').addEventListener('pointerdown', ev=>{
   if(iePinchBlock||iePointers.size>=2)return;
   const p = iePos(ev);
   const toLocal = (l,m)=>{
@@ -2923,7 +2920,7 @@ ieCanvas().addEventListener('pointerdown', ev=>{
   ieCanvas().setPointerCapture(ev.pointerId);
   ieDraw();
 });
-ieCanvas().addEventListener('pointermove', ev=>{
+$('ieCanvasWrap').addEventListener('pointermove', ev=>{
   if(!ie.drag){
     // ハンドル上では拡縮方向のカーソルにする（回転にも追従）
     let cursor='default';
@@ -3038,7 +3035,7 @@ ieCanvas().addEventListener('pointermove', ev=>{
   }
   ieDraw();
 });
-ieCanvas().addEventListener('pointerup', ()=>{
+$('ieCanvasWrap').addEventListener('pointerup', ()=>{
   if(!ie.drag) return;
   if(ie.drag.mode==='marquee' && ie.marquee){
     const q=ie.marquee;
@@ -3194,7 +3191,7 @@ function ieOpenTextEdit(idx){
   });
   el.addEventListener('blur',()=>ieCloseTextEdit(true));
 }
-ieCanvas().addEventListener('dblclick',ev=>{
+$('ieCanvasWrap').addEventListener('dblclick',ev=>{
   if(ieView.hand||ieView.zoomTool||ieView.space)return;
   const p=iePos(ev);
   for(let i=ie.layers.length-1;i>=0;i--){
