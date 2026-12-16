@@ -4,13 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Satsuki Article &amp; Graphic Editor</title>
+<meta name="description" content="記事の下書きと添付画像を、スマホでもPCでも作れるエディタ。テンプレートに文字と画像を載せるだけで投稿用バナーが完成します。">
+<meta property="og:title" content="Satsuki Article &amp; Graphic Editor (SAGE)">
+<meta property="og:description" content="記事の下書きと添付画像を、スマホでもPCでも作れるエディタ。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kamuisatsuki.github.io/sage/">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
 gtag('js',new Date());gtag('config','G-RQ47FWE73G');
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
-  const name=b.id||b.dataset.ga||b.getAttribute('aria-label')||(b.dataset.align?'align:'+b.dataset.align:'')||(b.dataset.distribute?'distribute:'+b.dataset.distribute:'')||(b.dataset.tpl?'template:'+b.dataset.tpl:'')||(b.dataset.mode?'colorMode:'+b.dataset.mode:'')||(b.classList.contains('cpSw')?'colorSwatch':b.textContent.trim().slice(0,40)); if(!name)return;
+  const name=b.id||b.dataset.ga||b.getAttribute('aria-label')||(b.dataset.align?'align:'+b.dataset.align:'')||(b.dataset.distribute?'distribute:'+b.dataset.distribute:'')||(b.dataset.tpl?'template:'+b.dataset.tpl:'')||(b.dataset.mode?'colorMode:'+b.dataset.mode:'')||(b.classList.contains('cpSw')?'colorSwatch':''); if(!name)return;
   gtag('event','button_click',{button_name:name});
 });
 </script>
@@ -171,7 +176,7 @@ document.addEventListener('click',e=>{
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
     <nav style="width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0">
       <div id="noteList" style="flex:1;overflow-y:auto;padding:.6rem"></div>
-      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。</p>
+      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
     </nav>
     <section class="noteSection" style="flex:1;display:flex;flex-direction:column;min-width:0">
       <div style="padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
@@ -571,7 +576,7 @@ document.addEventListener('click',e=>{
   </div>
   <p style="color:var(--muted);font-size:.85rem">テンプレートの点線枠は、ダブルタップ（ダブルクリック）で画像を入れられます。文字は選択して書き換えてください。</p>
   <button id="ieTplCancel">キャンセル</button>
-  <p style="margin:1.2rem 0 0;font-size:.8rem;opacity:.6">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。</p>
+  <p style="margin:1.2rem 0 0;font-size:.8rem;opacity:.6">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
 </div>
 <div id="ieLayers" style="display:none;position:absolute;right:.6rem;top:3.2rem;width:min(300px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:6;padding:.6rem">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
@@ -594,11 +599,12 @@ function applyDark(dark){
   $('darkBtn').textContent=dark?'☾':'☀';
   $('darkBtn').setAttribute('aria-pressed',dark);
 }
-try{ applyDark(localStorage.getItem('darkMode')==='1'); }catch(e){}
+try{ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist(); }catch(e){}
+try{ applyDark((localStorage.getItem('sage:darkMode')??(localStorage.getItem('sage:darkMode')??localStorage.getItem('darkMode')))==='1'); }catch(e){}
 $('darkBtn').onclick=()=>{
   const dark=!document.body.classList.contains('dark');
   applyDark(dark);
-  try{ localStorage.setItem('darkMode',dark?'1':'0'); }catch(e){}
+  try{ localStorage.setItem('sage:darkMode',dark?'1':'0'); }catch(e){}
 };
 // --- 記事下書き ---
 function normalizeNotes(raw){
@@ -619,10 +625,10 @@ function normalizeNotes(raw){
   return out;
 }
 let notes;
-try{ notes=normalizeNotes(JSON.parse(localStorage.getItem('editorMockNotes') || 'null')); }
+try{ notes=normalizeNotes(JSON.parse((localStorage.getItem('sage:editorMockNotes')??localStorage.getItem('editorMockNotes')) || 'null')); }
 catch(e){ notes=normalizeNotes(null); }
 let ni = 0;
-function saveNotes(){ try{ localStorage.setItem('editorMockNotes', JSON.stringify(notes)); }catch(e){ toast('下書きを保存できなかった（保存容量がいっぱいかも）'); } }
+function saveNotes(){ try{ localStorage.setItem('sage:editorMockNotes', JSON.stringify(notes)); }catch(e){ toast('下書きを保存できなかった（保存容量がいっぱいかも）'); } }
 async function saveNoteImage(blob,w,h,isPng){
   const n=notes[ni]; if(!n) return;
   n.image='note-image_'+w+'x'+h+(isPng?'.png':'.jpg');
@@ -1957,7 +1963,7 @@ $('ieCanvasWrap').addEventListener('wheel',ev=>{
 function ieHandleHit(){return Math.max(24,28/(ieView.mode==='fit'?ieView.scale:ieView.zoom));}
 function ieHandActive(){return ieView.hand||ieView.space;}
 function ieUpdateHandCursor(){
-  ieCanvas().style.cursor=ieHandActive()?'grab':'';
+  ieCanvas().style.cursor=ieHandActive()?'grab':(ieView.zoomTool?'zoom-in':'');
   $('ieHand').style.outline=ieView.hand?'2px solid var(--accent)':'';
 }
 function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=(t==='zoom');
@@ -2070,7 +2076,7 @@ $('ieSize').addEventListener('change',()=>{
 });
 ['ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieGridSize','ieGuide'].forEach(id=>$(id).addEventListener('input',()=>ieDraw()));
 function ieSavePrefs(){
-  try{ localStorage.setItem('iePrefs',JSON.stringify({
+  try{ localStorage.setItem('sage:iePrefs',JSON.stringify({
     grid:$('ieGrid').checked,snap:$('ieSnap').checked,
     gridSize:$('ieGridSize').value,guide:$('ieGuide').value
   })); }catch(e){}
@@ -2079,15 +2085,15 @@ function ieSavePrefs(){
   $(id).addEventListener('input',()=>{ ieSavePrefs(); ieAutoSaveSoon(); });
 });
 try{
-  const prefs=JSON.parse(localStorage.getItem('iePrefs')||'null');
+  const prefs=JSON.parse((localStorage.getItem('sage:iePrefs')??localStorage.getItem('iePrefs'))||'null');
   if(prefs){
     if(prefs.grid!=null)$('ieGrid').checked=prefs.grid;
     if(prefs.snap!=null)$('ieSnap').checked=prefs.snap;
     if(prefs.gridSize)$('ieGridSize').value=prefs.gridSize;
     try{
-      if(!localStorage.getItem('ieGridFineMigrated')){
+      if(!(localStorage.getItem('sage:ieGridFineMigrated')??localStorage.getItem('ieGridFineMigrated'))){
         if($('ieGridSize').value==='100')$('ieGridSize').value='25';
-        localStorage.setItem('ieGridFineMigrated','1');
+        localStorage.setItem('sage:ieGridFineMigrated','1');
       }
     }catch{}
     if(prefs.guide)$('ieGuide').value=prefs.guide;
@@ -3393,10 +3399,10 @@ function ieApplyMode(){
     if(sum.textContent.startsWith('効果'))sum.textContent=adv?'効果・質感（透過・影・テクスチャ）':'効果（透過・影）';
   });
   if(typeof ieRenderLayers==='function')ieRenderLayers();
-  try{ localStorage.setItem('ieMode',$('ieMode').value); }catch{}
+  try{ localStorage.setItem('sage:ieMode',$('ieMode').value); }catch{}
 }
 $('ieMode').addEventListener('change',ieApplyMode);
-try{ const savedMode=localStorage.getItem('ieMode'); if(savedMode) $('ieMode').value=savedMode; }catch{}
+try{ const savedMode=(localStorage.getItem('sage:ieMode')??localStorage.getItem('ieMode')); if(savedMode) $('ieMode').value=savedMode; }catch{}
 ieApplyMode();
 
 
@@ -3409,7 +3415,7 @@ let ieRestorePending=true, ieRestoreEdited=false;
 },true));
 function ieDb(){
   return new Promise((res,rej)=>{
-    const req=indexedDB.open('noteImageEditor',1);
+    const req=indexedDB.open('sageNoteImageEditor',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('kv');
     req.onsuccess=()=>res(req.result);
     req.onerror=()=>rej(req.error);
@@ -3494,7 +3500,7 @@ async function ieAutoSave(){
         }
         fallbackLayers.push(copy);
       }
-      localStorage.setItem('ieWorkFallback',JSON.stringify({...work,layers:fallbackLayers}));
+      localStorage.setItem('sage:ieWorkFallback',JSON.stringify({...work,layers:fallbackLayers}));
       saved=true;
     }catch(e){}
     try{ await ieDbSet('work',work); saved=true; }catch(e){}
@@ -3514,7 +3520,7 @@ async function ieRestoreWork(){
   try{
     let idbWork=null, fbWork=null;
     try{ idbWork=await ieDbGet('work'); }catch(e){}
-    try{ const raw=localStorage.getItem('ieWorkFallback'); if(raw)fbWork=JSON.parse(raw); }catch(e){}
+    try{ const raw=(localStorage.getItem('sage:ieWorkFallback')??localStorage.getItem('ieWorkFallback')); if(raw)fbWork=JSON.parse(raw); }catch(e){}
     const cand=[idbWork,fbWork].filter(w=>w&&Array.isArray(w.layers));
     let work=cand.length?cand.reduce((a,b)=>((b.savedAt||0)>(a.savedAt||0)?b:a)):null;
     if(work && work.layers){
@@ -4081,6 +4087,7 @@ function ieLoadAgPsd(){
     const sc=document.createElement('script');
     sc.src='https://cdn.jsdelivr.net/npm/ag-psd@34.2.6/dist/bundle.js';
     sc.crossOrigin='anonymous';
+    sc.integrity='sha384-cqqGzSYxhK4UO0qVf4bYNsnZcjSkgPWK2iqR2V0Pe1n9IcLiq/EOaWD46OvULjL5';
     sc.onload=()=>window.agPsd?res(window.agPsd):rej(new Error('ag-psd load failed'));
     sc.onerror=rej;
     document.head.appendChild(sc);
@@ -4293,9 +4300,9 @@ $('ieUnmask').onclick=ieReleaseMask;
   }
   function rememberColor(hex){
     try{
-      let list=JSON.parse(localStorage.getItem('ieRecentColors')||'[]');
+      let list=JSON.parse((localStorage.getItem('sage:ieRecentColors')??localStorage.getItem('ieRecentColors'))||'[]');
       list=[hex.toLowerCase(),...list.filter(c=>c!==hex.toLowerCase())].slice(0,12);
-      localStorage.setItem('ieRecentColors',JSON.stringify(list));
+      localStorage.setItem('sage:ieRecentColors',JSON.stringify(list));
       renderSwatches();
     }catch(e){}
   }
@@ -4340,7 +4347,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   function renderSwatches(){
     const area=$p('.cpSwatchArea'); area.innerHTML='';
     let recent=[];
-    try{recent=JSON.parse(localStorage.getItem('ieRecentColors')||'[]');}catch(e){}
+    try{recent=JSON.parse((localStorage.getItem('sage:ieRecentColors')??localStorage.getItem('ieRecentColors'))||'[]');}catch(e){}
     const groups=recent.length?[...swatchGroups,['最近使った色',recent]]:swatchGroups;
     groups.forEach(([name,colors])=>{
       const h=document.createElement('div'); h.className='cpGroup'; h.textContent=name; area.appendChild(h);
