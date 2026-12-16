@@ -4335,6 +4335,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   const arrange=makeGroup(bar1,'配置・整列・レイヤー操作',false);
   const image=makeGroup(bar1,'画像',true);
   const canvas=makeGroup(bar1,'キャンバス・表示',true); canvas.parentElement.classList.add('ieCanvasGroup');
+  canvas.appendChild($('ieMode'));
   const canvasMq=window.matchMedia('(min-width:761px)');
   const placeCanvasGroup=()=>{ (canvasMq.matches?document.getElementById('imgEditor'):bar1).appendChild(canvas.parentElement); };
   placeCanvasGroup();
