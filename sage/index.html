@@ -591,7 +591,7 @@ document.addEventListener('click',e=>{
   <small style="color:var(--muted)">上が前面。タップで選択、目で表示切替、↑↓で順序変更。</small>
 </div>
 <div class="ieCanvasWrap" id="ieCanvasWrap" style="position:relative;flex:1;min-height:0;overflow:auto;display:flex;padding:.7rem;box-sizing:border-box">
-    <canvas id="ieOverlay" style="position:absolute;inset:0;pointer-events:none;z-index:3"></canvas><canvas id="ieCanvas" width="1600" height="1200" style="margin:auto;flex:none;height:auto;background:#fff;font-synthesis:none;box-shadow:0 2px 18px rgba(0,0,0,.18);touch-action:none"></canvas>
+    <canvas id="ieOverlay" style="position:absolute;left:0;top:0;pointer-events:none;z-index:3"></canvas><canvas id="ieCanvas" width="1600" height="1200" style="margin:auto;flex:none;height:auto;background:#fff;font-synthesis:none;box-shadow:0 2px 18px rgba(0,0,0,.18);touch-action:none"></canvas>
   </div>
 </div>
 <div id="toast"></div>
@@ -1063,6 +1063,7 @@ function ieApplyView(){
     c.style.transform='';
     ieView.scale=c.clientWidth?c.clientWidth/c.width:1;
     $('ieZoomVal').textContent='全体';
+    if(typeof ieDrawOverlay==='function')requestAnimationFrame(ieDrawOverlay);
     return;
   }
   const availW=Math.max(160,wrap.clientWidth-24);
@@ -1859,56 +1860,14 @@ function ieDraw(forExport){
   // selだけが外部で変わった場合は単独選択として同期する
   if(ie.sel>=0 && ie.layers[ie.sel] && !ie.selSet.has(ie.sel)) ie.selSet=new Set([ie.sel]);
   if(ie.sel<0) ie.selSet.clear();
-  ieSelected().forEach(idx=>{
-    const l = ie.layers[idx], m = ieMeasure(l);
-    ctx.save();
-    ctx.translate(l.x+m.w/2, l.y+m.h/2);
-    ctx.rotate((l.angle||0)*Math.PI/180);
-    ctx.translate(-(l.x+m.w/2), -(l.y+m.h/2));
-    ctx.strokeStyle = '#a63d2f'; ctx.lineWidth = 3;
-    ctx.strokeRect(l.x, l.y, m.w, m.h);
-    if(ieSelected().length===1&&!l.frame){
-      ctx.fillStyle = '#a63d2f';
-      [[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([fx,fy])=>{
-        ctx.beginPath();
-        ctx.arc(l.x+m.w*fx,l.y+m.h*fy,17,0,Math.PI*2);
-        ctx.fill();
-        ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.stroke();
-        ctx.strokeStyle='#a63d2f';
-      });
-    }
-    ctx.restore();
-  });
-  if(ieSelected().length>1){
-    const b=ieSelectionBounds();
-    if(b){
-      ctx.save();
-      ctx.strokeStyle='#315f8a';ctx.lineWidth=3;ctx.setLineDash([12,8]);
-      ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);
-      ctx.fillStyle='#315f8a';
-      [[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([fx,fy])=>{
-        ctx.beginPath();ctx.arc(b.x+b.w*fx,b.y+b.h*fy,17,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.strokeStyle='#315f8a';
-      });
-      ctx.restore();
-    }
-  }
-  if(ie.marquee){
-    const q=ie.marquee;
-    ctx.save();
-    ctx.fillStyle='rgba(49,95,138,.14)';
-    ctx.strokeStyle='#315f8a'; ctx.lineWidth=2; ctx.setLineDash([10,7]);
-    const x=Math.min(q.x1,q.x2), y=Math.min(q.y1,q.y2);
-    const w=Math.abs(q.x2-q.x1), h=Math.abs(q.y2-q.y1);
-    ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h);
-    ctx.restore();
-  }
   ieDrawOverlay();
 }
 function ieDrawOverlay(){
   const ov=$('ieOverlay'),wrap=$('ieCanvasWrap'),c=ieCanvas(); if(!ov||!wrap)return;
   const wr=wrap.getBoundingClientRect(),cr=c.getBoundingClientRect();
+  ov.style.left=wrap.scrollLeft+'px'; ov.style.top=wrap.scrollTop+'px';
   ov.width=wrap.clientWidth; ov.height=wrap.clientHeight;
+  ov.style.width=wrap.clientWidth+'px'; ov.style.height=wrap.clientHeight+'px';
   const ctx=ov.getContext('2d'); ctx.clearRect(0,0,ov.width,ov.height);
   const sx=cr.width/c.width, sy=cr.height/c.height, ox=cr.left-wr.left, oy=cr.top-wr.top;
   const X=v=>ox+v*sx, Y=v=>oy+v*sy;
@@ -1932,6 +1891,15 @@ function ieDrawOverlay(){
       ctx.beginPath();ctx.arc(X(b.x+b.w*fx),Y(b.y+b.h*fy),7,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle='#315f8a';});
   }}
+  if(ie.marquee){const q=ie.marquee;
+    ctx.save();
+    ctx.fillStyle='rgba(49,95,138,.14)';
+    ctx.strokeStyle='#315f8a'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+    const x=Math.min(q.x1,q.x2), y=Math.min(q.y1,q.y2);
+    const w=Math.abs(q.x2-q.x1), h=Math.abs(q.y2-q.y1);
+    ctx.fillRect(X(x),Y(y),w*sx,h*sy); ctx.strokeRect(X(x),Y(y),w*sx,h*sy);
+    ctx.restore();
+  }
 }
 function ieInfo(){
   if(typeof ieRenderLayers==='function' && $('ieLayers') && $('ieLayers').style.display!=='none') ieRenderLayers();
@@ -1975,6 +1943,11 @@ $('ieZoomFit').onclick=()=>{ieView.mode='fit';ieView.panX=0;ieView.panY=0;ieAppl
 $('ieZoom100').onclick=()=>ieSetZoom(1);
 $('ieZoomIn').onclick=()=>ieSetZoom((ieView.mode==='fit'?ieView.scale:ieView.zoom)*1.25);
 $('ieZoomOut').onclick=()=>ieSetZoom((ieView.mode==='fit'?ieView.scale:ieView.zoom)/1.25);
+let ieOverlayScrollRaf=false;
+$('ieCanvasWrap').addEventListener('scroll',()=>{
+  if(ieOverlayScrollRaf)return; ieOverlayScrollRaf=true;
+  requestAnimationFrame(()=>{ieOverlayScrollRaf=false; ieDrawOverlay();});
+},{passive:true});
 window.addEventListener('resize',()=>{
   const ed=$('imgEditor');
   if(ed.style.display==='none'||!ed.style.display)return;
