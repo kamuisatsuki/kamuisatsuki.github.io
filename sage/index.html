@@ -1999,6 +1999,10 @@ function ieInfo(){
     if($(a)&&$(b)&&document.activeElement!==$(b)) $(b).value=$(a).value.toUpperCase();
   });
   if(window.ieSyncColorButtons)ieSyncColorButtons();
+  if(typeof ieSyncTransform==='function')ieSyncTransform();
+  if(l&&l.type==='img'){$('iePhotoBorder').checked=!!l.photoBorder;$('iePhotoBorderW').value=l.photoBorderW||28;$('iePhotoBorderWVal').textContent=(l.photoBorderW||28)+'px';if(l.photoBorderColor)$('iePhotoBorderColor').value=l.photoBorderColor;}
+  if(l&&l.type==='shape'){$('ieStrokeDash').checked=!!l.strokeDash;}
+  $('ieReplaceImg').disabled=!(l&&l.type==='img');
 }
 function iePos(ev){
   const c = ieCanvas(), r = c.getBoundingClientRect();
@@ -4479,9 +4483,9 @@ $('ieUnmask').onclick=ieReleaseMask;
   canvasMq.addEventListener('change',placeCanvasGroup);
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
-  move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
+  move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeDash','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
   move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
-  move(arrange,['ieAngle','ieAngleReset','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
+  move(arrange,['ieAngle','ieAngleReset','ieTransform','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
   move(image,['ieAddImg','ieReplaceImg','ieImgFile','ieCrop','ieKey']);
   move(canvas,['ieSize','ieCustomSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
   const zoomSpan=document.getElementById('ieZoomFit')?.closest('span');
