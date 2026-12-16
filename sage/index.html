@@ -116,6 +116,7 @@ document.addEventListener('click',e=>{
     #imgEditor>.ieToolbar:nth-child(2){grid-area:menu1}
     #imgEditor>.ieToolbar:nth-child(3){grid-area:menu2;border-top:1px solid var(--line)}
     #imgEditor>.ieCanvasWrap{grid-area:canvas;min-height:0;min-width:0}
+    .ieCanvasGroup{position:sticky;bottom:0;z-index:5;box-shadow:0 -4px 12px rgba(0,0,0,.12)}
   }
 
 .ieGroup{flex:1 1 100%;border:1px solid var(--line);border-radius:10px;padding:.45rem .6rem;background:var(--bg)}
@@ -206,7 +207,7 @@ document.addEventListener('click',e=>{
           <option value="3000">上限：長辺3000px</option>
         </select>
         <span id="imgInfo" style="font-size:.82rem;color:var(--muted)"></span>
-        <a id="imgDownload" style="display:none;font-size:.85rem" download>リサイズ済みを保存</a>
+        <a id="imgDownload" style="display:none;font-size:.85rem" download>リサイズ済みをダウンロード</a>
         <button id="noteImgRemove" style="display:none">画像を外す</button>
       </div>
       <div id="imgPreviewWrap" style="display:none;padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line)">
@@ -334,7 +335,7 @@ document.addEventListener('click',e=>{
     <button id="ieAddShape">図形を追加</button>
     <label>図形色 <input type="color" id="ieShapeColor" value="#a63d2f"> <input id="ieShapeColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label>枠の太さ <input type="range" id="ieFrameWidth" min="0" max="160" value="24" style="width:90px"> <span id="ieFrameWidthVal">24px</span></label>
-    <label>フレーム余白 <input type="range" id="ieFrameInset" min="0" max="160" value="28" style="width:90px"> <span id="ieFrameInsetVal">28px</span></label>
+    <label>枠の余白 <input type="range" id="ieFrameInset" min="0" max="160" value="28" style="width:90px"> <span id="ieFrameInsetVal">28px</span></label>
     <label><input type="checkbox" id="ieFrameFill"> 枠を太い帯にする</label>
     <label><input type="checkbox" id="ieFrameInnerFill"> 枠の内側にも色をつける</label>
     <label>内側色 <input type="color" id="ieFrameInnerColor" value="#ffffff"> <input id="ieFrameInnerColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
@@ -343,7 +344,7 @@ document.addEventListener('click',e=>{
     <select id="ieShapeGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
     <label>縁取りの色 <input type="color" id="ieStrokeColor" value="#2b2723"> <input id="ieStrokeColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <label>縁取りの太さ <input type="range" id="ieStrokeWidth" min="0" max="60" value="0" style="width:80px"> <span id="ieStrokeWidthVal">0px</span></label>
-    <label><input type="checkbox" id="ieStrokeGrad"> 線グラデ</label>
+    <label><input type="checkbox" id="ieStrokeGrad"> 縁取りグラデ</label>
     <label>縁取りの色2 <input type="color" id="ieStrokeColor2" value="#a63d2f"> <input id="ieStrokeColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <select id="ieStrokeGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
     <button id="ieSwapFillStroke" type="button">塗りと縁取りを入れ替え（Shift+X）</button>
@@ -453,7 +454,7 @@ document.addEventListener('click',e=>{
     <label>行間 <input type="range" id="ieLeading" min="90" max="200" value="125" style="width:80px"></label>
     <label><input type="checkbox" id="ieOutline"> 縁取り</label>
     <label>縁取りの色 <input type="color" id="ieOutlineColor" value="#ffffff"> <input id="ieOutlineColorCode" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
-    <label><input type="checkbox" id="ieOutlineGrad"> 縁グラデ</label>
+    <label><input type="checkbox" id="ieOutlineGrad"> 縁取りグラデ</label>
     <label>縁取りの色2 <input type="color" id="ieOutlineColor2" value="#a63d2f"> <input id="ieOutlineColor2Code" size="8" maxlength="7" placeholder="#RRGGBB" style="font-family:monospace"></label>
     <select id="ieOutlineGradDir"><option value="h">グラデ：横</option><option value="v">グラデ：縦</option><option value="d">グラデ：斜め</option></select>
     <label>縁取りの太さ <input type="range" id="ieOutlineWidth" min="1" max="40" value="8" style="width:80px"></label>
@@ -524,7 +525,7 @@ document.addEventListener('click',e=>{
         <div class="ieCropHandle" data-dir="w" style="position:absolute;width:34px;height:34px;border-radius:50%;background:#a63d2f;border:3px solid #fff;box-sizing:border-box;touch-action:none;left:-17px;top:calc(50% - 17px);cursor:ew-resize"></div>
       </div>
     </div>
-    <p style="margin:.7rem 0 0;font-size:.85rem;color:var(--muted)">枠をドラッグで移動、四隅と辺の丸で大きさ変更。元の画像は消えないので、何度でも切り直せる。</p>
+    <p style="margin:.7rem 0 0;font-size:.85rem;color:var(--muted)">トリミング枠をドラッグで移動、四隅と辺の丸で大きさ変更。元の画像は消えないので、何度でも切り直せる。</p>
   </div>
 </div>
 
@@ -3391,6 +3392,7 @@ const ieAdvancedIds=['ieFontCustom','ieKerning',
   'ieShapeColor2','ieFontColor2','ieOutlineColor2','ieStrokeColor2','ieGroup','ieUngroup','ieMask','ieUnmask','ieKey','ieExportPdf','ieExportPsd','ieShadowOpacity','ieGrid','ieSnap','ieGridSize'];
 function ieIsAdvanced(){ const m=$('ieMode'); return !!m&&m.value==='advanced'; }
 function ieApplyMode(){
+  try{ if(!ieIsAdvanced()&&!localStorage.getItem('sage:iePrefs')){ $('ieGrid').checked=false; $('ieSnap').checked=false; } }catch(e){}
   const adv=$('ieMode').value==='advanced';
   ieAdvancedIds.forEach(id=>{
     const el=$(id); if(!el) return;
@@ -3425,6 +3427,7 @@ function ieDbMigrate(){
   if(window.__sageDbMigration)return window.__sageDbMigration;
   window.__sageDbMigration=(async()=>{
     try{
+      if(localStorage.getItem('sage:idbMigrated'))return;
       if(indexedDB.databases){
         const dbs=await indexedDB.databases();
         if(!dbs.some(d=>d.name==='noteImageEditor'))return;
@@ -3453,6 +3456,7 @@ function ieDbMigrate(){
         tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error);
       });
       ndb.close();
+      try{localStorage.setItem('sage:idbMigrated','1');indexedDB.deleteDatabase('noteImageEditor');}catch(e){}
     }catch(e){}
   })();
   return window.__sageDbMigration;
@@ -4261,7 +4265,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   const effect=makeGroup(bar1,'効果・質感（透過・影・テクスチャ）',false);
   const arrange=makeGroup(bar1,'配置・整列・レイヤー操作',false);
   const image=makeGroup(bar1,'画像',true);
-  const canvas=makeGroup(bar1,'キャンバス・表示',true);
+  const canvas=makeGroup(bar1,'キャンバス・表示',true); canvas.classList.add('ieCanvasGroup');
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
   move(shape,['ieShape','ieAddShape','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
