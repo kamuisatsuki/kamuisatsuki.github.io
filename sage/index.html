@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.26';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.27';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -701,7 +701,7 @@ async function saveNoteImage(blob,w,h,isPng,target){
 let noteImgUrl=null, noteImgFor=null;
 async function showNoteImage(){
   const n=notes[ni];
-  if(n&&noteImgFor===n.id&&noteImgUrl)return;
+  if(n&&n.image&&noteImgFor===n.id&&noteImgUrl)return;
   if(noteImgUrl){URL.revokeObjectURL(noteImgUrl);noteImgUrl=null;noteImgFor=null;}
   $('imgPreviewWrap').style.display='none'; $('imgDownload').style.display='none'; $('noteImgRemove').style.display='none'; $('imgInfo').textContent='';
   if(!n||!n.image) return;
@@ -937,8 +937,12 @@ function composeImages(bmps, layout, bg){
 }
 let lastComposeFiles=null;
 async function recomposeLast(){
-  if(!lastComposeFiles||!lastComposeFiles.length)return;
-  const files=lastComposeFiles; const target=notes[ni];
+  const target=notes[ni]; if(!target)return;
+  let files=lastComposeFiles;
+  if(!files||!files.length){
+    try{ const stored=await ieDbGet('noteCompose:'+target.id); if(stored&&stored.length)files=stored; }catch(e){}
+  }
+  if(!files||!files.length){toast('先に画像を選んでね');return;}
   try{
     const bmps=[]; for(const f of files)bmps.push(await createImageBitmap(f));
     const bg=$('imgBg').value;
@@ -962,7 +966,7 @@ async function recomposeLast(){
 ['imgLayout','imgBg','imgPreset'].forEach(id=>$(id).addEventListener('change',recomposeLast));
 $('noteImgFile').addEventListener('change', async ev=>{
   const files = [...ev.target.files]; if(!files.length) return;
-  lastComposeFiles=files;
+  lastComposeFiles=files; try{await ieDbSet('noteCompose:'+notes[ni].id,files);}catch(e){}
   const target=notes[ni];
   try{
     const bmps = [];
