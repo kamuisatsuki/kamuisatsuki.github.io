@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.29';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.30';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2131,7 +2131,8 @@ function ieDrawOverlay(){
     if(ieSelected().length===1&&!l.frame){ctx.fillStyle='#a63d2f';
       [[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([fx,fy])=>{
         ctx.beginPath();ctx.arc(X(l.x+m.w*fx),Y(l.y+m.h*fy),7,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle='#a63d2f';});}
+        ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle='#a63d2f';});
+}
     ctx.restore();
   });
   if(ieSelected().length>1){const b=ieSelectionBounds(); if(b){
@@ -3209,6 +3210,19 @@ $('ieCanvasWrap').addEventListener('pointerdown', ev=>{
       }
     }
   }
+  // 回転ハンドル判定（上辺中央の上）
+  if(ieSelected().length===1 && ie.sel>=0 && ie.layers[ie.sel] && !ie.layers[ie.sel].frame){
+    const l=ie.layers[ie.sel], m=ieMeasure(l);
+    const cx=l.x+m.w/2, cy=l.y+m.h/2;
+    const lp=toLocal(l,m);
+    const hit=ieHandleHit(), out=hit*1.8;
+    const nearCorner=[[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>
+      Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out);
+    if(nearCorner){
+      ie.drag={mode:'rotate',start:p,orig:{...l},cx,cy,startAngle:Math.atan2(p.y-cy,p.x-cx)};
+      ieCanvas().setPointerCapture(ev.pointerId); return;
+    }
+  }
   // 拡縮ハンドル判定
   if(ieSelected().length===1 && ie.sel>=0 && ie.layers[ie.sel]){
     const l=ie.layers[ie.sel], m=ieMeasure(l);
@@ -3341,6 +3355,16 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
         w:Math.round(o.clip.w*sx),h:Math.round(o.clip.h*sy)};
     });
     ieDraw();return;
+  }
+  if(ie.drag.mode==='rotate'&&ie.sel>=0){
+    const l=ie.layers[ie.sel];
+    let deg=(ie.drag.orig.angle||0)+(Math.atan2(p.y-ie.drag.cy,p.x-ie.drag.cx)-ie.drag.startAngle)*180/Math.PI;
+    if(ev.shiftKey)deg=Math.round(deg/15)*15;
+    deg=((deg+180)%360+360)%360-180;
+    l.angle=Math.round(deg);
+    window.__ieLastAngleDelta=l.angle-(ie.drag.orig.angle||0);
+    $('ieAngle').value=l.angle; $('ieAngleVal').textContent=l.angle+'°';
+    ieDraw(); return;
   }
   if(ie.sel<0) return;
   const l=ie.layers[ie.sel];
