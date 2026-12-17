@@ -12,7 +12,9 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G');
+const SAGE_VERSION='2026-12-17.1';console.info('SAGE',SAGE_VERSION);
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
+document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
   const name=b.id||b.dataset.ga||b.getAttribute('aria-label')||(b.dataset.align?'align:'+b.dataset.align:'')||(b.dataset.distribute?'distribute:'+b.dataset.distribute:'')||(b.dataset.tpl?'template:'+b.dataset.tpl:'')||(b.dataset.mode?'colorMode:'+b.dataset.mode:'')||(b.classList.contains('cpSw')?'colorSwatch':''); if(!name)return;
@@ -102,6 +104,7 @@ document.addEventListener('click',e=>{
     #imgEditor{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     .noteSection{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     #ieLayers{max-height:calc(100dvh - 120px);overflow-y:auto}
+    #toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
   }
 
   /* PC：キャンバスとメニューを常時同時表示。メニュー側だけスクロールする */
@@ -184,7 +187,7 @@ document.addEventListener('click',e=>{
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
     <nav style="width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0">
       <div id="noteList" style="flex:1;overflow-y:auto;padding:.6rem"></div>
-      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
+      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor <span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
     </nav>
     <section class="noteSection" style="flex:1;display:flex;flex-direction:column;min-width:0">
       <div style="padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
@@ -629,7 +632,8 @@ C,20</textarea></label>
 <div id="toast"></div>
 <script>
 const $ = id => document.getElementById(id);
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; setTimeout(()=>t.style.opacity=0,1600); }
+let toastTimer=null;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity=0,1600); }
 async function copyText(t,msg){ try{await navigator.clipboard.writeText(t);toast(msg);}catch{toast('コピーできなかった');} }
 function applyDark(dark){
   document.body.classList.toggle('dark',dark);
@@ -1047,6 +1051,7 @@ async function ieBuildFontPanel(){
 $('ieFontBtn').onclick=ev=>{
   ev.stopPropagation();
   const panel=$('ieFontPanel');
+  if(panel.parentElement!==document.body)document.body.appendChild(panel);
   if(panel.style.display!=='none'){panel.style.display='none';return;}
   ieBuildFontPanel();
   const r=$('ieFontBtn').getBoundingClientRect();
@@ -1133,12 +1138,23 @@ function ieSyncSizeUI(w,h){
 }
 // --- アンドゥ／リドゥ（レイヤー＋キャンバス設定の履歴） ---
 const ieHist={stack:[],index:-1,timer:null,applying:false};
+function ieCloneNested(c){
+  if(c.clip)c.clip={...c.clip};
+  if(c.crop)c.crop={...c.crop};
+  if(c.key)c.key={...c.key,seeds:Array.isArray(c.key.seeds)?c.key.seeds.map(v=>({...v})):c.key.seeds};
+  return c;
+}
 function ieSnapshot(){
-  return {layers:ie.layers.map(l=>{const c={...l};delete c._measureKey;delete c._measureVal;delete c._dataUrlCache;return c;}), sel:ie.sel, selSet:[...ie.selSet],
+  return {layers:ie.layers.map(l=>{const c=ieCloneNested({...l});delete c._measureKey;delete c._measureVal;delete c._dataUrlCache;return c;}), sel:ie.sel, selSet:[...ie.selSet],
     w:ieCanvas().width, h:ieCanvas().height,
     bg:$('ieBg').value, bgGrad:$('ieBgGrad').checked, bg2:$('ieBg2').value, bgGradDir:$('ieBgGradDir').value, transparent:$('ieTransparent').checked};
 }
-function ieSig(snap){ return JSON.stringify(snap,(k,v)=>(k==='bmp'||k==='sel'||k.startsWith('_'))?undefined:(k==='textureImg'&&typeof v==='string')?v.length+':'+v.slice(-32):v); }
+const ieBmpIds=new WeakMap(); let ieBmpSeq=0;
+function ieSig(snap){ return JSON.stringify(snap,(k,v)=>{
+  if(k==='sel'||k==='selSet'||k.startsWith('_'))return undefined;
+  if(k==='bmp'){ if(!v||typeof v!=='object')return undefined;
+    if(!ieBmpIds.has(v))ieBmpIds.set(v,++ieBmpSeq); return 'bmp:'+ieBmpIds.get(v); }
+  return (k==='textureImg'&&typeof v==='string')?v.length+':'+v.slice(-32):v; }); }
 function ieHistButtons(){
   $('ieUndo').disabled=ieHist.index<=0;
   $('ieRedo').disabled=ieHist.index>=ieHist.stack.length-1;
@@ -1162,7 +1178,7 @@ function ieHistPush(){ // スライダー等の連続操作はまとめて1手�
 function ieHistRestore(){
   const snap=ieHist.stack[ieHist.index]; if(!snap) return;
   ieHist.applying=true;
-  ie.layers=snap.layers.map(l=>({...l})); ie.sel=snap.sel; ie.selSet=new Set((snap.selSet||(snap.sel>=0?[snap.sel]:[])).filter(i=>ie.layers[i])); ie.drag=null;
+  ie.layers=snap.layers.map(l=>ieCloneNested({...l})); ie.sel=snap.sel; ie.selSet=new Set((snap.selSet||(snap.sel>=0?[snap.sel]:[])).filter(i=>ie.layers[i])); ie.drag=null;
   ieCanvas().width=snap.w; ieCanvas().height=snap.h; ieApplyView();
   ieSyncSizeUI(snap.w,snap.h);
   $('ieBg').value=snap.bg; $('ieBgGrad').checked=!!snap.bgGrad; if(snap.bg2)$('ieBg2').value=snap.bg2; $('ieBgGradDir').value=snap.bgGradDir||'h'; $('ieTransparent').checked=snap.transparent;
@@ -1614,7 +1630,7 @@ function ieDraw(forExport){
       ctx.strokeStyle = paint;
       const ieStrokeShape=()=>{ if(layer.strokeWidth>0){ctx.save();ctx.strokeStyle=iePaint(ctx,{color:layer.strokeColor||'#2b2723',color2:layer.strokeColor2,grad:!!layer.strokeGrad,gradDir:layer.strokeGradDir,gradStops:layer.strokeGradStops,texture:layer.strokeTexture,textureImg:layer.strokeTextureImg,textureOpacity:layer.strokeTextureOpacity,textureScale:layer.strokeTextureScale,textureBlend:layer.strokeTextureBlend,textureColor:layer.strokeTextureColor},x,y,w,h);ctx.lineWidth=layer.strokeWidth;ctx.lineJoin='round';if(layer.strokeDash)ctx.setLineDash([layer.strokeWidth*2.5,layer.strokeWidth*1.8]);ctx.stroke();ctx.setLineDash([]);ctx.restore();} };
       const ieOrigFill=ctx.fill.bind(ctx);
-      const ieDecoStroke=layer.strokeWidth>0&&!['rect','round','circle','triangle','star','heart','dots'].includes(layer.shape)&&!(layer.shape&&layer.shape.startsWith('frame-'));
+      const ieDecoStroke=layer.strokeWidth>0&&!['rect','round','circle','triangle','star','heart','dots'].includes(layer.shape)&&!(layer.shape&&(layer.shape.startsWith('frame-')||layer.shape.startsWith('chart-')));
       const iePaintNorm=(()=>{const keep=ctx.fillStyle;ctx.fillStyle=paint;const v=ctx.fillStyle;ctx.fillStyle=keep;return v;})();
       if(ieDecoStroke)ctx.fill=(...a)=>{ieOrigFill(...a);if(ctx.fillStyle===iePaintNorm)ieStrokeShape();};
       try{
@@ -2073,7 +2089,7 @@ function ieInfo(){
     $('ieOutlineWidth').value=l.outlineWidth||8; $('ieScaleX').value=l.scaleX||100; $('ieScaleXNum').value=l.scaleX||100; $('ieScaleY').value=l.scaleY||100; $('ieScaleYNum').value=l.scaleY||100; $('ieUnderline').checked=!!l.underline; $('ieStrike').checked=!!l.strike; $('ieTextEffect').value=l.textEffect||'none'; $('ieGlowOpacity').value=l.glowOpacity==null?100:l.glowOpacity; $('ieGlowOpacityVal').textContent=$('ieGlowOpacity').value+'%'; $('ieGlowBlur').value=l.glowBlur==null?Math.round(Math.max(18,(l.size||100)*0.35)):l.glowBlur; $('ieGlowBlurVal').textContent=$('ieGlowBlur').value; $('ieGlowSize').value=l.glowSize||0; $('ieGlowSizeVal').textContent=$('ieGlowSize').value; $('ieTracking').value=l.tracking||0; $('ieKerning').value=l.kerning||'metrics'; $('ieAlign').value=l.align||'left'; $('ieLeading').value=l.leading||125;
     if(l.font){ const sel=$('ieFont');
       if([...sel.options].some(o=>o.value===l.font)){sel.value=l.font;$('ieFontCustom').style.display='none';}
-      else{sel.value='__custom';$('ieFontCustom').value=l.font;$('ieFontCustom').style.display='';}
+      else{sel.value='__custom';$('ieFontCustom').value=l.font;$('ieFontCustom').style.display=ieIsAdvanced()?'':'none';}
       if(window.ieSyncFontButton)ieSyncFontButton();
     }
     $('ieFontGrad').checked=!!l.grad; if(l.color2)$('ieFontColor2').value=l.color2; $('ieFontGradDir').value=l.gradDir||'h';
@@ -2148,6 +2164,7 @@ function ieEditorActive(){ return $('imgEditor').style.display!=='none'&&$('ieTe
 document.addEventListener('keydown',ev=>{
   if(!ieEditorActive())return;
   if($('ieShortcutDialog').open)return;
+  if($('ieCropModal').style.display!=='none'||$('ieKeyModal').style.display!=='none')return;
   const tag=(ev.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='textarea'||tag==='select'||ev.target.isContentEditable)return;
   if(ev.code==='Space'&&!ev.repeat&&tag!=='button'){ieView.space=true;ieUpdateHandCursor();ev.preventDefault();}
@@ -2278,19 +2295,22 @@ try{
 }catch(e){}
 new MutationObserver(()=>{document.body.classList.toggle('ieTemplatesOpen',$('ieTemplates').style.display==='block');}).observe($('ieTemplates'),{attributes:true,attributeFilter:['style']});
 let ieReplaceTarget=-1;
-$('ieAddImg').onclick = ()=>{ieReplaceTarget=-1;$('ieImgFile').click();};
+$('ieAddImg').onclick = ()=>{ieReplaceTarget=-1;ieFrameTarget=-1;$('ieImgFile').click();};
 $('ieReplaceImg').onclick = ()=>{
   const l=ie.layers[ie.sel];
   if(!l||l.type!=='img'){toast('差し替える写真を選択してね');return;}
-  ieReplaceTarget=ie.sel; $('ieImgFile').click();
+  ieReplaceTarget=ie.sel; ieFrameTarget=-1; $('ieImgFile').click();
 };
+$('ieImgFile').addEventListener('cancel',()=>{ieReplaceTarget=-1;ieFrameTarget=-1;});
 $('ieImgFile').addEventListener('change', async ev=>{
+  let failed=0;
   for(const f of ev.target.files){
+   try{
     const bmp = await createImageBitmap(f);
     if(ieReplaceTarget>=0 && ie.layers[ieReplaceTarget] && ie.layers[ieReplaceTarget].type==='img'){
       const old=ie.layers[ieReplaceTarget];
       const sc=Math.min(old.w/bmp.width, old.h/bmp.height);
-      ie.layers[ieReplaceTarget]={...old,bmp,crop:null,key:null,_blob:undefined,_dataUrlCache:undefined,_keyCanvas:undefined,_keySig:undefined,_hasAlpha:undefined,_hasAlphaKey:undefined,
+      ie.layers[ieReplaceTarget]={...old,bmp,crop:null,key:null,_blob:undefined,_dataUrlCache:undefined,_keyCanvas:undefined,_keySig:undefined,_hasAlpha:undefined,_hasAlphaKey:undefined,_borderCanvas:undefined,_borderKey:undefined,_silCanvas:undefined,_silKey:undefined,
         x:Math.round(old.x+(old.w-bmp.width*sc)/2), y:Math.round(old.y+(old.h-bmp.height*sc)/2),
         w:Math.round(bmp.width*sc), h:Math.round(bmp.height*sc)};
       ie.sel=ieReplaceTarget; ieReplaceTarget=-1; continue;
@@ -2308,8 +2328,10 @@ $('ieImgFile').addEventListener('change', async ev=>{
     ie.layers.push({type:'img', bmp, x:ieSnap(c.width*0.15), y:ieSnap(c.height*0.15),
                     w:Math.round(bmp.width*s), h:Math.round(bmp.height*s)});
     ie.sel = ie.layers.length-1;
+   }catch(e){ failed++; }
   }
   ev.target.value=''; ieDraw(); ieInfo(); ieHistCommit();
+  if(failed)toast('読めない画像があったよ（'+failed+'枚）');
 });
 // --- ファイルのドラッグ＆ドロップ ---
 // 画像は落とした位置を中心に追加、.aged/.jsonは作業ファイルとして読み込む
@@ -2327,6 +2349,7 @@ $('ieImgFile').addEventListener('change', async ev=>{
   });
   ed.addEventListener('drop',async ev=>{
     if(!hasFiles(ev))return;
+    if($('ieCropModal').style.display!=='none'||$('ieKeyModal').style.display!=='none'){ev.preventDefault();ed.style.outline='';return;}
     ev.preventDefault(); ed.style.outline=''; ed.style.outlineOffset='';
     const files=[...ev.dataTransfer.files];
     const project=files.find(f=>/\.(aged|json)$/i.test(f.name));
@@ -2378,13 +2401,14 @@ $('ieImgFile').addEventListener('change', async ev=>{
   });
 })();
 $('ieAddText').onclick = ()=>{
+  const adv=ieIsAdvanced();
   ie.layers.push({type:'text', text:$('ieText').value || '文字', x:ieSnap(100), y:ieSnap(100),
     size:parseInt($('ieFontSize').value,10), color:$('ieFontColor').value,
     weight:parseInt($('ieWeight').value,10), outline:$('ieOutline').checked, outlineColor:$('ieOutlineColor').value,
     outlineWidth:parseInt($('ieOutlineWidth').value,10),
-    tracking:parseInt($('ieTracking').value,10), kerning:$('ieKerning').value, align:$('ieAlign').value, leading:parseInt($('ieLeading').value,10),
-    font: ieCurrentFont(), grad:$('ieFontGrad').checked, color2:$('ieFontColor2').value, gradDir:$('ieFontGradDir').value, shadow:$('ieShadow').checked, shadowColor:$('ieShadowColor').value, shadowOpacity:parseInt($('ieShadowOpacity').value,10), shadowBlur:parseInt($('ieShadowBlur').value,10), shadowX:parseInt($('ieShadowX').value,10), shadowY:parseInt($('ieShadowY').value,10), opacity:parseInt($('ieOpacity').value,10), scaleX:parseInt($('ieScaleX').value,10)||100, scaleY:parseInt($('ieScaleY').value,10)||100, underline:$('ieUnderline').checked, strike:$('ieStrike').checked, textEffect:$('ieTextEffect').value, glowOpacity:parseInt($('ieGlowOpacity').value,10), glowBlur:parseInt($('ieGlowBlur').value,10), glowSize:parseInt($('ieGlowSize').value,10), blend:$('ieBlend').value, outlineGrad:$('ieOutlineGrad').checked, outlineColor2:$('ieOutlineColor2').value, outlineGradDir:$('ieOutlineGradDir').value, angle:parseInt($('ieAngle').value,10)||0});
-  ie.sel=ie.layers.length-1; if($('ieTexture').value!=='none')ieApplyTexture($('ieTexture').value); ieDraw(); ieInfo(); ieHistCommit();
+    tracking:adv?parseInt($('ieTracking').value,10):0, kerning:adv?$('ieKerning').value:'metrics', align:$('ieAlign').value, leading:adv?parseInt($('ieLeading').value,10):125,
+    font: (!adv&&$('ieFont').value==='__custom')?'sans-serif':ieCurrentFont(), grad:adv&&$('ieFontGrad').checked, color2:$('ieFontColor2').value, gradDir:$('ieFontGradDir').value, shadow:$('ieShadow').checked, shadowColor:$('ieShadowColor').value, shadowOpacity:adv?parseInt($('ieShadowOpacity').value,10):45, shadowBlur:parseInt($('ieShadowBlur').value,10), shadowX:parseInt($('ieShadowX').value,10), shadowY:parseInt($('ieShadowY').value,10), opacity:parseInt($('ieOpacity').value,10), scaleX:adv?(parseInt($('ieScaleX').value,10)||100):100, scaleY:adv?(parseInt($('ieScaleY').value,10)||100):100, underline:adv&&$('ieUnderline').checked, strike:adv&&$('ieStrike').checked, textEffect:adv?$('ieTextEffect').value:'none', glowOpacity:adv?parseInt($('ieGlowOpacity').value,10):100, glowBlur:adv?parseInt($('ieGlowBlur').value,10):35, glowSize:adv?parseInt($('ieGlowSize').value,10):0, blend:adv?$('ieBlend').value:'source-over', outlineGrad:adv&&$('ieOutlineGrad').checked, outlineColor2:$('ieOutlineColor2').value, outlineGradDir:$('ieOutlineGradDir').value, angle:parseInt($('ieAngle').value,10)||0});
+  ie.sel=ie.layers.length-1; if(adv&&$('ieTexture').value!=='none')ieApplyTexture($('ieTexture').value); ieDraw(); ieInfo(); ieHistCommit();
 };
 $('ieText').addEventListener('input',()=>{ const l=ie.layers[ie.sel]; if(l&&l.type==='text'){ l.text=$('ieText').value; ieDraw(); ieHistPush(); } });
 $('ieFontColor').addEventListener('input',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='text'){l.color=$('ieFontColor').value;delete l.gradStops;}}); ieDraw(); });
@@ -2411,7 +2435,7 @@ $('ieStrike').addEventListener('change',()=>{ ieSelected().forEach(i=>{const l=i
 $('ieTextEffect').addEventListener('change',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l){l.textEffect=$('ieTextEffect').value; if(l.textEffect!=='none'&&l.type==='text')l.outline=true;}}); $('ieOutline').checked=true; ieDraw(); ieHistCommit(); });
 $('ieOutline').addEventListener('change',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='text')l.outline=$('ieOutline').checked;}); ieDraw(); });
 $('ieFont').addEventListener('change',()=>{
-  $('ieFontCustom').style.display = $('ieFont').value==='__custom' ? '' : 'none';
+  $('ieFontCustom').style.display = ($('ieFont').value==='__custom'&&ieIsAdvanced()) ? '' : 'none';
   ieApplyFont();
 });
 $('ieFontCustom').addEventListener('change',()=>ieApplyFont());
@@ -2469,15 +2493,17 @@ $('ieChartData').addEventListener('input',()=>{
 });
 $('ieAddShape').onclick=()=>{
   if(!ieIsAdvanced()&&$('ieShape').value.startsWith('chart-')){toast('グラフはアドバンスモード用だよ');return;}
+  const adv=ieIsAdvanced();
   const c=ieCanvas();
   const isFrame=$('ieShape').value.startsWith('frame-');
   ie.layers.push({type:'shape',shape:$('ieShape').value,frame:isFrame,
     x:isFrame?0:ieSnap(c.width*0.35),y:isFrame?0:ieSnap(c.height*0.35),w:isFrame?c.width:400,h:isFrame?c.height:300,
-    frameWidth:parseInt($('ieFrameWidth').value,10),frameInset:parseInt($('ieFrameInset').value,10),frameFill:$('ieFrameFill').checked,frameInnerFill:$('ieFrameInnerFill').checked,frameInnerColor:$('ieFrameInnerColor').value,frameShadowMode:$('ieFrameShadowMode').value,color:$('ieShapeColor').value,grad:$('ieShapeGrad').checked,color2:$('ieShapeColor2').value,gradDir:$('ieShapeGradDir').value,shadow:$('ieShadow').checked,shadowColor:$('ieShadowColor').value,shadowOpacity:parseInt($('ieShadowOpacity').value,10),shadowBlur:parseInt($('ieShadowBlur').value,10),shadowX:parseInt($('ieShadowX').value,10),shadowY:parseInt($('ieShadowY').value,10),opacity:parseInt($('ieOpacity').value,10),angle:parseInt($('ieAngle').value,10)||0,strokeColor:$('ieStrokeColor').value,strokeWidth:parseInt($('ieStrokeWidth').value,10)||0,strokeGrad:$('ieStrokeGrad').checked,strokeColor2:$('ieStrokeColor2').value,strokeGradDir:$('ieStrokeGradDir').value,blend:$('ieBlend').value,chartData:$('ieChartData').value});
-  ie.sel=ie.layers.length-1; if(!isFrame&&$('ieTexture').value!=='none')ieApplyTexture($('ieTexture').value); ieDraw(); ieInfo(); ieHistCommit();
+    frameWidth:parseInt($('ieFrameWidth').value,10),frameInset:parseInt($('ieFrameInset').value,10),frameFill:$('ieFrameFill').checked,frameInnerFill:$('ieFrameInnerFill').checked,frameInnerColor:$('ieFrameInnerColor').value,frameShadowMode:adv?$('ieFrameShadowMode').value:'outer',color:$('ieShapeColor').value,grad:adv&&$('ieShapeGrad').checked,color2:$('ieShapeColor2').value,gradDir:$('ieShapeGradDir').value,shadow:$('ieShadow').checked,shadowColor:$('ieShadowColor').value,shadowOpacity:adv?parseInt($('ieShadowOpacity').value,10):45,shadowBlur:parseInt($('ieShadowBlur').value,10),shadowX:parseInt($('ieShadowX').value,10),shadowY:parseInt($('ieShadowY').value,10),opacity:parseInt($('ieOpacity').value,10),angle:parseInt($('ieAngle').value,10)||0,strokeColor:$('ieStrokeColor').value,strokeWidth:parseInt($('ieStrokeWidth').value,10)||0,strokeGrad:adv&&$('ieStrokeGrad').checked,strokeColor2:$('ieStrokeColor2').value,strokeGradDir:$('ieStrokeGradDir').value,blend:adv?$('ieBlend').value:'source-over',chartData:$('ieChartData').value});
+  ie.sel=ie.layers.length-1; if(adv&&!isFrame&&$('ieTexture').value!=='none')ieApplyTexture($('ieTexture').value); ieDraw(); ieInfo(); ieHistCommit();
 };
 $('ieShape').addEventListener('change',()=>{
   const l=ie.layers[ie.sel]; if(!l||l.type!=='shape')return;
+  if(!ieIsAdvanced()&&$('ieShape').value.startsWith('chart-')){toast('グラフはアドバンスモード用だよ');$('ieShape').value=l.shape;return;}
   l.shape=$('ieShape').value;
   l.frame=l.shape.startsWith('frame-');
   if(l.shape.startsWith('chart-')&&l.chartData==null)l.chartData=$('ieChartData').value;
@@ -2601,6 +2627,7 @@ $('ieSwapFillStroke').onclick=ieSwapFillStroke;
 document.addEventListener('keydown',ev=>{
   if(!ieEditorActive()||ev.repeat)return;
   if($('ieShortcutDialog').open)return;
+  if($('ieCropModal').style.display!=='none'||$('ieKeyModal').style.display!=='none')return;
   const tag=(ev.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='textarea'||tag==='select'||ev.target.isContentEditable)return;
   if(ev.shiftKey&&(ev.key==='X'||ev.key==='x')&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();ieSwapFillStroke();}
@@ -2656,7 +2683,7 @@ $('ieCropApply').onclick=()=>{
   if(!ieCropState) return;
   const l=ieCropState.layer, c=ieCropState.crop;
   l.crop=(c.x<=0.001&&c.y<=0.001&&c.w>=0.999&&c.h>=0.999)?null:{...c};
-  if(l.crop) l.h=l.w*(c.h*l.bmp.height)/(c.w*l.bmp.width);
+  l.h=l.crop?l.w*(c.h*l.bmp.height)/(c.w*l.bmp.width):l.w*l.bmp.height/l.bmp.width;
   $('ieCropModal').style.display='none'; ieCropState=null;
   ieDraw(); ieInfo(); ieHistCommit();
 };
@@ -2664,7 +2691,7 @@ $('ieCropApply').onclick=()=>{
   let drag=null;
   const stage=$('ieCropStage');
   stage.addEventListener('pointerdown',ev=>{
-    if(!ieCropState) return;
+    if(!ieCropState||ev.button!==0) return;
     const r=stage.getBoundingClientRect();
     drag={mode:ev.target.classList&&ev.target.classList.contains('ieCropHandle')?ev.target.dataset.dir:'move',
       sx:(ev.clientX-r.left)/r.width, sy:(ev.clientY-r.top)/r.height,
@@ -2703,6 +2730,10 @@ $('ieCropApply').onclick=()=>{
           c.w=c.h*a*bmp.height/bmp.width;
           if(dir.includes('w')) c.x=Math.max(0,right-c.w);
         }
+        if(c.w>1){c.w=1;c.h=c.w*bmp.width/(a*bmp.height);}
+        if(c.h>1){c.h=1;c.w=c.h*a*bmp.height/bmp.width;}
+        c.x=Math.min(Math.max(0,c.x),1-c.w);
+        c.y=Math.min(Math.max(0,c.y),1-c.h);
       }
     }
     ieCropRender();
@@ -2961,13 +2992,14 @@ $('ieKey').onclick=()=>{
   $('ieKeyFollow').checked=!l.key||l.key.follow!==false;
   $('ieKeyPockets').checked=!l.key||l.key.pockets!==false;
   $('ieKeyModal').style.display='block';
+  if(window.ieSyncColorButtons)ieSyncColorButtons();
   ieKeyRender();
 };
 ['ieKeyColor','ieKeyTolerance','ieKeyFeather','ieKeyContiguous','ieKeyFollow','ieKeyPockets'].forEach(id=>{
   $(id).addEventListener('input',ieKeyRender);
 });
 $('ieKeyCanvas').addEventListener('pointerdown',ev=>{
-  if(!ieKeyState) return;
+  if(!ieKeyState||ev.button!==0) return;
   const cv=$('ieKeyCanvas'), r=cv.getBoundingClientRect();
   const x=Math.max(0,Math.min(cv.width-1,Math.floor((ev.clientX-r.left)/r.width*cv.width)));
   const y=Math.max(0,Math.min(cv.height-1,Math.floor((ev.clientY-r.top)/r.height*cv.height)));
@@ -2978,6 +3010,7 @@ $('ieKeyCanvas').addEventListener('pointerdown',ev=>{
   }
   const p=(y*cv.width+x)*4, d=ieKeyState.srcData.data;
   $('ieKeyColor').value=ieRgbHex(d[p],d[p+1],d[p+2]);
+  if(window.ieSyncColorButtons)ieSyncColorButtons();
   ieKeyRender();
 });
 function ieKeyPreset(hex){
@@ -2989,6 +3022,7 @@ function ieKeyPreset(hex){
   $('ieKeyFollow').checked=false;
   $('ieKeyPockets').checked=false;
   ieKeyState.seeds=[];
+  if(window.ieSyncColorButtons)ieSyncColorButtons();
   ieKeyRender();
 }
 $('ieKeyGreen').onclick=()=>ieKeyPreset('#00b140');
@@ -3010,6 +3044,7 @@ $('ieKeyAuto').onclick=()=>{
   $('ieKeyFollow').checked=true;
   $('ieKeyPockets').checked=true;
   ieKeyState.seeds=[];
+  if(window.ieSyncColorButtons)ieSyncColorButtons();
   ieKeyRender();
 };
 $('ieKeyCancel').onclick=()=>{ $('ieKeyModal').style.display='none'; ieKeyState=null; };
@@ -3058,6 +3093,7 @@ function ieMoveOrder(dir,extreme){
 }
 $('ieFront').onclick = ()=>ieMoveOrder(1,true);
 $('ieCanvasWrap').addEventListener('pointerdown', ev=>{
+  if(ev.button!==0)return;
   if(iePinchBlock||iePointers.size>=2)return;
   const p = iePos(ev);
   const toLocal = (l,m)=>{
@@ -3280,6 +3316,10 @@ $('ieCanvasWrap').addEventListener('pointerup', ()=>{
   }
   ie.drag=null; ieHistCommit();
 });
+$('ieCanvasWrap').addEventListener('pointercancel',()=>{
+  if(!ie.drag&&!ie.marquee)return;
+  ie.drag=null; ie.marquee=null; ieDraw(); ieInfo(); ieHistCommit();
+});
 // --- テンプレート ---
 function ieTextLayer(text,x,y,size,color,extra){
   return Object.assign({type:'text',text,x,y,size,color:color||'#2b2723',weight:700,
@@ -3323,7 +3363,7 @@ function ieTemplateData(name){
 }
 async function ieApplyTemplate(name){
   const d=ieTemplateData(name);
-  ie.layers=d.layers; ie.sel=-1;
+  ie.layers=d.layers; ie.sel=-1; ie.selSet.clear(); ieReplaceTarget=-1; ieFrameTarget=-1;
   ieCanvas().width=d.w; ieCanvas().height=d.h; ieApplyView();
   ieSyncSizeUI(d.w,d.h); $('ieBg').value=d.bg; $('ieBgGrad').checked=false; $('ieTransparent').checked=false;
   for(const l of ie.layers) if(l.type==='text') await ieLoadFont(l.font,l.weight);
@@ -3335,7 +3375,8 @@ let ieThumbsBusy=false;
 async function ieRenderThumbs(){
   if(ieThumbsDone) return; ieThumbsDone=true; ieThumbsBusy=true;
   document.querySelectorAll('.tplCard').forEach(b=>b.disabled=true);
-  const saved={layers:ie.layers,sel:ie.sel,w:ieCanvas().width,h:ieCanvas().height,
+  $('ieTplCancel').disabled=true;
+  const saved={layers:ie.layers,sel:ie.sel,selSet:new Set(ie.selSet),w:ieCanvas().width,h:ieCanvas().height,
                bg:$('ieBg').value,bgGrad:$('ieBgGrad').checked,transparent:$('ieTransparent').checked,grid:$('ieGrid').checked,guide:$('ieGuide').value};
   try{
   for(const card of document.querySelectorAll('.tplCard')){
@@ -3349,11 +3390,12 @@ async function ieRenderThumbs(){
     if(thumb) thumb.getContext('2d').drawImage(ieCanvas(),0,0,thumb.width,thumb.height);
   }
   }finally{
-  ie.layers=saved.layers; ie.sel=saved.sel;
+  ie.layers=saved.layers; ie.sel=saved.sel; ie.selSet=saved.selSet;
   ieCanvas().width=saved.w; ieCanvas().height=saved.h; ieSyncSizeUI(saved.w,saved.h); ieApplyView();
   $('ieBg').value=saved.bg; $('ieBgGrad').checked=saved.bgGrad; $('ieTransparent').checked=saved.transparent; $('ieGrid').checked=saved.grid; $('ieGuide').value=saved.guide;
   ieDraw();
   document.querySelectorAll('.tplCard').forEach(b=>b.disabled=false);
+  $('ieTplCancel').disabled=false;
   ieThumbsBusy=false;
   }
 }
@@ -3424,7 +3466,7 @@ $('ieCanvasWrap').addEventListener('dblclick',ev=>{
       ieOpenTextEdit(i);return;
     }
     if(l.type==='frame' && p.x>=l.x && p.x<=l.x+l.w && p.y>=l.y && p.y<=l.y+l.h){
-      ieFrameTarget=i; $('ieImgFile').click(); return;
+      ieFrameTarget=i; ieReplaceTarget=-1; $('ieImgFile').click(); return;
     }
   }
 });
@@ -3475,6 +3517,7 @@ function ieRenderLayers(){
     grip.textContent='≡'; grip.title='ドラッグで並べ替え';
     grip.style.cssText='cursor:grab;touch-action:none;padding:.1rem .25rem;color:var(--muted);font-size:1rem;user-select:none';
     grip.onpointerdown=ev=>{
+      if(ev.button!==0)return;
       ev.preventDefault(); ev.stopPropagation();
       if(l.locked){toast('ロック中は並べ替えできない');return;}
       grip.setPointerCapture(ev.pointerId);
@@ -3513,12 +3556,14 @@ function ieRenderLayers(){
         row.style.opacity='';
         if(!cancelled&&targetI!==i){
           const selLayers=ieSelected().map(j=>ie.layers[j]);
+          const primaryLayer=ie.layers[ie.sel];
           const [moved]=ie.layers.splice(i,1);
           const insertAt=(after?targetI:targetI+1)-(i<targetI?1:0);
           // list is front-to-back: dropping above a row = in front of it
           ie.layers.splice(Math.max(0,Math.min(ie.layers.length,insertAt)),0,moved);
           ie.selSet=new Set(selLayers.map(x=>ie.layers.indexOf(x)).filter(j=>j>=0));
-          ie.sel=ie.layers.indexOf(moved);
+          ie.sel=primaryLayer?ie.layers.indexOf(primaryLayer):-1;
+          if(ie.sel<0&&ie.selSet.size)ie.sel=[...ie.selSet].at(-1);
           ieHistCommit();
         }
         ieDraw(); ieInfo(); ieRenderLayers();
@@ -3537,8 +3582,14 @@ function ieRenderLayers(){
     if(!ieIsAdvanced()&&!l.locked)lockBtn.style.display='none';
     row.append(grip,name,lockBtn,
       mk(l.hidden?'🙈':'👁',()=>{ l.hidden=!l.hidden; ieDraw(); ieRenderLayers(); }),
-      mk('↑',()=>{ if(!l.locked&&i<ie.layers.length-1){ [ie.layers[i],ie.layers[i+1]]=[ie.layers[i+1],ie.layers[i]]; ie.sel=i+1; ieDraw(); ieRenderLayers(); } }),
-      mk('↓',()=>{ if(!l.locked&&i>0){ [ie.layers[i],ie.layers[i-1]]=[ie.layers[i-1],ie.layers[i]]; ie.sel=i-1; ieDraw(); ieRenderLayers(); } }));
+      mk('↑',()=>{ if(!l.locked&&i<ie.layers.length-1){ const selL=ieSelected().map(j=>ie.layers[j]),prim=ie.layers[ie.sel];
+        [ie.layers[i],ie.layers[i+1]]=[ie.layers[i+1],ie.layers[i]];
+        ie.selSet=new Set(selL.map(x=>ie.layers.indexOf(x)).filter(j=>j>=0)); ie.sel=prim?ie.layers.indexOf(prim):-1;
+        ieDraw(); ieInfo(); ieRenderLayers(); } }),
+      mk('↓',()=>{ if(!l.locked&&i>0){ const selL=ieSelected().map(j=>ie.layers[j]),prim=ie.layers[ie.sel];
+        [ie.layers[i],ie.layers[i-1]]=[ie.layers[i-1],ie.layers[i]];
+        ie.selSet=new Set(selL.map(x=>ie.layers.indexOf(x)).filter(j=>j>=0)); ie.sel=prim?ie.layers.indexOf(prim):-1;
+        ieDraw(); ieInfo(); ieRenderLayers(); } }));
     row.onclick=ev=>{
       if(l.locked){toast('ロック中だよ。🔒を押すと解除できる');return;}
       if(ev.shiftKey){
@@ -3695,6 +3746,10 @@ function ieApplyMode(){
   });
   const cg=$('ieChartGroup'); if(cg)cg.hidden=!adv;
   ieFontPanelBuilt=false;
+  const fp=$('ieFontPanel'); if(fp)fp.style.display='none';
+  const cp=document.getElementById('ieColorPanel'); if(cp)cp.style.display='none';
+  if(window.__ieCtxMenu)window.__ieCtxMenu.style.display='none';
+  if(!adv&&$('ieKeyModal').style.display!=='none'){$('ieKeyModal').style.display='none';ieKeyState=null;}
   const custOpt=[...$('ieFont').options].find(o=>o.value==='__custom');
   if(custOpt)custOpt.hidden=!adv;
   // グループ見出しも中身に合わせる（シンプルで「線」「質感」と名乗らない）
@@ -3786,6 +3841,7 @@ async function iePrevList(){try{const ks=(await ieDbKeys()).filter(k=>typeof k==
 async function iePrunePrev(){const ks=await iePrevList();for(const k of ks.slice(3))await ieDbDel(k);}
 function ieLayerBlob(layer){
   if(layer._blob) return Promise.resolve(layer._blob);
+  if(!layer.bmp) return Promise.resolve(null);
   return new Promise(res=>{
     const cv=document.createElement('canvas');
     cv.width=layer.bmp.width; cv.height=layer.bmp.height;
@@ -3817,6 +3873,7 @@ function ieAutoSaveSoon(){
 }
 async function ieAutoSave(){
   if(!ieSaveReady) return;
+  if(ieThumbsBusy){ clearTimeout(ieSaveTimer); ieSaveTimer=setTimeout(ieAutoSave,700); return; }
   if(ieSaving){ ieSaveQueued=true; return; }
   ieSaving=true;
   let saved=false;
@@ -3824,6 +3881,7 @@ async function ieAutoSave(){
     const layers=[];
     for(const l of ie.layers){
       const copy={...l}; delete copy.bmp; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
+      if(ieTextEdit&&ieTextEdit.layer===l)copy.hidden=ieTextEdit.wasHidden;
       if(l.type==='img') copy.blob=await ieLayerBlob(l);
       layers.push(copy);
     }
@@ -3904,6 +3962,7 @@ async function ieRestoreWork(){
       if(work.gridSize)$('ieGridSize').value=work.gridSize;
       // 文字フォントを読み込んでから描き直す
       await Promise.all(layers.filter(l=>l.type==='text'&&l.font).map(l=>ieLoadFont(l.font,l.weight||400)));
+      if(layers.length&&$('ieTemplates').style.display==='block')$('ieTemplates').style.display='none';
       ieDraw(); ieInfo();
       $('ieSaveState').textContent='前回の作業を復元したよ';
     }
@@ -3963,7 +4022,7 @@ document.addEventListener('keydown',ev=>{
   if($('ieTemplates').style.display==='block') return;
   if($('ieShortcutDialog').open) return;
   if($('ieCropModal').style.display!=='none'||$('ieKeyModal').style.display!=='none'){
-    if(ev.key==='Escape'){$('ieCropModal').style.display='none';$('ieKeyModal').style.display='none';}
+    if(ev.key==='Escape'){$('ieCropModal').style.display='none';$('ieKeyModal').style.display='none';ieCropState=null;ieKeyState=null;}
     return;
   }
   const tag=(ev.target.tagName||'').toLowerCase();
@@ -4037,6 +4096,8 @@ document.addEventListener('keydown',ev=>{
 
 document.addEventListener('paste',async ev=>{
   if($('imgEditor').style.display==='none')return;
+  if($('ieTemplates').style.display==='block')return;
+  if($('ieCropModal').style.display!=='none'||$('ieKeyModal').style.display!=='none')return;
   const tag=(ev.target.tagName||'').toLowerCase();
   if(tag==='textarea'||tag==='input'||tag==='select')return;
   const clipText=ev.clipboardData?.getData('text/plain')||'';
@@ -4050,17 +4111,19 @@ document.addEventListener('paste',async ev=>{
   const imageItems=items.filter(i=>i.type.startsWith('image/'));
   if(imageItems.length){
     ev.preventDefault();window.__iePasteHandled=true;
+    let pasted=0;
     for(const item of imageItems){
       const file=item.getAsFile();if(!file)continue;
-      const bmp=await createImageBitmap(file);
+      let bmp; try{ bmp=await createImageBitmap(file); }catch(e){ continue; }
+      pasted++;
       const c=ieCanvas();
       const scale=Math.min(1,(c.width*0.7)/bmp.width,(c.height*0.7)/bmp.height);
       ie.layers.push({type:'img',bmp,x:ieSnap(c.width*0.15),y:ieSnap(c.height*0.15),
         w:Math.round(bmp.width*scale),h:Math.round(bmp.height*scale),opacity:100,angle:0});
     }
-    ieSetSelection([ie.layers.length-1]);
+    if(pasted){ ieSetSelection([ie.layers.length-1]);
     ieDraw();ieInfo();ieRenderLayers();ieHistCommit();
-    toast('画像を貼り付けたよ');
+    toast('画像を貼り付けたよ'); }else toast('画像を貼り付けられなかった');
     return;
   }
   const text=ev.clipboardData?.getData('text/plain');
@@ -4069,9 +4132,9 @@ document.addEventListener('paste',async ev=>{
     const c=ieCanvas();
     ie.layers.push({type:'text',text,x:ieSnap(c.width*0.2),y:ieSnap(c.height*0.2),
       size:parseInt($('ieFontSize').value,10)||72,color:$('ieFontColor').value,
-      font:ieCurrentFont(),weight:parseInt($('ieWeight').value,10)||700,
-      align:$('ieAlign').value,tracking:parseInt($('ieTracking').value,10)||0,
-      leading:parseInt($('ieLeading').value,10)||125,kerning:$('ieKerning').value,
+      font:(!ieIsAdvanced()&&$('ieFont').value==='__custom')?'sans-serif':ieCurrentFont(),weight:parseInt($('ieWeight').value,10)||700,
+      align:$('ieAlign').value,tracking:ieIsAdvanced()?(parseInt($('ieTracking').value,10)||0):0,
+      leading:ieIsAdvanced()?(parseInt($('ieLeading').value,10)||125):125,kerning:ieIsAdvanced()?$('ieKerning').value:'metrics',
       outline:$('ieOutline').checked,outlineColor:$('ieOutlineColor').value,
       outlineWidth:parseInt($('ieOutlineWidth').value,10)||8,
       opacity:100,angle:0});
@@ -4088,7 +4151,8 @@ $('ieSaveProject').onclick=async()=>{
   const layers=[];
   for(const l of ie.layers){
     const copy={...l}; delete copy.bmp; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
-    if(l.type==='img') copy.image=await ieBlobToDataUrl(await ieLayerBlob(l));
+    if(ieTextEdit&&ieTextEdit.layer===l)copy.hidden=ieTextEdit.wasHidden;
+    if(l.type==='img'){ const b=await ieLayerBlob(l); if(b)copy.image=await ieBlobToDataUrl(b); }
     layers.push(copy);
   }
   const project={format:'note-image-editor-project',version:1,layers,sel:ie.sel,
@@ -4140,6 +4204,7 @@ $('ieProjectFile').addEventListener('change',async ev=>{
       layers.push(copy);
     }
     ie.layers=layers; ie.sel=Math.max(-1,Math.min(project.sel==null?-1:project.sel,layers.length-1));
+    ie.selSet=new Set(ie.sel>=0?[ie.sel]:[]); ieReplaceTarget=-1; ieFrameTarget=-1;
     if(project.size&&/^\d+x\d+$/.test(project.size)){ const [w,h]=project.size.split('x').map(Number); ieCanvas().width=w; ieCanvas().height=h; ieSyncSizeUI(w,h); ieApplyView(); }
     if(project.bg)$('ieBg').value=project.bg;
     $('ieBgGrad').checked=!!project.bgGrad;
@@ -4499,6 +4564,8 @@ $('ieExportPsd').onclick=async()=>{
 };
 
 $('ieExport').onclick = async ()=>{
+  $('ieDownload').style.display='none';
+  try{
   for(const l of ie.layers) if(l.type==='text') await ieLoadFont(l.font, l.weight||700);
   ieDraw(true);
   const c=ieCanvas();
@@ -4512,16 +4579,18 @@ $('ieExport').onclick = async ()=>{
   const isPng=$('ieTransparent').checked;
   let blob=await new Promise(r=>out.toBlob(r,isPng?'image/png':'image/jpeg',0.9));
   let q=0.9;
-  while(!isPng && blob.size>2*1024*1024 && q>0.55){ q-=0.11; blob=await new Promise(r=>out.toBlob(r,'image/jpeg',q)); }
+  while(!isPng && blob && blob.size>2*1024*1024 && q>0.55){ q-=0.11; blob=await new Promise(r=>out.toBlob(r,'image/jpeg',q)); }
+  if(!blob)throw new Error('toBlob failed');
   const url=URL.createObjectURL(blob);
   $('imgPreview').src=url; $('imgPreviewWrap').style.display='';
   const dl=$('ieDownload'); dl.href=url; dl.download='note-image_'+out.width+'x'+out.height+(isPng?'.png':'.jpg');
   dl.style.display='';
   const fmt=b=>b>=1024*1024?(b/1024/1024).toFixed(2)+'MB':Math.round(b/1024)+'KB';
   $('imgInfo').textContent='書き出し：'+out.width+'×'+out.height+'（'+fmt(blob.size)+'）';
-  ieDraw();
   await saveNoteImage(blob,out.width,out.height,isPng);
   toast('書き出した。下書きに添付したよ。保存ボタンでもダウンロードできる');
+  }catch(e){ toast('書き出しに失敗したよ'); }
+  ieDraw();
 };
 renderNotes();
 
@@ -4588,7 +4657,7 @@ $('ieUnmask').onclick=ieReleaseMask;
   const canvas=makeGroup(bar1,'キャンバス・表示',true); canvas.parentElement.classList.add('ieCanvasGroup');
   canvas.appendChild($('ieMode')); canvas.appendChild($('ieCustomSize'));
   const canvasMq=window.matchMedia('(min-width:761px)');
-  const placeCanvasGroup=()=>{ (canvasMq.matches?document.getElementById('imgEditor'):bar1).appendChild(canvas.parentElement); };
+  const placeCanvasGroup=()=>{ if(canvasMq.matches)canvas.parentElement.open=true; (canvasMq.matches?document.getElementById('imgEditor'):bar1).appendChild(canvas.parentElement); };
   placeCanvasGroup();
   canvasMq.addEventListener('change',placeCanvasGroup);
 
@@ -4837,7 +4906,7 @@ function ieUngroupSelected(){
 $('ieGroup').onclick=ieGroupSelected;
 $('ieUngroup').onclick=ieUngroupSelected;
 
-const ieCtxMenu=document.createElement('div');
+const ieCtxMenu=document.createElement('div'); window.__ieCtxMenu=ieCtxMenu;
 ieCtxMenu.style.cssText='position:fixed;z-index:140;display:none;min-width:190px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.4);padding:.35rem';
 document.body.appendChild(ieCtxMenu);
 function ieHideCtxMenu(){ieCtxMenu.style.display='none';}
