@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.2';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.3';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -87,7 +87,7 @@ document.addEventListener('click',e=>{
     .noteSection{order:1;flex:none !important}
     #noteList{width:auto !important;max-height:23dvh;flex:none;border-right:none;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
     .noteSection{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
-    #noteBody{flex:none !important;min-height:42dvh}
+    #noteBody{flex:none !important;min-height:52dvh}
     #imgEditor{overflow-y:auto;-webkit-overflow-scrolling:touch}
     #imgEditor>header{position:sticky;top:0;z-index:10;flex:none}
     .ieCanvasWrap{order:1;position:sticky;top:52px;z-index:6;align-self:flex-start;width:100%;flex:none !important;overflow:visible !important;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -104,7 +104,7 @@ document.addEventListener('click',e=>{
     #ieMobileBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:45;gap:.4rem;padding:.5rem .6rem calc(.5rem + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
     #ieMobileBar button{flex:1;white-space:nowrap;padding:.5rem .2rem} body.ieOpen #ieMobileBar{display:flex} body.ieTemplatesOpen #ieMobileBar{display:none}
     #imgEditor{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-    .noteSection{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+    .noteSection{padding-bottom:0;scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     #ieLayers{max-height:calc(100dvh - 120px);overflow-y:auto}
     #toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
   }
