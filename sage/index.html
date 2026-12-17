@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.34';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.35';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -537,6 +537,9 @@ C,20</textarea></label>
     <label><input type="checkbox" id="iePhotoBorder"> 写真フチ（スナップ写真風）</label>
     <label>フチの太さ <input type="range" id="iePhotoBorderW" min="4" max="120" value="28" style="width:80px"> <span id="iePhotoBorderWVal">28px</span></label>
     <label>フチの色 <input type="color" id="iePhotoBorderColor" value="#ffffff"></label>
+    <label>明るさ <input type="range" id="ieBrightness" min="50" max="150" value="100" style="width:80px"> <span id="ieBrightnessVal">100%</span></label>
+    <label>コントラスト <input type="range" id="ieContrast" min="50" max="150" value="100" style="width:80px"> <span id="ieContrastVal">100%</span></label>
+    <label>彩度 <input type="range" id="ieSaturate" min="0" max="200" value="100" style="width:80px"> <span id="ieSaturateVal">100%</span></label>
     <button id="ieGroup">グループ化</button>
     <button id="ieUngroup">グループ解除</button>
     <button id="ieMask">マスク作成</button>
@@ -1693,10 +1696,12 @@ function ieDraw(forExport){
         ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0;
       }
       const src=layer.bmp?ieKeyedCanvas(layer):null;
+      ctx.filter='brightness('+(layer.brightness||100)+'%) contrast('+(layer.contrast||100)+'%) saturate('+(layer.saturate==null?100:layer.saturate)+'%)';
       if(!src){}
       else if(layer.crop) ctx.drawImage(src, layer.crop.x*layer.bmp.width, layer.crop.y*layer.bmp.height,
         layer.crop.w*layer.bmp.width, layer.crop.h*layer.bmp.height, layer.x, layer.y, layer.w, layer.h);
       else ctx.drawImage(src, layer.x, layer.y, layer.w, layer.h);
+      ctx.filter='none';
     }
     else if(layer.type === 'frame'){
       if(!forExport){
@@ -2191,6 +2196,7 @@ function ieInfo(){
   if(typeof ieSyncTransform==='function')ieSyncTransform();
   if(l&&l.type==='img'){$('iePhotoBorder').checked=!!l.photoBorder;$('iePhotoBorderW').value=l.photoBorderW||28;$('iePhotoBorderWVal').textContent=(l.photoBorderW||28)+'px';if(l.photoBorderColor)$('iePhotoBorderColor').value=l.photoBorderColor;}
   else{$('iePhotoBorder').checked=false;}
+  if(l&&l.type==='img'){$('ieBrightness').value=l.brightness||100;$('ieBrightnessVal').textContent=(l.brightness||100)+'%';$('ieContrast').value=l.contrast||100;$('ieContrastVal').textContent=(l.contrast||100)+'%';$('ieSaturate').value=l.saturate==null?100:l.saturate;$('ieSaturateVal').textContent=(l.saturate==null?100:l.saturate)+'%';}
   if(l&&l.type==='shape'){$('ieStrokeDash').checked=!!l.strokeDash;if(l.chartData!=null)$('ieChartData').value=l.chartData;}else{$('ieStrokeDash').checked=false;}
   $('ieReplaceImg').disabled=!(l&&l.type==='img');
 }
@@ -2693,6 +2699,10 @@ $('ieStrokeColor').addEventListener('input',()=>{ieSelected().forEach(i=>{const 
 [['iePhotoBorder','photoBorder','checked'],['iePhotoBorderColor','photoBorderColor','value']].forEach(([id,key,prop])=>{
   $(id).addEventListener('input',()=>{ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='img')l[key]=$(id)[prop];});ieDraw();});
   $(id).addEventListener('change',()=>ieHistCommit());});
+[['ieBrightness','brightness'],['ieContrast','contrast'],['ieSaturate','saturate']].forEach(([id,key])=>{
+  $(id).addEventListener('input',()=>{$(id+'Val').textContent=$(id).value+'%';
+    ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='img')l[key]=parseInt($(id).value,10);});ieDraw();});
+});
 $('iePhotoBorderW').addEventListener('input',()=>{$('iePhotoBorderWVal').textContent=$('iePhotoBorderW').value+'px';
   ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='img')l.photoBorderW=parseInt($('iePhotoBorderW').value,10);});ieDraw();});
 $('ieStrokeDash').addEventListener('change',()=>{ieSelected().forEach(i=>{const l=ie.layers[i];if(l&&l.type==='shape')l.strokeDash=$('ieStrokeDash').checked;});ieDraw();ieHistCommit();});
@@ -4931,7 +4941,7 @@ $('ieUnmask').onclick=ieReleaseMask;
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
   move(shape,['ieShape','ieAddShape','ieChartData','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeDash','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
-  move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
+  move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBrightness','ieContrast','ieSaturate','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile']);
   move(arrange,['ieAngle','ieAngleReset','ieTransform','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
   move(image,['ieAddImg','ieReplaceImg','ieImgFile','ieCrop','ieKey']);
   move(canvas,['ieSize','ieCustomSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
