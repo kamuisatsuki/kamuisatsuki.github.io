@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.28';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.29';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -802,7 +802,9 @@ async function duplicateNote(i,selectCopy){
   saveNotes(); renderNotes();
   let imgOk=false;
   try{ const blob=await ieDbGet('noteImage:'+n.id); if(blob){ await ieDbSet('noteImage:'+copy.id,blob); imgOk=true; } }catch(e){}
-  if(!notes.includes(copy)){ try{ await ieDbSet('noteImage:'+copy.id,null); }catch(e){} return; }
+  if(imgOk&&notes.includes(copy))try{ const src=await ieDbGet('noteCompose:'+n.id); if(src&&src.length&&notes.includes(copy))await ieDbSet('noteCompose:'+copy.id,src); }catch(e){}
+  try{ const w=await ieDbGet('work:'+n.id); if(w&&notes.includes(copy))await ieDbSet('work:'+copy.id,w); }catch(e){}
+  if(!notes.includes(copy)){ try{ await ieDbSet('noteImage:'+copy.id,null); await ieDbSet('work:'+copy.id,null); }catch(e){} return; }
   if(copy.image&&!imgOk){ copy.image=''; saveNotes(); }
   if(notes[ni]===copy)showNoteImage();
   toast('下書きを複製したよ');
@@ -818,7 +820,8 @@ async function deleteNote(i){
   else { const ci=notes.findIndex(x=>x.id===currentId); ni=ci>=0?ci:Math.min(ni,notes.length-1); }
   // 画像削除の完了を待つ前に選択と画面を確定させる（待つ間に編集すると別記事へ書いてしまうため）
   saveNotes(); renderNotes();
-  try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){}
+  if(lastComposeFiles&&lastComposeFiles.noteId===n.id)lastComposeFiles=null;
+  try{ await ieDbSet('noteImage:'+n.id,null); await ieDbSet('noteCompose:'+n.id,null); await ieDbSet('work:'+n.id,null); localStorage.removeItem('sage:ieWorkFallback:'+n.id); }catch(e){}
   toast('削除したよ');
 }
 $('noteDuplicate').onclick=()=>duplicateNote(ni,true);
@@ -841,7 +844,7 @@ $('notesFile').addEventListener('change',async ev=>{
     const data=JSON.parse(await file.text());
     if(data.format!=='note-drafts-backup' || !Array.isArray(data.notes)) throw new Error('bad format');
     if(!confirm('今の下書きを、読み込む'+data.notes.length+'件で置き換える？')) return;
-    notes=normalizeNotes(data.notes); ni=0;
+    notes=normalizeNotes(data.notes); ni=0; lastComposeFiles=null;
     let imgFailed=0;
     for(const n of notes){
       if(!n.id) n.id='note-'+Math.random().toString(36).slice(2)+Date.now().toString(36);
@@ -852,8 +855,9 @@ $('notesFile').addEventListener('change',async ev=>{
           else throw new Error('bad image');
         }catch(e){ imgFailed++; n.image=''; }
         delete n.imageData;
+        try{ await ieDbSet('noteCompose:'+n.id,null); }catch(e){}
       }else{
-        try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){}
+        try{ await ieDbSet('noteImage:'+n.id,null); await ieDbSet('noteCompose:'+n.id,null); }catch(e){}
       }
     }
     saveNotes(); renderNotes();
@@ -892,7 +896,8 @@ $('noteImgRemove').onclick = async ()=>{
   const n=notes[ni]; if(!n) return;
   if(!confirm('添付画像を外す？')) return;
   n.image=''; saveNotes();
-  try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){}
+  if(lastComposeFiles&&lastComposeFiles.noteId===n.id)lastComposeFiles=null;
+  try{ await ieDbSet('noteImage:'+n.id,null); await ieDbSet('noteCompose:'+n.id,null); }catch(e){}
   showNoteImage(); toast('添付画像を外した');
 };
 function composeImages(bmps, layout, bg){
@@ -935,10 +940,10 @@ function composeImages(bmps, layout, bg){
   }
   return canvas;
 }
-let lastComposeFiles=null;
+let lastComposeFiles=null; // {noteId,files} 記事ごとに持つ（別記事へ付け替えないため）
 async function recomposeLast(){
   const target=notes[ni]; if(!target)return;
-  let files=lastComposeFiles;
+  let files=(lastComposeFiles&&lastComposeFiles.noteId===target.id)?lastComposeFiles.files:null;
   if(!files||!files.length){
     try{ const stored=await ieDbGet('noteCompose:'+target.id); if(stored&&stored.length)files=stored; }catch(e){}
   }
@@ -966,8 +971,8 @@ async function recomposeLast(){
 ['imgLayout','imgBg','imgPreset'].forEach(id=>$(id).addEventListener('change',recomposeLast));
 $('noteImgFile').addEventListener('change', async ev=>{
   const files = [...ev.target.files]; if(!files.length) return;
-  lastComposeFiles=files; try{await ieDbSet('noteCompose:'+notes[ni].id,files);}catch(e){}
-  const target=notes[ni];
+  const target=notes[ni]; if(!target){ev.target.value='';return;}
+  lastComposeFiles={noteId:target.id,files}; try{await ieDbSet('noteCompose:'+target.id,files);}catch(e){}
   try{
     const bmps = [];
     for(const f of files) bmps.push(await createImageBitmap(f));
@@ -2333,7 +2338,14 @@ const iePinchEnd=ev=>{
 $('ieCanvasWrap').addEventListener('pointerup',iePinchEnd,true);
 $('ieCanvasWrap').addEventListener('pointercancel',iePinchEnd,true);
 try{ if(sessionStorage.getItem('sage:screen')==='editor') setTimeout(()=>$('openImgEditor').click(),50); }catch(e){}
-$('openImgEditor').onclick = async ()=>{ try{sessionStorage.setItem('sage:screen','editor');}catch(e){} document.body.classList.add('ieOpen'); if(window.ieRestorePromise) await Promise.race([window.ieRestorePromise,new Promise(r=>setTimeout(r,4000))]); $('imgEditor').style.display=window.matchMedia('(min-width:761px)').matches?'grid':'flex'; if(!ie.layers.length){ $('ieTemplates').style.display='block'; ieRenderThumbs(); } ieDraw(); ieInfo(); requestAnimationFrame(ieApplyView); };
+$('openImgEditor').onclick = async ()=>{ try{sessionStorage.setItem('sage:screen','editor');}catch(e){} document.body.classList.add('ieOpen');
+  const targetId=notes[ni]?notes[ni].id:'default';
+  if(window.ieRestorePromise) await Promise.race([window.ieRestorePromise,new Promise(r=>setTimeout(r,4000))]);
+  if(ieWorkNoteId&&ieWorkNoteId!==targetId){
+    await ieAutoSave();
+    ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieHist.stack=[]; ieHist.index=-1;
+    window.ieRestorePromise=ieRestoreWork(); await window.ieRestorePromise;
+  } $('imgEditor').style.display=window.matchMedia('(min-width:761px)').matches?'grid':'flex'; if(!ie.layers.length){ $('ieTemplates').style.display='block'; ieRenderThumbs(); } ieDraw(); ieInfo(); requestAnimationFrame(ieApplyView); };
 $('ieClose').onclick = ()=>{ $('imgEditor').style.display='none'; try{sessionStorage.removeItem('sage:screen');}catch(e){} document.body.classList.remove('ieOpen'); };
 $('ieCustomApply').onclick=()=>{
   const w=Math.max(100,Math.min(8000,parseInt($('ieCustomW').value,10)||1600));
@@ -3996,7 +4008,7 @@ async function ieAutoSave(){
     }
     work.layers=entries.map(e=>e.copy);
     if(gen!==ieSaveGen){ ieSaving=false; if(ieSaveQueued){ieSaveQueued=false;ieAutoSaveSoon();} return; }
-    try{ if(gen===ieSaveGen){ await ieDbSet('work',work); saved=true; if(!incomplete)complete=true; } }catch(e){}
+    try{ if(gen===ieSaveGen){ await ieDbSet(ieWorkKey(),work); saved=true; if(!incomplete)complete=true; } }catch(e){}
     try{
       const fallbackLayers=[];
       let total=0, omitted=false;
@@ -4011,7 +4023,7 @@ async function ieAutoSave(){
         fallbackLayers.push(copy);
       }
       if(gen===ieSaveGen){
-        localStorage.setItem('sage:ieWorkFallback',JSON.stringify({...work,layers:fallbackLayers}));
+        localStorage.setItem(ieFallbackKey(),JSON.stringify({...work,layers:fallbackLayers}));
         saved=true; if(!omitted&&!incomplete)complete=true;
       }
     }catch(e){}
@@ -4031,11 +4043,15 @@ async function ieAutoSave(){
   ieSaving=false;
   if(ieSaveQueued){ ieSaveQueued=false; ieAutoSaveSoon(); }
 }
+let ieWorkNoteId=null;
+function ieWorkKey(){return 'work:'+(ieWorkNoteId||'default');}
+function ieFallbackKey(){return 'sage:ieWorkFallback:'+(ieWorkNoteId||'default');}
 async function ieRestoreWork(){
+  ieWorkNoteId=notes[ni]?notes[ni].id:'default';
   try{
     let idbWork=null, fbWork=null;
-    try{ idbWork=await ieDbGet('work'); }catch(e){}
-    try{ const raw=(localStorage.getItem('sage:ieWorkFallback')??localStorage.getItem('ieWorkFallback')); if(raw)fbWork=JSON.parse(raw); }catch(e){}
+    try{ idbWork=await ieDbGet(ieWorkKey()); if(!idbWork&&!localStorage.getItem('sage:ieWorkMigrated')){idbWork=await ieDbGet('work'); if(idbWork){await ieDbSet(ieWorkKey(),idbWork); await ieDbSet('work',null); localStorage.setItem('sage:ieWorkMigrated','1');}} }catch(e){}
+    try{ const raw=(localStorage.getItem(ieFallbackKey())??localStorage.getItem('sage:ieWorkFallback')??localStorage.getItem('ieWorkFallback')); if(raw)fbWork=JSON.parse(raw); }catch(e){}
     const cand=[idbWork,fbWork].filter(w=>w&&Array.isArray(w.layers))
       .sort((a,b)=>((b.savedAt||0)-(a.savedAt||0))||((b.layers.some(l=>l.blob||l.dataUrl)?1:0)-(a.layers.some(l=>l.blob||l.dataUrl)?1:0)));
     let work=null, layers=null, lastErr=null;
@@ -4780,6 +4796,9 @@ $('ieExport').onclick = async ()=>{
   const fmt=b=>b>=1024*1024?(b/1024/1024).toFixed(2)+'MB':Math.round(b/1024)+'KB';
   $('imgInfo').textContent='書き出し：'+out.width+'×'+out.height+'（'+fmt(blob.size)+'）';
   await saveNoteImage(blob,out.width,out.height,isPng);
+  // エディタ書き出しが最新の添付。古い合成元で並べ直して上書きしないよう消す
+  if(notes[ni]){ if(lastComposeFiles&&lastComposeFiles.noteId===notes[ni].id)lastComposeFiles=null;
+    try{ await ieDbSet('noteCompose:'+notes[ni].id,null); }catch(e){} }
   toast('書き出した。下書きに添付したよ。保存ボタンでもダウンロードできる');
   }catch(e){ toast('書き出しに失敗したよ'); }
   ieDraw();
