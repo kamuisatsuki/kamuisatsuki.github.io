@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.20';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.21';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2065,13 +2065,11 @@ function ieDraw(forExport){
       ctx.beginPath();
       for(let x=minor;x<c.width;x+=minor){ ctx.moveTo(x,0); ctx.lineTo(x,c.height); }
       for(let y=minor;y<c.height;y+=minor){ ctx.moveTo(0,y); ctx.lineTo(c.width,y); }
-      ctx.strokeStyle = gridEdge(.18); ctx.lineWidth = 3; ctx.stroke();
       ctx.strokeStyle = gridCol(.14); ctx.lineWidth = 1; ctx.stroke();
     }
     ctx.beginPath();
     for(let x=g;x<c.width;x+=g){ ctx.moveTo(x,0); ctx.lineTo(x,c.height); }
     for(let y=g;y<c.height;y+=g){ ctx.moveTo(0,y); ctx.lineTo(c.width,y); }
-    ctx.strokeStyle = gridEdge(.28); ctx.lineWidth = 3; ctx.stroke();
     ctx.strokeStyle = gridCol(.32); ctx.lineWidth = 1; ctx.stroke();
   }
   ieDrawGuide(ctx,c);
