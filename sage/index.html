@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.23';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.24';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -184,7 +184,7 @@ document.addEventListener('click',e=>{
     <button id="noteDuplicate">複製</button>
     <button id="noteDelete">削除</button>
     <span style="font-size:.75rem;opacity:.6">書き出し</span>
-    <button id="notesBackup">全下書き保存</button>
+    <button id="notesBackup" title="全ての下書きをファイルに保存（バックアップ）">全下書きをファイルに保存</button>
     <button id="notesRestore">全下書き読込</button>
     <input type="file" id="notesFile" accept=".json,application/json" style="display:none">
     <button id="noteCopy" class="primary">本文コピー</button>
@@ -230,7 +230,7 @@ document.addEventListener('click',e=>{
         <button id="noteImgRemove" style="display:none">画像を外す</button>
       </div>
       <div id="imgPreviewWrap" style="display:none;padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line)">
-        <img id="imgPreview" style="max-width:100%;max-height:240px;border-radius:.5rem;display:block">
+        <img id="imgPreview" style="max-width:100%;max-height:240px;border-radius:.5rem;display:block;border:1px solid var(--line);background:repeating-conic-gradient(#e8e8e8 0% 25%,#fff 0% 50%) 0 0/16px 16px">
       </div>
       <div style="flex:1;display:flex;min-height:0;background:var(--bg)">
         <div id="noteGutter" aria-hidden="true" style="flex:none;width:3.2em;overflow:hidden;padding:1rem .5rem 1rem 0;text-align:right;font-size:.82rem;line-height:1.8rem;color:var(--muted);border-right:1px solid var(--line);user-select:none;font-variant-numeric:tabular-nums"></div>
@@ -251,17 +251,17 @@ document.addEventListener('click',e=>{
     <button id="ieUndo" disabled>↩ アンドゥ</button>
     <button id="ieRedo" disabled>↪ リドゥ</button>
     <select id="ieMode">
-      <option value="simple">シンプルモード</option>
-      <option value="advanced">アドバンスモード</option>
+      <option value="simple">シンプルモード（初心者向け）</option>
+      <option value="advanced">アドバンスモード（細かく調整）</option>
     </select>
-    <button id="ieSaveProject">作業ファイル保存</button>
+    <button id="ieSaveProject" title="編集の続きができる作業ファイル（.aged）を保存">作業ファイルを保存</button>
     <button id="ieLoadProject">作業ファイル読込</button>
     <input type="file" id="ieProjectFile" accept=".aged,.json,application/json" style="display:none">
     <span id="ieSaveState" style="font-size:.8rem;color:var(--muted)"></span> <button id="ieRestorePrev" type="button" style="display:none">前回の作業を復元</button> <button id="ieBrokenExport" type="button" style="display:none" title="退避した壊れたデータを書き出す（調査用・読み込みはできません。文章や画像がそのまま入ります）">壊れたデータを書き出す</button> <button id="ieBrokenDelete" type="button" style="display:none">退避を削除</button>
     <span class="title" title="Satsuki Article &amp; Graphic Editor">SAGE</span>
     <span class="spacer"></span>
     <a id="ieDownload" class="primary" style="display:none;padding:.45rem .8rem;border-radius:8px;text-decoration:none" download="note-image.jpg">保存</a>
-    <button id="ieExport" class="primary">画像を書き出す</button>
+    <button id="ieExport" class="primary" title="画像を書き出して、今の下書きに添付する">画像を書き出して添付</button>
     <button id="ieExportPdf" title="編集引継ぎ用ではなく、素材をレイヤーごとに分けて取り出すためのPDFです">簡易PDF</button>
     <button id="ieExportPsd" title="編集引継ぎ用ではなく、素材をレイヤーごとに分けて取り出すためのPSDです">簡易PSD</button>
   </header>
