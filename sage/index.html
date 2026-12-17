@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.4';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.5';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -189,7 +189,7 @@ document.addEventListener('click',e=>{
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
     <nav style="width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0">
       <div id="noteList" style="flex:1;overflow-y:auto;padding:.6rem"></div>
-      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br><span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
+      <p style="margin:0;padding:.6rem;font-size:.62rem;opacity:.5;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br><span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
     </nav>
     <section class="noteSection" style="flex:1;display:flex;flex-direction:column;min-width:0">
       <div style="padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
@@ -618,7 +618,7 @@ C,20</textarea></label>
   </div>
   <p style="color:var(--muted);font-size:.85rem">テンプレートの画像枠は、ダブルタップ（ダブルクリック）で画像を入れられます。文字は選択して書き換えてください。</p>
   <button id="ieTplCancel">キャンセル</button>
-  <p style="margin:1.2rem 0 0;font-size:.8rem;opacity:.6">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
+  <p style="margin:1.2rem 0 0;font-size:.65rem;opacity:.55">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
 </div>
 <div id="ieLayers" style="display:none;position:absolute;right:.6rem;top:3.2rem;width:min(300px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:6;padding:.6rem">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
@@ -714,8 +714,8 @@ function renderNoteList(){
     row.innerHTML = '<span class="t"></span><span class="badge '+(n.state==='posted'?'pub':'')+'">'+(n.state==='posted'?'投稿済み':'下書き')+'</span><button class="noteDup" title="複製" aria-label="複製">複製</button><button class="noteDel" title="削除" aria-label="削除">削除</button>';
     row.querySelector('.t').textContent = (n.date ? n.date.slice(5)+' ' : '') + (n.title || '無題');
     row.onclick = ()=>{ ni=i; renderNotes(); };
-    row.querySelector('.noteDup').onclick=ev=>{ev.stopPropagation();ni=i;$('noteDuplicate').click();};
-    row.querySelector('.noteDel').onclick=ev=>{ev.stopPropagation();ni=i;$('noteDelete').click();};
+    row.querySelector('.noteDup').onclick=ev=>{ev.stopPropagation();duplicateNote(i,false);};
+    row.querySelector('.noteDel').onclick=ev=>{ev.stopPropagation();deleteNote(i);};
     list.appendChild(row);
   });
 }
@@ -775,22 +775,30 @@ function updateNoteGutter(lines){
 $('noteBody').addEventListener('scroll',()=>{ const g=$('noteGutter'); if(g)g.scrollTop=$('noteBody').scrollTop; });
 window.addEventListener('resize',()=>updateNoteGutter());
 $('noteNew').onclick = ()=>{ notes.unshift({id:'note-'+Math.random().toString(36).slice(2)+Date.now().toString(36),title:'',date:new Date().toISOString().slice(0,10),state:'draft',link:'',body:''}); ni=0; saveNotes(); renderNotes(); $('noteTitle').focus(); };
-$('noteDuplicate').onclick=async()=>{
-  const n=notes[ni]; if(!n) return;
+async function duplicateNote(i,selectCopy){
+  const n=notes[i]; if(!n) return;
+  const currentId=notes[ni]&&notes[ni].id;
   const copy={...n,id:'note-'+Math.random().toString(36).slice(2)+Date.now().toString(36),title:(n.title||'無題')+'（複製）',state:'draft'};
-  notes.splice(ni,0,copy);
+  notes.splice(i,0,copy);
   try{ const blob=await ieDbGet('noteImage:'+n.id); if(blob) await ieDbSet('noteImage:'+copy.id,blob); }catch(e){}
+  if(selectCopy) ni=notes.indexOf(copy);
+  else { const ci=notes.findIndex(x=>x.id===currentId); if(ci>=0) ni=ci; }
   saveNotes(); renderNotes(); toast('下書きを複製したよ');
-};
-$('noteDelete').onclick=async()=>{
-  const n=notes[ni]; if(!n) return;
+}
+async function deleteNote(i){
+  const n=notes[i]; if(!n) return;
   if(!confirm('「'+(n.title||'無題')+'」を削除する？')) return;
-  notes.splice(ni,1);
+  const currentId=notes[ni]&&notes[ni].id;
+  const deletingCurrent=n.id===currentId;
+  notes.splice(i,1);
   try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){}
   if(!notes.length) notes.push({id:'note-'+Date.now().toString(36),title:'',date:new Date().toISOString().slice(0,10),state:'draft',link:'',body:''});
-  ni=Math.min(ni,notes.length-1);
+  if(deletingCurrent) ni=Math.min(i,notes.length-1);
+  else { const ci=notes.findIndex(x=>x.id===currentId); ni=ci>=0?ci:Math.min(ni,notes.length-1); }
   saveNotes(); renderNotes(); toast('削除したよ');
-};
+}
+$('noteDuplicate').onclick=()=>duplicateNote(ni,true);
+$('noteDelete').onclick=()=>deleteNote(ni);
 $('notesBackup').onclick=async()=>{
   const data=[];
   for(const n of notes){
