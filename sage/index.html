@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.24';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.25';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -226,7 +226,7 @@ document.addEventListener('click',e=>{
           <option value="3000">上限：長辺3000px</option>
         </select>
         <span id="imgInfo" style="font-size:.82rem;color:var(--muted)"></span>
-        <a id="imgDownload" style="display:none;font-size:.85rem" download>リサイズ済みをダウンロード</a>
+        <a id="imgDownload" style="display:none;font-size:.85rem;color:var(--accent);text-decoration:underline" download>リサイズ済みをダウンロード</a>
         <button id="noteImgRemove" style="display:none">画像を外す</button>
       </div>
       <div id="imgPreviewWrap" style="display:none;padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line)">
