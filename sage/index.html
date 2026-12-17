@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.32';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.33';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2201,7 +2201,7 @@ function iePos(ev){
 function ieSnapStep(){ const g=parseInt($('ieGridSize').value,10); return Math.min(g,25); }
 function ieSnap(v){ if(!ieIsAdvanced()||!$('ieSnap').checked) return v; const g=ieSnapStep(); return Math.round(v/g)*g; }
 $('ieZoomFit').onclick=()=>{ieView.mode='fit';ieView.panX=0;ieView.panY=0;ieApplyView();};
-$('ieZoom100').onclick=()=>ieSetZoom(1);
+$('ieZoom100').onclick=()=>{ieView.panX=0;ieView.panY=0;ieSetZoom(1);};
 $('ieZoomIn').onclick=()=>ieSetZoom((ieView.mode==='fit'?ieView.scale:ieView.zoom)*1.25);
 $('ieZoomOut').onclick=()=>ieSetZoom((ieView.mode==='fit'?ieView.scale:ieView.zoom)/1.25);
 let ieOverlayScrollRaf=false;
