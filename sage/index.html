@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.14';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.15';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -88,11 +88,11 @@ document.addEventListener('click',e=>{
     #noteList{width:auto !important;max-height:23dvh;flex:none;border-right:none;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
     .noteSection{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
     #noteBody{flex:none !important;min-height:52dvh}
-    #imgEditor{overflow-y:auto;-webkit-overflow-scrolling:touch}
-    #imgEditor>header{position:sticky;top:0;z-index:10;flex:none}
-    .ieCanvasWrap{order:1;position:sticky;top:52px;z-index:6;align-self:flex-start;width:100%;flex:none !important;overflow:visible !important;background:var(--bg);border-bottom:1px solid var(--line)}
-    #ieCanvas{width:auto;max-width:100%;max-height:44dvh;height:auto}
-    .ieToolbar{order:2;flex:none;position:relative;z-index:1}
+    #imgEditor{overflow:hidden;display:flex;flex-direction:column}
+    #imgEditor>header{position:relative;z-index:10;flex:none}
+    .ieCanvasWrap{order:1;position:relative;z-index:1;align-self:flex-start;width:100%;flex:none !important;height:44dvh;overflow:auto !important;background:var(--bg);border-bottom:1px solid var(--line)}
+    #ieCanvas{width:auto;max-width:100%;max-height:100%;height:auto}
+    .ieToolbar{order:2;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative;z-index:2}
     #ieTemplates{position:fixed !important;z-index:20}
     #ieLayers{position:fixed !important;top:3.6rem !important;z-index:21}
     #ieText{flex-basis:100%}
