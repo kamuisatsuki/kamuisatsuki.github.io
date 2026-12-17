@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.5';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.6';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -120,8 +120,8 @@ document.addEventListener('click',e=>{
     #imgEditor>header{grid-area:header;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap}
     #imgEditor>header>*{flex:none}
     #imgEditor>.ieToolbar{overflow-y:auto;align-content:flex-start;border-left:1px solid var(--line)}
-    #imgEditor>.ieToolbar:nth-child(2){grid-area:menu1}
-    #imgEditor>.ieToolbar:nth-child(3){grid-area:menu2;border-top:1px solid var(--line)}
+    #ieBar1{grid-area:menu1}
+    #ieBar2{display:none !important}
     #imgEditor>.ieCanvasWrap{grid-area:canvas;min-height:0;min-width:0;position:relative}
     .ieCanvasGroup{grid-area:footer;border-top:1px solid var(--line);border-radius:0}
     .ieCanvasGroup .ieGroupBody{flex-wrap:wrap;align-items:center;justify-content:flex-start}
@@ -262,7 +262,7 @@ document.addEventListener('click',e=>{
     <button id="ieMCopy">コピー</button><button id="ieMCut">カット</button><button id="ieMPaste">ペースト</button>
     <button id="ieMDup">複製</button><button id="ieMDel">削除</button>
   </div>
-  <div class="ieToolbar" style="padding:.5rem .8rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.85rem">
+  <div id="ieBar1" class="ieToolbar" style="padding:.5rem .8rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.85rem">
     <select id="ieSize">
       <option value="800x600">キャンバス 800×600</option>
       <option value="1280x1024">キャンバス 1280×1024</option>
@@ -414,7 +414,7 @@ C,20</textarea></label>
     <button id="ieTextureImgBtn" type="button">質感の画像を選ぶ</button>
     <input type="file" id="ieTextureImgFile" accept="image/*" style="display:none">
   </div>
-  <div class="ieToolbar" style="padding:.5rem .8rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.85rem">
+  <div id="ieBar2" class="ieToolbar" style="padding:.5rem .8rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.85rem">
     <span id="ieSelInfo">未選択（ドラッグで移動、四隅と辺のハンドルで拡縮）</span>
     <textarea id="ieText" rows="2" placeholder="文字内容（改行で複数行／[150%]大きく[/] で行内サイズ変更）" style="flex:1;min-width:160px"></textarea>
     <button id="ieFontBtn" type="button" style="min-width:170px;text-align:left">フォントを選ぶ ▾</button>
