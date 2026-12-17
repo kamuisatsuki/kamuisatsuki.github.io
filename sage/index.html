@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.3';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.4';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -711,9 +711,11 @@ function renderNoteList(){
   notes.forEach((n,i)=>{
     const row = document.createElement('div');
     row.className = 'ep' + (i===ni?' active':'');
-    row.innerHTML = '<span class="t"></span><span class="badge '+(n.state==='posted'?'pub':'')+'">'+(n.state==='posted'?'投稿済み':'下書き')+'</span>';
+    row.innerHTML = '<span class="t"></span><span class="badge '+(n.state==='posted'?'pub':'')+'">'+(n.state==='posted'?'投稿済み':'下書き')+'</span><button class="noteDup" title="複製" aria-label="複製">複製</button><button class="noteDel" title="削除" aria-label="削除">削除</button>';
     row.querySelector('.t').textContent = (n.date ? n.date.slice(5)+' ' : '') + (n.title || '無題');
     row.onclick = ()=>{ ni=i; renderNotes(); };
+    row.querySelector('.noteDup').onclick=ev=>{ev.stopPropagation();ni=i;$('noteDuplicate').click();};
+    row.querySelector('.noteDel').onclick=ev=>{ev.stopPropagation();ni=i;$('noteDelete').click();};
     list.appendChild(row);
   });
 }
