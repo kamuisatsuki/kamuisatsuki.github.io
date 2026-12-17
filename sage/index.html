@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.12';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.13';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -4037,7 +4037,13 @@ async function ieRestoreWork(){
       try{ ieDraw(); ieInfo(); }catch(e){ ie.layers=[]; ie.sel=-1; ie.selSet.clear(); throw e; }
       $('ieSaveState').textContent='前回の作業を復元したよ';
     }
-  }catch(e){ ieRestorePending=false; $('ieSaveState').textContent='前回の作業を復元できなかった。自動保存は止めてある'; return; }
+  }catch(e){
+    try{ const broken=await ieDbGet('work'); if(broken)await ieDbSet('workBroken',broken); await ieDbSet('work',null); }catch(_){}
+    try{ const raw=localStorage.getItem('sage:ieWorkFallback'); if(raw)localStorage.setItem('sage:ieWorkBroken',raw); localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback'); }catch(_){}
+    ieRestorePending=false; ieSaveReady=true;
+    $('ieSaveState').textContent='前回の作業を復元できなかったので退避したよ。自動保存は再開してる';
+    ieHist.stack=[]; ieHist.index=-1; ieHistCommit(); return;
+  }
   ieRestorePending=false;
   ieSaveReady=true;
   ieHist.stack=[]; ieHist.index=-1; ieHistCommit();
@@ -4285,6 +4291,7 @@ $('ieProjectFile').addEventListener('change',async ev=>{
   if(!file) return;
   try{
     const project=JSON.parse(await file.text());
+    if(project&&project.size&&/^\d+x\d+$/.test(project.size)){const [pw,ph]=project.size.split('x').map(Number); if(pw*ph>16700000){toast('この作業ファイルは大きすぎて開けないよ（総ピクセル約1670万まで）');return;}}
     if(!ieValidateProject(project)) throw new Error('bad format');
     const layers=[];
     for(const l of project.layers){
