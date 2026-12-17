@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.21';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.22';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2362,7 +2362,7 @@ $('ieImgFile').addEventListener('change', async ev=>{
     if(ieReplaceTarget>=0 && ie.layers[ieReplaceTarget] && ie.layers[ieReplaceTarget].type==='img'){
       const old=ie.layers[ieReplaceTarget];
       const sc=Math.min(old.w/bmp.width, old.h/bmp.height);
-      ie.layers[ieReplaceTarget]={...old,bmp,crop:null,key:null,_blob:undefined,_dataUrlCache:undefined,_keyCanvas:undefined,_keySig:undefined,_hasAlpha:undefined,_hasAlphaKey:undefined,_borderCanvas:undefined,_borderKey:undefined,_silCanvas:undefined,_silKey:undefined,
+      ie.layers[ieReplaceTarget]={...old,bmp,crop:null,key:null,_blob:f,_dataUrlCache:undefined,_keyCanvas:undefined,_keySig:undefined,_hasAlpha:undefined,_hasAlphaKey:undefined,_borderCanvas:undefined,_borderKey:undefined,_silCanvas:undefined,_silKey:undefined,
         x:Math.round(old.x+(old.w-bmp.width*sc)/2), y:Math.round(old.y+(old.h-bmp.height*sc)/2),
         w:Math.round(bmp.width*sc), h:Math.round(bmp.height*sc)};
       ie.sel=ieReplaceTarget; ieReplaceTarget=-1; continue;
@@ -2370,14 +2370,14 @@ $('ieImgFile').addEventListener('change', async ev=>{
     if(ieFrameTarget>=0 && ie.layers[ieFrameTarget] && ie.layers[ieFrameTarget].type==='frame'){
       const fr=ie.layers[ieFrameTarget];
       const sc=Math.min(fr.w/bmp.width, fr.h/bmp.height);
-      ie.layers[ieFrameTarget]={type:'img',bmp,
+      ie.layers[ieFrameTarget]={type:'img',bmp,_blob:f,
         x:Math.round(fr.x+(fr.w-bmp.width*sc)/2), y:Math.round(fr.y+(fr.h-bmp.height*sc)/2),
         w:Math.round(bmp.width*sc), h:Math.round(bmp.height*sc), angle:0};
       ie.sel=ieFrameTarget; ieFrameTarget=-1; continue;
     }
     const c = ieCanvas();
     const s = Math.min(1, (c.width*0.7)/bmp.width, (c.height*0.7)/bmp.height);
-    ie.layers.push({type:'img', bmp, x:ieSnap(c.width*0.15), y:ieSnap(c.height*0.15),
+    ie.layers.push({type:'img', bmp, _blob:f, x:ieSnap(c.width*0.15), y:ieSnap(c.height*0.15),
                     w:Math.round(bmp.width*s), h:Math.round(bmp.height*s)});
     ie.sel = ie.layers.length-1;
    }catch(e){ failed++; }
@@ -2427,14 +2427,14 @@ $('ieImgFile').addEventListener('change', async ev=>{
         if(ieFrameTarget>=0&&ie.layers[ieFrameTarget]&&ie.layers[ieFrameTarget].type==='frame'){
           const fr=ie.layers[ieFrameTarget];
           const fsc=Math.min(fr.w/bmp.width,fr.h/bmp.height);
-          ie.layers[ieFrameTarget]={type:'img',bmp,
+          ie.layers[ieFrameTarget]={type:'img',bmp,_blob:f,
             x:Math.round(fr.x+(fr.w-bmp.width*fsc)/2),y:Math.round(fr.y+(fr.h-bmp.height*fsc)/2),
             w:Math.round(bmp.width*fsc),h:Math.round(bmp.height*fsc),angle:0};
           ie.sel=ieFrameTarget; ieFrameTarget=-1; added++; continue;
         }
         const sc=Math.min(1,(c.width*0.7)/bmp.width,(c.height*0.7)/bmp.height);
         const w=Math.round(bmp.width*sc), h=Math.round(bmp.height*sc);
-        ie.layers.push({type:'img',bmp,
+        ie.layers.push({type:'img',bmp,_blob:f,
           x:ieSnap(cx-w/2+added*24), y:ieSnap(cy-h/2+added*24), w, h});
         ie.sel=ie.layers.length-1; added++;
       }catch(e){}
