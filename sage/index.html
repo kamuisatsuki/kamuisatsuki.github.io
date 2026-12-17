@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.25';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.26';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -935,8 +935,34 @@ function composeImages(bmps, layout, bg){
   }
   return canvas;
 }
+let lastComposeFiles=null;
+async function recomposeLast(){
+  if(!lastComposeFiles||!lastComposeFiles.length)return;
+  const files=lastComposeFiles; const target=notes[ni];
+  try{
+    const bmps=[]; for(const f of files)bmps.push(await createImageBitmap(f));
+    const bg=$('imgBg').value;
+    const composed=composeImages(bmps,$('imgLayout').value,bg);
+    const maxEdge=parseInt($('imgPreset').value,10);
+    const scale=Math.min(1,maxEdge/Math.max(composed.width,composed.height));
+    const w=Math.round(composed.width*scale),h=Math.round(composed.height*scale);
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    if(bg!=='transparent'){ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);}
+    ctx.drawImage(composed,0,0,w,h);
+    const isPng=bg==='transparent'||(files.length===1&&/png$/i.test(files[0].type));
+    let blob=await new Promise(r=>canvas.toBlob(r,isPng?'image/png':'image/jpeg',0.88));
+    let q=0.88; while(!isPng&&blob.size>2*1024*1024&&q>0.55){q-=0.11;blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',q));}
+    const fmt=b=>b>=1024*1024?(b/1024/1024).toFixed(2)+'MB':Math.round(b/1024)+'KB';
+    const saved=await saveNoteImage(blob,w,h,isPng,target);
+    if(saved&&notes[ni]===target){await showNoteImage();$('imgInfo').textContent=files.length+'枚 → '+w+'×'+h+'（'+fmt(blob.size)+'）';}
+    if(saved)toast('並べ直して添付したよ');
+  }catch(e){toast('画像処理失敗：'+e.message);}
+}
+['imgLayout','imgBg','imgPreset'].forEach(id=>$(id).addEventListener('change',recomposeLast));
 $('noteImgFile').addEventListener('change', async ev=>{
   const files = [...ev.target.files]; if(!files.length) return;
+  lastComposeFiles=files;
   const target=notes[ni];
   try{
     const bmps = [];
