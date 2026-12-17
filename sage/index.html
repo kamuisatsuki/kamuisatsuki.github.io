@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.11';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.12';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2189,7 +2189,7 @@ $('ieCanvasWrap').addEventListener('wheel',ev=>{
 function ieHandleHit(){return Math.max(24,28/(ieView.mode==='fit'?ieView.scale:ieView.zoom));}
 function ieHandActive(){return ieView.hand||ieView.space;}
 function ieUpdateHandCursor(){
-  ieCanvas().style.cursor=(ieView.space&&(window.__ieCtrlDown))?'zoom-in':ieHandActive()?'grab':(ieView.zoomTool==='out'?'zoom-out':ieView.zoomTool?'zoom-in':'');
+  ieCanvas().style.cursor=(ieView.space&&window.__ieCtrlDown&&window.__ieAltDown)?'zoom-out':(ieView.space&&window.__ieCtrlDown)?'zoom-in':ieHandActive()?'grab':(ieView.zoomTool==='out'?'zoom-out':ieView.zoomTool?'zoom-in':'');
   $('ieHand').style.outline=ieView.hand?'2px solid var(--accent)':'';
 }
 function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=false;
