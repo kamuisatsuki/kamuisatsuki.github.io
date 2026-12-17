@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.30';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.31';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -800,11 +800,13 @@ async function duplicateNote(i,selectCopy){
   if(selectCopy) ni=notes.indexOf(copy);
   else { const ci=notes.findIndex(x=>x.id===currentId); if(ci>=0) ni=ci; }
   saveNotes(); renderNotes();
+  if(typeof ieWorkNoteId!=='undefined'&&ieWorkNoteId===n.id) await ieAutoSave();
   let imgOk=false;
   try{ const blob=await ieDbGet('noteImage:'+n.id); if(blob){ await ieDbSet('noteImage:'+copy.id,blob); imgOk=true; } }catch(e){}
   if(imgOk&&notes.includes(copy))try{ const src=await ieDbGet('noteCompose:'+n.id); if(src&&src.length&&notes.includes(copy))await ieDbSet('noteCompose:'+copy.id,src); }catch(e){}
   try{ const w=await ieDbGet('work:'+n.id); if(w&&notes.includes(copy))await ieDbSet('work:'+copy.id,w); }catch(e){}
-  if(!notes.includes(copy)){ try{ await ieDbSet('noteImage:'+copy.id,null); await ieDbSet('work:'+copy.id,null); }catch(e){} return; }
+  try{ const fb=localStorage.getItem('sage:ieWorkFallback:'+n.id); if(fb&&notes.includes(copy))localStorage.setItem('sage:ieWorkFallback:'+copy.id,fb); }catch(e){}
+  if(!notes.includes(copy)){ try{ await ieDbSet('noteImage:'+copy.id,null); await ieDbSet('noteCompose:'+copy.id,null); await ieDbSet('work:'+copy.id,null); localStorage.removeItem('sage:ieWorkFallback:'+copy.id); }catch(e){} return; }
   if(copy.image&&!imgOk){ copy.image=''; saveNotes(); }
   if(notes[ni]===copy)showNoteImage();
   toast('下書きを複製したよ');
@@ -820,6 +822,7 @@ async function deleteNote(i){
   else { const ci=notes.findIndex(x=>x.id===currentId); ni=ci>=0?ci:Math.min(ni,notes.length-1); }
   // 画像削除の完了を待つ前に選択と画面を確定させる（待つ間に編集すると別記事へ書いてしまうため）
   saveNotes(); renderNotes();
+  if(typeof ieWorkNoteId!=='undefined'&&ieWorkNoteId===n.id){ ieSaveGen++; clearTimeout(ieSaveTimer); ieSaveQueued=false; ieWorkNoteId=null; ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieHist.stack=[]; ieHist.index=-1; }
   if(lastComposeFiles&&lastComposeFiles.noteId===n.id)lastComposeFiles=null;
   try{ await ieDbSet('noteImage:'+n.id,null); await ieDbSet('noteCompose:'+n.id,null); await ieDbSet('work:'+n.id,null); localStorage.removeItem('sage:ieWorkFallback:'+n.id); }catch(e){}
   toast('削除したよ');
@@ -845,6 +848,7 @@ $('notesFile').addEventListener('change',async ev=>{
     if(data.format!=='note-drafts-backup' || !Array.isArray(data.notes)) throw new Error('bad format');
     if(!confirm('今の下書きを、読み込む'+data.notes.length+'件で置き換える？')) return;
     notes=normalizeNotes(data.notes); ni=0; lastComposeFiles=null;
+    if(typeof ieWorkNoteId!=='undefined'&&ieWorkNoteId){ ieSaveGen++; clearTimeout(ieSaveTimer); ieSaveQueued=false; ieWorkNoteId=null; ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieHist.stack=[]; ieHist.index=-1; }
     let imgFailed=0;
     for(const n of notes){
       if(!n.id) n.id='note-'+Math.random().toString(36).slice(2)+Date.now().toString(36);
@@ -2297,8 +2301,10 @@ $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
 },true);
 $('ieCanvasWrap').addEventListener('pointermove',ev=>{
   if(!iePanDrag)return;
-  ieView.panX=iePanDrag.panX+(ev.clientX-iePanDrag.x);
-  ieView.panY=iePanDrag.panY+(ev.clientY-iePanDrag.y);
+  const wrap=$('ieCanvasWrap');
+  ieView.panX=Math.max(-wrap.clientWidth,Math.min(wrap.clientWidth,iePanDrag.panX+(ev.clientX-iePanDrag.x)));
+  ieView.panY=Math.max(-wrap.clientHeight,Math.min(wrap.clientHeight,iePanDrag.panY+(ev.clientY-iePanDrag.y)));
+  wrap.scrollLeft=0; wrap.scrollTop=0;
   ieCanvas().style.transform='translate('+ieView.panX+'px,'+ieView.panY+'px)'; if(typeof ieDrawOverlay==='function')ieDrawOverlay();
 },true);
 const iePanEnd=()=>{if(iePanDrag){iePanDrag=null;ieUpdateHandCursor();}};
@@ -2342,8 +2348,9 @@ try{ if(sessionStorage.getItem('sage:screen')==='editor') setTimeout(()=>$('open
 $('openImgEditor').onclick = async ()=>{ try{sessionStorage.setItem('sage:screen','editor');}catch(e){} document.body.classList.add('ieOpen');
   const targetId=notes[ni]?notes[ni].id:'default';
   if(window.ieRestorePromise) await Promise.race([window.ieRestorePromise,new Promise(r=>setTimeout(r,4000))]);
-  if(ieWorkNoteId&&ieWorkNoteId!==targetId){
-    await ieAutoSave();
+  if(ieWorkNoteId!==targetId){
+    if(ieWorkNoteId) await ieAutoSave();
+    clearTimeout(ieSaveTimer); ieSaveQueued=false; ieSaveGen++;
     ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieHist.stack=[]; ieHist.index=-1;
     window.ieRestorePromise=ieRestoreWork(); await window.ieRestorePromise;
   } $('imgEditor').style.display=window.matchMedia('(min-width:761px)').matches?'grid':'flex'; if(!ie.layers.length){ $('ieTemplates').style.display='block'; ieRenderThumbs(); } ieDraw(); ieInfo(); requestAnimationFrame(ieApplyView); };
@@ -3320,6 +3327,14 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
       if(cursor==='default'&&lp.x>=l.x&&lp.x<=l.x+m.w&&lp.y>=l.y&&lp.y<=l.y+m.h)cursor='move';
     }
     if(cursor==='default'){const pp=iePos(ev); for(let li=ie.layers.length-1;li>=0;li--){const ll=ie.layers[li]; if(ll.hidden||ll.frame)continue; const mm=ieMeasure(ll); if(pp.x>=ll.x&&pp.x<=ll.x+mm.w&&pp.y>=ll.y&&pp.y<=ll.y+mm.h){ if(ll.locked)cursor='not-allowed'; break; }}}
+    if(cursor==='default'&&ieSelected().length===1&&ie.sel>=0&&ie.layers[ie.sel]&&!ie.layers[ie.sel].frame){
+      const l=ie.layers[ie.sel],m=ieMeasure(l),p0=iePos(ev);
+      const cx=l.x+m.w/2,cy=l.y+m.h/2,a=-(l.angle||0)*Math.PI/180;
+      const dx=p0.x-cx,dy=p0.y-cy;
+      const lp={x:cx+dx*Math.cos(a)-dy*Math.sin(a),y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
+      const hit=ieHandleHit(),out=hit*1.8;
+      if([[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out))cursor="url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22><path d=%22M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22/></svg>') 12 12, grab";
+    }
     if(cursor==='move'&&ev.altKey)cursor='copy';
     if(cursor==='move'&&ieSelected().length===1&&ie.layers[ie.sel]&&ie.layers[ie.sel].type==='text'&&!ev.altKey)cursor='text';
     ieCanvas().style.cursor=ieHandActive()?'grab':cursor;
@@ -3904,7 +3919,7 @@ ieApplyMode();
 
 // --- 作業状態の自動保存（リロード対策） ---
 // 元画像はBlobとして1回だけ保存し、レイヤー設定と一緒にIndexedDBへ置く。
-let ieSaveReady=false, ieSaveTimer=null, ieSaving=false, ieSaveQueued=false, ieSaveGen=0;
+let ieSaveReady=false, ieSaveTimer=null, ieSaving=false, ieSaveQueued=false, ieSaveGen=0, ieSavePromise=null;
 let ieRestorePending=true, ieRestoreEdited=false;
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,ev=>{
   if(ieRestorePending&&$('imgEditor').style.display!=='none'&&$('imgEditor').contains(ev.target))ieRestoreEdited=true;
@@ -4007,12 +4022,17 @@ function ieAutoSaveSoon(){
   clearTimeout(ieSaveTimer);
   ieSaveTimer=setTimeout(ieAutoSave,700);
 }
-async function ieAutoSave(){
+function ieAutoSave(){
   if(!ieSaveReady) return;
   if(ieThumbsBusy){ clearTimeout(ieSaveTimer); ieSaveTimer=setTimeout(ieAutoSave,700); return; }
-  if(ieSaving){ ieSaveQueued=true; return; }
+  if(ieSaving){ ieSaveQueued=true; return ieSavePromise; }
   ieSaving=true;
+  ieSavePromise=ieAutoSaveRun();
+  return ieSavePromise;
+}
+async function ieAutoSaveRun(){
   const gen=ieSaveGen;
+  const key=ieWorkKey(), fbKey=ieFallbackKey();
   let saved=false, complete=false;
   try{
     // 保存開始時点で状態を確定させる（変換中の編集と混ざらないように）
@@ -4032,7 +4052,7 @@ async function ieAutoSave(){
     }
     work.layers=entries.map(e=>e.copy);
     if(gen!==ieSaveGen){ ieSaving=false; if(ieSaveQueued){ieSaveQueued=false;ieAutoSaveSoon();} return; }
-    try{ if(gen===ieSaveGen){ await ieDbSet(ieWorkKey(),work); saved=true; if(!incomplete)complete=true; } }catch(e){}
+    try{ if(gen===ieSaveGen){ await ieDbSet(key,work); saved=true; if(!incomplete)complete=true; } }catch(e){}
     try{
       const fallbackLayers=[];
       let total=0, omitted=false;
@@ -4047,7 +4067,7 @@ async function ieAutoSave(){
         fallbackLayers.push(copy);
       }
       if(gen===ieSaveGen){
-        localStorage.setItem(ieFallbackKey(),JSON.stringify({...work,layers:fallbackLayers}));
+        localStorage.setItem(fbKey,JSON.stringify({...work,layers:fallbackLayers}));
         saved=true; if(!omitted&&!incomplete)complete=true;
       }
     }catch(e){}
@@ -4071,11 +4091,23 @@ let ieWorkNoteId=null;
 function ieWorkKey(){return 'work:'+(ieWorkNoteId||'default');}
 function ieFallbackKey(){return 'sage:ieWorkFallback:'+(ieWorkNoteId||'default');}
 async function ieRestoreWork(){
-  ieWorkNoteId=notes[ni]?notes[ni].id:'default';
+  const noteId=notes[ni]?notes[ni].id:'default';
+  ieWorkNoteId=noteId;
+  ieSaveReady=false; ieRestorePending=true; ieRestoreEdited=false;
+  const workKey='work:'+noteId, fbKey='sage:ieWorkFallback:'+noteId;
   try{
     let idbWork=null, fbWork=null;
-    try{ idbWork=await ieDbGet(ieWorkKey()); if(!idbWork&&!localStorage.getItem('sage:ieWorkMigrated')){idbWork=await ieDbGet('work'); if(idbWork){await ieDbSet(ieWorkKey(),idbWork); await ieDbSet('work',null); localStorage.setItem('sage:ieWorkMigrated','1');}} }catch(e){}
-    try{ const raw=(localStorage.getItem(ieFallbackKey())??localStorage.getItem('sage:ieWorkFallback')??localStorage.getItem('ieWorkFallback')); if(raw)fbWork=JSON.parse(raw); }catch(e){}
+    const legacyDone=!!localStorage.getItem('sage:ieWorkMigrated');
+    try{ idbWork=await ieDbGet(workKey); }catch(e){}
+    let fbRaw=null;
+    try{ fbRaw=localStorage.getItem(fbKey); }catch(e){}
+    if(!legacyDone&&!idbWork&&!fbRaw){
+      // 記事ごとの作業に移る前の共通作業は、最初に開いた記事へ一度だけ移す
+      try{ idbWork=await ieDbGet('work'); if(idbWork)await ieDbSet(workKey,idbWork); }catch(e){}
+      try{ fbRaw=localStorage.getItem('sage:ieWorkFallback')??localStorage.getItem('ieWorkFallback'); if(fbRaw)localStorage.setItem(fbKey,fbRaw); }catch(e){}
+    }
+    try{ await ieDbSet('work',null); localStorage.removeItem('sage:ieWorkFallback'); localStorage.removeItem('ieWorkFallback'); localStorage.setItem('sage:ieWorkMigrated','1'); }catch(e){}
+    try{ if(fbRaw)fbWork=JSON.parse(fbRaw); }catch(e){}
     const cand=[idbWork,fbWork].filter(w=>w&&Array.isArray(w.layers))
       .sort((a,b)=>((b.savedAt||0)-(a.savedAt||0))||((b.layers.some(l=>l.blob||l.dataUrl)?1:0)-(a.layers.some(l=>l.blob||l.dataUrl)?1:0)));
     let work=null, layers=null, lastErr=null;
@@ -4132,8 +4164,8 @@ async function ieRestoreWork(){
       $('ieSaveState').textContent='前回の作業を復元したよ';
     }
   }catch(e){
-    try{ const broken=await ieDbGet('work'); if(broken)await ieDbSet('workBroken',broken); await ieDbSet('work',null); }catch(_){}
-    try{ const raw=localStorage.getItem('sage:ieWorkFallback'); if(raw)localStorage.setItem('sage:ieWorkBroken',raw); localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback'); }catch(_){}
+    try{ const broken=await ieDbGet(workKey); if(broken)await ieDbSet('workBroken',broken); await ieDbSet(workKey,null); }catch(_){}
+    try{ const raw=localStorage.getItem(fbKey); if(raw&&!localStorage.getItem('sage:ieWorkBroken'))localStorage.setItem('sage:ieWorkBroken',raw); localStorage.removeItem(fbKey); }catch(_){}
     ieRestorePending=false; ieSaveReady=true;
     $('ieBrokenExport').style.display='';$('ieBrokenDelete').style.display='';
     $('ieSaveState').textContent='前回の作業を復元できなかったので退避したよ。自動保存は再開してる';
@@ -4147,8 +4179,8 @@ $('ieTplBtn').onclick=async()=>{
   if(ie.layers.length&&!confirm('新規作成する？現在の作業は消えるよ')) return;
   ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieSaveGen++; ieSaveReady=true;
   ieHist.stack=[]; ieHist.index=-1;
-  try{ await ieDbSet('work',null); }catch(e){}
-  try{ localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback'); }catch(e){}
+  try{ await ieDbSet(ieWorkKey(),null); }catch(e){}
+  try{ localStorage.removeItem(ieFallbackKey()); }catch(e){}
   $('ieSaveState').textContent='';
   $('ieTemplates').style.display='block'; ieRenderThumbs();
   ieDraw(); ieInfo(); ieHistCommit();
@@ -4193,10 +4225,10 @@ $('ieRestorePrev').onclick=async()=>{
     if(!prev){toast('退避データがないよ');return;}
     if(!confirm('今の作業を、退避した作業に置き換える？'))return;
     ieSaveReady=false; ieSaveGen++; clearTimeout(ieSaveTimer);
-    try{ const cur=await ieDbGet('work'); if(cur&&cur.layers&&cur.layers.length){await ieDbSet('workPrev:'+Date.now(),cur); await iePrunePrev();} }catch(e){}
-    try{localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback');}catch(e){}
+    try{ const cur=await ieDbGet(ieWorkKey()); if(cur&&cur.layers&&cur.layers.length){await ieDbSet('workPrev:'+Date.now(),cur); await iePrunePrev();} }catch(e){}
+    try{localStorage.removeItem(ieFallbackKey());}catch(e){}
     prev.savedAt=Date.now();
-    await ieDbSet('work',prev);
+    await ieDbSet(ieWorkKey(),prev);
     location.reload();
   }catch(e){toast('開けなかった');}
 };
