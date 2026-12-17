@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.27';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.28';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -3996,6 +3996,7 @@ async function ieAutoSave(){
     }
     work.layers=entries.map(e=>e.copy);
     if(gen!==ieSaveGen){ ieSaving=false; if(ieSaveQueued){ieSaveQueued=false;ieAutoSaveSoon();} return; }
+    try{ if(gen===ieSaveGen){ await ieDbSet('work',work); saved=true; if(!incomplete)complete=true; } }catch(e){}
     try{
       const fallbackLayers=[];
       let total=0, omitted=false;
@@ -4014,7 +4015,6 @@ async function ieAutoSave(){
         saved=true; if(!omitted&&!incomplete)complete=true;
       }
     }catch(e){}
-    try{ if(gen===ieSaveGen){ await ieDbSet('work',work); saved=true; if(!incomplete)complete=true; } }catch(e){}
     if(gen===ieSaveGen){
       if(saved&&complete){
         const t=new Date();
@@ -4037,7 +4037,7 @@ async function ieRestoreWork(){
     try{ idbWork=await ieDbGet('work'); }catch(e){}
     try{ const raw=(localStorage.getItem('sage:ieWorkFallback')??localStorage.getItem('ieWorkFallback')); if(raw)fbWork=JSON.parse(raw); }catch(e){}
     const cand=[idbWork,fbWork].filter(w=>w&&Array.isArray(w.layers))
-      .sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
+      .sort((a,b)=>((b.savedAt||0)-(a.savedAt||0))||((b.layers.some(l=>l.blob||l.dataUrl)?1:0)-(a.layers.some(l=>l.blob||l.dataUrl)?1:0)));
     let work=null, layers=null, lastErr=null;
     for(const candWork of cand){
       try{
