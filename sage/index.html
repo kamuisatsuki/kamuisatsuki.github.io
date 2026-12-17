@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.33';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.34';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -289,7 +289,7 @@ document.addEventListener('click',e=>{
       <button id="ieZoomOut" style="white-space:nowrap" title="縮小 (Ctrl+-)">−</button>
       <span id="ieZoomVal" style="min-width:3.2em;text-align:center">全体</span>
       <button id="ieZoomIn" style="white-space:nowrap" title="拡大 (Ctrl++)">＋</button>
-      <button id="ieZoom100" style="white-space:nowrap" title="100%表示 (Ctrl+1)">100%</button>
+      <button id="ieZoom100" style="white-space:nowrap" title="ビューのリセット（100%表示＋位置リセット） (Ctrl+1)">ビューのリセット</button>
       <button id="ieToolSelect" style="white-space:nowrap" title="選択ツール (V)">↖ 選択</button>
       <button id="ieHand" style="white-space:nowrap" title="手のひらツール (H／Space長押し)">✋ 手のひら</button>
       <button id="ieShortcuts" style="white-space:nowrap" title="ショートカット一覧">⌨ ショートカット</button>
@@ -2332,8 +2332,9 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
     ev.preventDefault();ev.stopPropagation();
     const [a,b]=[...iePointers.values()];
     const dist=Math.hypot(a.x-b.x,a.y-b.y);
-    ieView.panX=iePinch.panX+((a.x+b.x)/2-iePinch.cx);
-    ieView.panY=iePinch.panY+((a.y+b.y)/2-iePinch.cy);
+    const wrap=$('ieCanvasWrap');
+    ieView.panX=Math.max(-wrap.clientWidth,Math.min(wrap.clientWidth,iePinch.panX+((a.x+b.x)/2-iePinch.cx)));
+    ieView.panY=Math.max(-wrap.clientHeight,Math.min(wrap.clientHeight,iePinch.panY+((a.y+b.y)/2-iePinch.cy)));
     ieSetZoom(iePinch.zoom*(dist/Math.max(1,iePinch.dist)));
   }
 },true);
@@ -4254,8 +4255,8 @@ document.addEventListener('keydown',ev=>{
   const typing = tag==='textarea' || tag==='select' || (tag==='input' && ['text','number','date'].includes(ev.target.type));
   const mod=ev.ctrlKey||ev.metaKey, key=ev.key.toLowerCase();
   if(mod && key==='s'){ ev.preventDefault(); $('ieSaveProject').click(); return; }
-  if(mod && key==='0'){ ev.preventDefault(); ieView.mode='fit'; ieApplyView(); return; }
-  if(mod && key==='1'){ ev.preventDefault(); ieSetZoom(1); return; }
+  if(mod && key==='0'){ ev.preventDefault(); $('ieZoomFit').click(); return; }
+  if(mod && key==='1'){ ev.preventDefault(); $('ieZoom100').click(); return; }
   if(mod && (key==='+'||key==='=')){ ev.preventDefault(); $('ieZoomIn').click(); return; }
   if(mod && key==='-'){ ev.preventDefault(); $('ieZoomOut').click(); return; }
   if(typing) return;
