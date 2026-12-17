@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.1';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.2';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -82,7 +82,9 @@ document.addEventListener('click',e=>{
     button{min-height:40px}
     input[type=range]{min-height:36px;touch-action:pan-y}
     #notesPanel{overflow:hidden}
-    .notesMain{flex-direction:column}
+    .notesMain{flex-direction:column;overflow-y:auto}
+    .notesMain>nav{width:auto !important;flex:none;order:2}
+    .noteSection{order:1;flex:none !important}
     #noteList{width:auto !important;max-height:23dvh;flex:none;border-right:none;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
     .noteSection{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
     #noteBody{flex:none !important;min-height:42dvh}
@@ -187,7 +189,7 @@ document.addEventListener('click',e=>{
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
     <nav style="width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0">
       <div id="noteList" style="flex:1;overflow-y:auto;padding:.6rem"></div>
-      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor <span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
+      <p style="margin:0;padding:.6rem;font-size:.72rem;opacity:.55;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br><span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも通信します。</p>
     </nav>
     <section class="noteSection" style="flex:1;display:flex;flex-direction:column;min-width:0">
       <div style="padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
@@ -679,10 +681,11 @@ catch(e){ notes=normalizeNotes(null); }
 let ni = 0;
 function saveNotes(){ try{ localStorage.setItem('sage:editorMockNotes', JSON.stringify(notes)); }catch(e){ toast('下書きを保存できなかった（保存容量がいっぱいかも）'); } }
 async function saveNoteImage(blob,w,h,isPng){
-  const n=notes[ni]; if(!n) return;
+  const n=notes[ni]; if(!n||!blob) return;
+  try{ await ieDbSet('noteImage:'+n.id,blob); }
+  catch(e){ toast('添付画像を保存できなかった'); return; }
   n.image='note-image_'+w+'x'+h+(isPng?'.png':'.jpg');
   saveNotes();
-  try{ await ieDbSet('noteImage:'+n.id,blob); }catch(e){}
   if(noteImgFor===n.id){ if(noteImgUrl)URL.revokeObjectURL(noteImgUrl); noteImgUrl=null; noteImgFor=null; }
 }
 let noteImgUrl=null, noteImgFor=null;
@@ -691,7 +694,7 @@ async function showNoteImage(){
   if(n&&noteImgFor===n.id&&noteImgUrl)return;
   if(noteImgUrl){URL.revokeObjectURL(noteImgUrl);noteImgUrl=null;noteImgFor=null;}
   $('imgPreviewWrap').style.display='none'; $('imgDownload').style.display='none'; $('noteImgRemove').style.display='none'; $('imgInfo').textContent='';
-  if(!n) return;
+  if(!n||!n.image) return;
   try{
     const blob=await ieDbGet('noteImage:'+n.id);
     if(!blob || notes[ni]!==n) return;
@@ -805,14 +808,22 @@ $('notesFile').addEventListener('change',async ev=>{
     if(data.format!=='note-drafts-backup' || !Array.isArray(data.notes)) throw new Error('bad format');
     if(!confirm('今の下書きを、読み込む'+data.notes.length+'件で置き換える？')) return;
     notes=normalizeNotes(data.notes); ni=0;
+    let imgFailed=0;
     for(const n of notes){
       if(!n.id) n.id='note-'+Math.random().toString(36).slice(2)+Date.now().toString(36);
       if(n.imageData){
-        try{ if(typeof n.imageData==='string'&&n.imageData.startsWith('data:'))await ieDbSet('noteImage:'+n.id,await (await fetch(n.imageData)).blob()); }catch(e){}
+        try{
+          if(typeof n.imageData==='string'&&n.imageData.startsWith('data:image/'))
+            await ieDbSet('noteImage:'+n.id,await (await fetch(n.imageData)).blob());
+          else throw new Error('bad image');
+        }catch(e){ imgFailed++; n.image=''; }
         delete n.imageData;
+      }else{
+        try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){}
       }
     }
-    saveNotes(); renderNotes(); toast('全下書きを読み込んだよ');
+    saveNotes(); renderNotes();
+    toast(imgFailed?'全下書きを読み込んだよ（画像'+imgFailed+'枚は保存できなかった）':'全下書きを読み込んだよ');
   }catch(e){ toast('下書きファイルを読めなかった'); }
 });
 $('noteCopy').onclick = ()=>{ if(notes[ni])copyText(notes[ni].body, '記事本文をコピー'); };
@@ -1178,12 +1189,13 @@ function ieHistPush(){ // スライダー等の連続操作はまとめて1手�
 function ieHistRestore(){
   const snap=ieHist.stack[ieHist.index]; if(!snap) return;
   ieHist.applying=true;
+  try{
   ie.layers=snap.layers.map(l=>ieCloneNested({...l})); ie.sel=snap.sel; ie.selSet=new Set((snap.selSet||(snap.sel>=0?[snap.sel]:[])).filter(i=>ie.layers[i])); ie.drag=null;
   ieCanvas().width=snap.w; ieCanvas().height=snap.h; ieApplyView();
   ieSyncSizeUI(snap.w,snap.h);
   $('ieBg').value=snap.bg; $('ieBgGrad').checked=!!snap.bgGrad; if(snap.bg2)$('ieBg2').value=snap.bg2; $('ieBgGradDir').value=snap.bgGradDir||'h'; $('ieTransparent').checked=snap.transparent;
   ieDraw(); ieInfo(); ieHistButtons();
-  ieHist.applying=false;
+  }finally{ ieHist.applying=false; }
   if(typeof ieAutoSaveSoon==='function') ieAutoSaveSoon();
 }
 function ieHistFlush(){ if(ieHist.timer){clearTimeout(ieHist.timer);ieHist.timer=null;ieHistCommit();}
@@ -3368,6 +3380,7 @@ async function ieApplyTemplate(name){
   ieSyncSizeUI(d.w,d.h); $('ieBg').value=d.bg; $('ieBgGrad').checked=false; $('ieTransparent').checked=false;
   for(const l of ie.layers) if(l.type==='text') await ieLoadFont(l.font,l.weight);
   $('ieTemplates').style.display='none';
+  ieSaveGen++; ieSaveReady=true;
   ieDraw(); ieInfo(); ieHistCommit();
 }
 let ieThumbsDone=false;
@@ -3612,17 +3625,19 @@ function ieCloneLayer(l,dx=0,dy=0){
   if(l.crop)copy.crop={...l.crop};
   if(l.clip)copy.clip={...l.clip};
   if(l.key)copy.key={...l.key,seeds:l.key.seeds?l.key.seeds.map(s=>({...s})):undefined};
+  for(const k of ['gradStops','outlineGradStops','strokeGradStops'])
+    if(Array.isArray(l[k]))copy[k]=l[k].map(t=>Array.isArray(t)?[...t]:t);
   delete copy._keyCanvas;delete copy._keySig;copy.locked=false;delete copy.groupId;
   if(!copy.frame){copy.x+=dx;copy.y+=dy;if(copy.clip){copy.clip.x+=dx;copy.clip.y+=dy;}}
   return copy;
 }
 function ieCloneLayers(layers,dx=0,dy=0){
-  const gidMap={};
+  const gidMap=new Map();
   return layers.map(l=>{
     const c=ieCloneLayer(l,dx,dy);
     if(l.groupId){
-      if(!gidMap[l.groupId])gidMap[l.groupId]='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-      c.groupId=gidMap[l.groupId];
+      if(!gidMap.has(l.groupId))gidMap.set(l.groupId,'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));
+      c.groupId=gidMap.get(l.groupId);
     }
     return c;
   });
@@ -3768,7 +3783,7 @@ ieApplyMode();
 
 // --- 作業状態の自動保存（リロード対策） ---
 // 元画像はBlobとして1回だけ保存し、レイヤー設定と一緒にIndexedDBへ置く。
-let ieSaveReady=false, ieSaveTimer=null, ieSaving=false, ieSaveQueued=false;
+let ieSaveReady=false, ieSaveTimer=null, ieSaving=false, ieSaveQueued=false, ieSaveGen=0;
 let ieRestorePending=true, ieRestoreEdited=false;
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,ev=>{
   if(ieRestorePending&&$('imgEditor').style.display!=='none'&&$('imgEditor').contains(ev.target))ieRestoreEdited=true;
@@ -3876,44 +3891,57 @@ async function ieAutoSave(){
   if(ieThumbsBusy){ clearTimeout(ieSaveTimer); ieSaveTimer=setTimeout(ieAutoSave,700); return; }
   if(ieSaving){ ieSaveQueued=true; return; }
   ieSaving=true;
-  let saved=false;
+  const gen=ieSaveGen;
+  let saved=false, complete=false;
   try{
-    const layers=[];
-    for(const l of ie.layers){
-      const copy={...l}; delete copy.bmp; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
+    // 保存開始時点で状態を確定させる（変換中の編集と混ざらないように）
+    const work=ieWorkSnapshot([]);
+    const entries=ie.layers.map(l=>{
+      const copy=ieCloneNested({...l}); delete copy.bmp;
+      for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
       if(ieTextEdit&&ieTextEdit.layer===l)copy.hidden=ieTextEdit.wasHidden;
-      if(l.type==='img') copy.blob=await ieLayerBlob(l);
-      layers.push(copy);
+      return {src:l,copy};
+    });
+    let incomplete=false;
+    for(const e of entries){
+      if(e.copy.type==='img'){
+        e.copy.blob=await ieLayerBlob(e.src);
+        if(!e.copy.blob&&e.src.bmp)incomplete=true;
+      }
     }
-    const work=ieWorkSnapshot(layers);
-    // IndexedDBが使えないプレビュー環境向けに、localStorageへも控えを置く。
-    // 画像は容量が許す範囲でdata URL化し、それ以外の設定は必ず残す。
+    work.layers=entries.map(e=>e.copy);
+    if(gen!==ieSaveGen){ ieSaving=false; if(ieSaveQueued){ieSaveQueued=false;ieAutoSaveSoon();} return; }
     try{
       const fallbackLayers=[];
-      let total=0;
-      for(let li=0;li<layers.length;li++){
-        const l=layers[li];
-        const copy={...l}; delete copy.blob; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
-        if(l.blob){
-          const orig=ie.layers[li];
-          let url=orig&&orig._dataUrlCache;
-          if(!url){ url=await ieBlobDataUrl(l.blob); if(orig)orig._dataUrlCache=url; }
+      let total=0, omitted=false;
+      for(const e of entries){
+        const copy=ieCloneNested({...e.copy}); delete copy.blob;
+        if(e.copy.blob){
+          let url=e.src._dataUrlCache;
+          if(!url){ url=await ieBlobDataUrl(e.copy.blob); if(url)e.src._dataUrlCache=url; }
           if(url&&total+url.length<3500000){copy.dataUrl=url;total+=url.length;}
-        }
+          else omitted=true;
+        }else if(e.copy.type==='img'&&e.src.bmp)omitted=true;
         fallbackLayers.push(copy);
       }
-      localStorage.setItem('sage:ieWorkFallback',JSON.stringify({...work,layers:fallbackLayers}));
-      saved=true;
+      if(gen===ieSaveGen){
+        localStorage.setItem('sage:ieWorkFallback',JSON.stringify({...work,layers:fallbackLayers}));
+        saved=true; if(!omitted&&!incomplete)complete=true;
+      }
     }catch(e){}
-    try{ await ieDbSet('work',work); saved=true; }catch(e){}
-    if(saved){
-      const t=new Date();
-      $('ieSaveState').textContent='自動保存済み '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
-    }else{
-      $('ieSaveState').textContent='この環境では自動保存できないよ';
+    try{ if(gen===ieSaveGen){ await ieDbSet('work',work); saved=true; if(!incomplete)complete=true; } }catch(e){}
+    if(gen===ieSaveGen){
+      if(saved&&complete){
+        const t=new Date();
+        $('ieSaveState').textContent='自動保存済み '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+      }else if(saved){
+        $('ieSaveState').textContent='自動保存したけど、画像の一部は控えに入らなかったよ';
+      }else{
+        $('ieSaveState').textContent='この環境では自動保存できないよ';
+      }
     }
   }catch(e){
-    $('ieSaveState').textContent='自動保存に失敗したよ';
+    if(gen===ieSaveGen)$('ieSaveState').textContent='自動保存に失敗したよ';
   }
   ieSaving=false;
   if(ieSaveQueued){ ieSaveQueued=false; ieAutoSaveSoon(); }
@@ -3923,25 +3951,37 @@ async function ieRestoreWork(){
     let idbWork=null, fbWork=null;
     try{ idbWork=await ieDbGet('work'); }catch(e){}
     try{ const raw=(localStorage.getItem('sage:ieWorkFallback')??localStorage.getItem('ieWorkFallback')); if(raw)fbWork=JSON.parse(raw); }catch(e){}
-    const cand=[idbWork,fbWork].filter(w=>w&&Array.isArray(w.layers));
-    let work=cand.length?cand.reduce((a,b)=>((b.savedAt||0)>(a.savedAt||0)?b:a)):null;
-    if(work && work.layers){
-      const layers=[];
-      for(const l of work.layers){
-        const copy={...l};
-        if(copy.type==='img' && copy.blob){
-          copy._blob=copy.blob;
-          copy.bmp=await createImageBitmap(copy.blob);
-          delete copy.blob;
-        }else if(copy.type==='img' && copy.dataUrl){
-          if(!String(copy.dataUrl).startsWith('data:'))throw new Error('invalid dataUrl');
-          const blob=await (await fetch(copy.dataUrl)).blob();
-          copy._blob=blob;
-          copy.bmp=await createImageBitmap(blob);
-          delete copy.dataUrl;
+    const cand=[idbWork,fbWork].filter(w=>w&&Array.isArray(w.layers))
+      .sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
+    let work=null, layers=null, lastErr=null;
+    for(const candWork of cand){
+      try{
+        const pseudo={format:'note-image-editor-project',sel:candWork.sel,size:candWork.size,
+          layers:candWork.layers.map(l=>{const c={...l};delete c.blob;
+            if(c.type==='img'){c.image=(typeof c.dataUrl==='string'&&c.dataUrl.startsWith('data:image/'))?c.dataUrl:undefined;delete c.dataUrl;}
+            return c;})};
+        if(!ieValidateProject(pseudo))throw new Error('invalid work');
+        const decoded=[];
+        for(const l of candWork.layers){
+          const copy=ieCloneNested({...l});
+          if(copy.type==='img' && copy.blob){
+            copy._blob=copy.blob;
+            copy.bmp=await createImageBitmap(copy.blob);
+            delete copy.blob;
+          }else if(copy.type==='img' && copy.dataUrl){
+            if(!String(copy.dataUrl).startsWith('data:image/'))throw new Error('invalid dataUrl');
+            const blob=await (await fetch(copy.dataUrl)).blob();
+            copy._blob=blob;
+            copy.bmp=await createImageBitmap(blob);
+            delete copy.dataUrl;
+          }
+          decoded.push(copy);
         }
-        layers.push(copy);
-      }
+        work=candWork; layers=decoded; break;
+      }catch(e){ lastErr=e; }
+    }
+    if(cand.length&&!work)throw lastErr||new Error('invalid work');
+    if(work && work.layers){
       if(ieRestoreEdited){
         try{ await ieDbSet('workPrev:'+Date.now(),work); await ieDbSet('workPrev',work); await iePrunePrev(); $('ieRestorePrev').style.display=''; }catch(e){}
         ieRestorePending=false; ieSaveReady=true;
@@ -3963,7 +4003,7 @@ async function ieRestoreWork(){
       // 文字フォントを読み込んでから描き直す
       await Promise.all(layers.filter(l=>l.type==='text'&&l.font).map(l=>ieLoadFont(l.font,l.weight||400)));
       if(layers.length&&$('ieTemplates').style.display==='block')$('ieTemplates').style.display='none';
-      ieDraw(); ieInfo();
+      try{ ieDraw(); ieInfo(); }catch(e){ ie.layers=[]; ie.sel=-1; ie.selSet.clear(); throw e; }
       $('ieSaveState').textContent='前回の作業を復元したよ';
     }
   }catch(e){ ieRestorePending=false; $('ieSaveState').textContent='前回の作業を復元できなかった。自動保存は止めてある'; return; }
@@ -3973,7 +4013,7 @@ async function ieRestoreWork(){
 }
 $('ieTplBtn').onclick=async()=>{
   if(ie.layers.length&&!confirm('新規作成する？現在の作業は消えるよ')) return;
-  ie.layers=[]; ie.sel=-1; ie.selSet.clear();
+  ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieSaveGen++; ieSaveReady=true;
   ieHist.stack=[]; ieHist.index=-1;
   try{ await ieDbSet('work',null); }catch(e){}
   try{ localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback'); }catch(e){}
@@ -3999,7 +4039,7 @@ $('ieRestorePrev').onclick=async()=>{
     else{ prev=await ieDbGet('workPrev'); }
     if(!prev){toast('退避データがないよ');return;}
     if(!confirm('今の作業を、退避した作業に置き換える？'))return;
-    ieSaveReady=false; clearTimeout(ieSaveTimer);
+    ieSaveReady=false; ieSaveGen++; clearTimeout(ieSaveTimer);
     try{ const cur=await ieDbGet('work'); if(cur&&cur.layers&&cur.layers.length){await ieDbSet('workPrev:'+Date.now(),cur); await iePrunePrev();} }catch(e){}
     try{localStorage.removeItem('sage:ieWorkFallback');localStorage.removeItem('ieWorkFallback');}catch(e){}
     prev.savedAt=Date.now();
@@ -4145,12 +4185,15 @@ document.addEventListener('paste',async ev=>{
 
 // --- 作業ファイル（このエディタで編集の続きができる形式） ---
 function ieBlobToDataUrl(blob){
-  return new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(blob); });
+  return new Promise((res,rej)=>{ const r=new FileReader();
+    r.onload=()=>res(r.result); r.onerror=()=>rej(r.error||new Error('read failed'));
+    r.readAsDataURL(blob); });
 }
 $('ieSaveProject').onclick=async()=>{
+ try{
   const layers=[];
   for(const l of ie.layers){
-    const copy={...l}; delete copy.bmp; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
+    const copy=ieCloneNested({...l}); delete copy.bmp; for(const k of Object.keys(copy))if(k[0]==='_')delete copy[k];
     if(ieTextEdit&&ieTextEdit.layer===l)copy.hidden=ieTextEdit.wasHidden;
     if(l.type==='img'){ const b=await ieLayerBlob(l); if(b)copy.image=await ieBlobToDataUrl(b); }
     layers.push(copy);
@@ -4161,27 +4204,47 @@ $('ieSaveProject').onclick=async()=>{
     grid:$('ieGrid').checked,snap:$('ieSnap').checked,gridSize:$('ieGridSize').value};
   ieDownloadBlob(new Blob([JSON.stringify(project)],{type:'application/json'}),'note-image-project.aged');
   toast('作業ファイルを保存したよ');
+ }catch(e){ toast('作業ファイルを保存できなかった'); }
 };
 function ieValidateProject(project){
   if(!project||project.format!=='note-image-editor-project')return false;
-  if(!Array.isArray(project.layers))return false;
+  if(!Array.isArray(project.layers)||project.layers.length>1000)return false;
+  if(project.sel!=null&&!Number.isInteger(project.sel))return false;
   if(project.size!=null){const m=/^(\d+)x(\d+)$/.exec(String(project.size));
-    if(!m||+m[1]<16||+m[2]<16||+m[1]>8000||+m[2]>8000)return false;}
+    if(!m||+m[1]<16||+m[2]<16||+m[1]>8000||+m[2]>8000||(+m[1])*(+m[2])>16700000)return false;}
   const num=v=>typeof v==='number'&&Number.isFinite(v);
+  const range=(v,lo,hi)=>v==null||(num(v)&&v>=lo&&v<=hi);
+  const str=(v,max)=>v==null||(typeof v==='string'&&v.length<=(max||200));
+  const stops=v=>v==null||(Array.isArray(v)&&v.length<=32&&v.every(t=>Array.isArray(t)&&num(t[0])&&t[0]>=0&&t[0]<=1&&typeof t[1]==='string'));
   for(const l of project.layers){
-    if(!l||typeof l!=='object')return false;
+    if(!l||typeof l!=='object'||Array.isArray(l))return false;
     if(!['text','img','shape','frame'].includes(l.type))return false;
     if(!num(l.x)||!num(l.y))return false;
-    if(l.type==='text'&&(typeof l.text!=='string'||!num(l.size)||l.size<=0))return false;
+    if(l.type==='text'&&(typeof l.text!=='string'||l.text.length>20000||!num(l.size)||l.size<=0))return false;
     if(l.type!=='text'&&(!num(l.w)||!num(l.h)||l.w<=0||l.h<=0))return false;
     if(l.type==='shape'&&typeof l.shape!=='string')return false;
     if(l.clip&&(!num(l.clip.x)||!num(l.clip.y)||!num(l.clip.w)||!num(l.clip.h)||l.clip.w<=0||l.clip.h<=0))return false;
     if(Math.abs(l.x)>20000||Math.abs(l.y)>20000)return false;
     if(l.type!=='text'&&(l.w>20000||l.h>20000))return false;
     if(l.type==='text'&&l.size>2000)return false;
-    if(l.type==='img'&&!(typeof l.image==='string'&&l.image.startsWith('data:image/')))return false;
-    if(l.angle!=null&&!num(l.angle))return false;
-    if(l.opacity!=null&&!num(l.opacity))return false;
+    if(l.type==='img'&&l.image!=null&&!(typeof l.image==='string'&&l.image.startsWith('data:image/')&&l.image.length<=40000000))return false;
+    if(!range(l.angle,-10000,10000)||!range(l.opacity,0,100)||!range(l.shearX,-60,60)||!range(l.shearY,-60,60))return false;
+    if(!range(l.weight,100,900)||!range(l.tracking,-100,500)||!range(l.leading,50,400))return false;
+    if(!range(l.scaleX,10,400)||!range(l.scaleY,10,400)||!range(l.outlineWidth,0,200)||!range(l.strokeWidth,0,500))return false;
+    if(!range(l.frameWidth,0,1000)||!range(l.frameInset,0,1000)||!range(l.shadowOpacity,0,100))return false;
+    if(!range(l.shadowBlur,0,500)||!range(l.shadowX,-500,500)||!range(l.shadowY,-500,500))return false;
+    if(!range(l.glowOpacity,0,100)||!range(l.glowBlur,0,500)||!range(l.glowSize,0,500))return false;
+    if(!range(l.textureOpacity,0,100)||!range(l.textureScale,1,1000)||!range(l.photoBorderW,0,500))return false;
+    if(!stops(l.gradStops)||!stops(l.outlineGradStops)||!stops(l.strokeGradStops))return false;
+    for(const k of ['color','color2','outlineColor','outlineColor2','strokeColor','strokeColor2','shadowColor','frameInnerColor','photoBorderColor','textureColor','font','shape','blend','texture','textureKind','outlineTexture','outlineTextureKind','strokeTexture','strokeTextureKind','align','kerning','gradDir','outlineGradDir','strokeGradDir','frameShadowMode','textEffect','groupId'])
+      if(!str(l[k]))return false;
+    if(!str(l.chartData,10000)||!str(l.textureImg,12000000)||!str(l.outlineTextureImg,12000000)||!str(l.strokeTextureImg,12000000))return false;
+    if(l.crop!=null){const c=l.crop;
+      if(!c||typeof c!=='object'||!num(c.x)||!num(c.y)||!num(c.w)||!num(c.h)||c.x<0||c.y<0||c.w<=0||c.h<=0||c.x+c.w>1.001||c.y+c.h>1.001)return false;}
+    if(l.key!=null){const k=l.key;
+      if(!k||typeof k!=='object'||!range(k.r,0,255)||!range(k.g,0,255)||!range(k.b,0,255))return false;
+      if(!range(k.tolerance,0,500)||!range(k.feather,0,500))return false;
+      if(k.seeds!=null&&(!Array.isArray(k.seeds)||k.seeds.length>100||!k.seeds.every(v=>v&&num(v.x)&&num(v.y))))return false;}
   }
   return true;
 }
@@ -4203,6 +4266,10 @@ $('ieProjectFile').addEventListener('change',async ev=>{
       }
       layers.push(copy);
     }
+    const prevState={layers:ie.layers,sel:ie.sel,selSet:new Set(ie.selSet),w:ieCanvas().width,h:ieCanvas().height,
+      bg:$('ieBg').value,bgGrad:$('ieBgGrad').checked,bg2:$('ieBg2').value,bgGradDir:$('ieBgGradDir').value,
+      transparent:$('ieTransparent').checked,guide:$('ieGuide').value,grid:$('ieGrid').checked,snap:$('ieSnap').checked,gridSize:$('ieGridSize').value};
+    try{
     ie.layers=layers; ie.sel=Math.max(-1,Math.min(project.sel==null?-1:project.sel,layers.length-1));
     ie.selSet=new Set(ie.sel>=0?[ie.sel]:[]); ieReplaceTarget=-1; ieFrameTarget=-1;
     if(project.size&&/^\d+x\d+$/.test(project.size)){ const [w,h]=project.size.split('x').map(Number); ieCanvas().width=w; ieCanvas().height=h; ieSyncSizeUI(w,h); ieApplyView(); }
@@ -4217,7 +4284,18 @@ $('ieProjectFile').addEventListener('change',async ev=>{
     if(project.gridSize)$('ieGridSize').value=project.gridSize;
     await Promise.all(layers.filter(l=>l.type==='text'&&l.font).map(l=>ieLoadFont(l.font,l.weight||400)));
     $('ieTemplates').style.display='none';
-    ieDraw(); ieInfo(); ieHistCommit();
+    ieDraw(); ieInfo();
+    }catch(e){
+      ie.layers=prevState.layers; ie.sel=prevState.sel; ie.selSet=prevState.selSet;
+      ieCanvas().width=prevState.w; ieCanvas().height=prevState.h; ieSyncSizeUI(prevState.w,prevState.h); ieApplyView();
+      $('ieBg').value=prevState.bg; $('ieBgGrad').checked=prevState.bgGrad; $('ieBg2').value=prevState.bg2;
+      $('ieBgGradDir').value=prevState.bgGradDir; $('ieTransparent').checked=prevState.transparent;
+      $('ieGuide').value=prevState.guide; $('ieGrid').checked=prevState.grid; $('ieSnap').checked=prevState.snap;
+      $('ieGridSize').value=prevState.gridSize;
+      ieDraw(); ieInfo(); throw e;
+    }
+    ieSaveReady=true; ieSaveGen++;
+    ieHistCommit();
     toast('作業ファイルを読み込んだよ');
   }catch(e){ toast('作業ファイルを読めなかった'); }
 });
