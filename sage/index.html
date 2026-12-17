@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.22';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.23';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -3283,6 +3283,12 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
     let sx=(right-left)/Math.max(b.w,1), sy=(bottom-top)/Math.max(b.h,1);
     if(ev.shiftKey||dir.length===2&&ev.altKey){const k=dir==='n'||dir==='s'?sy:sx;sx=k;sy=k;
       if(dir.includes('w'))left=right-b.w*sx; if(dir.includes('n'))top=bottom-b.h*sy;}
+    if(ev.altKey){
+      const cx=b.x+b.w/2, cy=b.y+b.h/2;
+      if(dir.includes('w')||dir.includes('e')){const hw=(right-left)/2;left=cx-hw;right=cx+hw;}
+      if(dir.includes('n')||dir.includes('s')){const hh=(bottom-top)/2;top=cy-hh;bottom=cy+hh;}
+      sx=(right-left)/Math.max(b.w,1); sy=(bottom-top)/Math.max(b.h,1);
+    }
     ie.drag.orig.forEach(({idx,layer:o,m})=>{
       const l=ie.layers[idx];
       l.x=Math.round(left+(o.x-b.x)*sx);
@@ -3325,6 +3331,12 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
     if(dir.includes('e')) right=Math.max(lp.x,left+min);
     if(dir.includes('n')) top=Math.min(lp.y,bottom-min);
     if(dir.includes('s')) bottom=Math.max(lp.y,top+min);
+    if(ev.altKey){
+      if(dir.includes('w')) right=o.x+m.w+(o.x-left);
+      if(dir.includes('e')) left=o.x-(right-(o.x+m.w));
+      if(dir.includes('n')) bottom=o.y+m.h+(o.y-top);
+      if(dir.includes('s')) top=o.y-(bottom-(o.y+m.h));
+    }
     if(l.type==='shape' || l.type==='frame'){
       l.x=Math.round(left); l.y=Math.round(top);
       l.w=Math.round(right-left); l.h=Math.round(bottom-top);
@@ -3335,8 +3347,8 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
       else ratio=(right-left)/Math.max(m.w,1);
       ratio=Math.max(0.05,ratio);
       const newW=m.w*ratio, newH=m.h*ratio;
-      l.x=Math.round(dir.includes('w') ? (o.x+m.w-newW) : dir==='n'||dir==='s' ? (o.x+(m.w-newW)/2) : o.x);
-      l.y=Math.round(dir.includes('n') ? (o.y+m.h-newH) : dir==='e'||dir==='w' ? (o.y+(m.h-newH)/2) : o.y);
+      l.x=Math.round(ev.altKey ? (o.x+(m.w-newW)/2) : dir.includes('w') ? (o.x+m.w-newW) : dir==='n'||dir==='s' ? (o.x+(m.w-newW)/2) : o.x);
+      l.y=Math.round(ev.altKey ? (o.y+(m.h-newH)/2) : dir.includes('n') ? (o.y+m.h-newH) : dir==='e'||dir==='w' ? (o.y+(m.h-newH)/2) : o.y);
       if(l.type==='img'){ l.w=Math.max(20,Math.round(newW)); l.h=Math.max(20,Math.round(newH)); }
       else l.size=Math.max(12,Math.round(o.size*ratio));
     }
