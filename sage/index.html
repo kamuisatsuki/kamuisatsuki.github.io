@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.7';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.8';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -198,9 +198,10 @@ document.addEventListener('click',e=>{
         <select id="noteState"><option value="draft">下書き</option><option value="posted">投稿済み</option></select>
       </div>
       <div style="padding:.55rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
-        <span style="font-size:.75rem;opacity:.6">画像</span>
         <button id="openImgEditor">画像エディタで作る</button>
-        <button id="noteImgBtn" title="複数選ぶと結合して添付">画像を添付（リサイズ・結合）</button>
+        <span style="flex-basis:100%;height:0"></span>
+        <span style="font-size:.75rem;opacity:.6">記事に上げる画像のサイズ最適化</span>
+        <button id="noteImgBtn" title="複数選ぶと結合して添付">画像を選んで最適化して添付</button>
         <input type="file" id="noteImgFile" accept="image/*" multiple style="display:none">
         <select id="imgLayout">
           <option value="auto">並べ方：おまかせ</option>
