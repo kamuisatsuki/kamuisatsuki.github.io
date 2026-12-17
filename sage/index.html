@@ -12,7 +12,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-17.6';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-17.7';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -658,6 +658,7 @@ $('darkBtn').onclick=()=>{
   try{ localStorage.setItem('sage:darkMode',dark?'1':'0'); }catch(e){}
 };
 // --- 記事下書き ---
+function todayLocal(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function normalizeNotes(raw){
   const list=Array.isArray(raw)?raw.filter(n=>n&&typeof n==='object'):[];
   const out=list.map(n=>({
@@ -672,7 +673,7 @@ function normalizeNotes(raw){
   }));
   const seen=new Set();
   out.forEach(n=>{ if(seen.has(n.id))n.id='note-'+Math.random().toString(36).slice(2)+Date.now().toString(36); seen.add(n.id); });
-  if(!out.length)out.push({id:'note-'+Date.now().toString(36),title:'',date:new Date().toISOString().slice(0,10),state:'draft',link:'',body:''});
+  if(!out.length)out.push({id:'note-'+Date.now().toString(36),title:'',date:todayLocal(),state:'draft',link:'',body:''});
   return out;
 }
 let notes;
@@ -680,13 +681,15 @@ try{ notes=normalizeNotes(JSON.parse((localStorage.getItem('sage:editorMockNotes
 catch(e){ notes=normalizeNotes(null); }
 let ni = 0;
 function saveNotes(){ try{ localStorage.setItem('sage:editorMockNotes', JSON.stringify(notes)); }catch(e){ toast('下書きを保存できなかった（保存容量がいっぱいかも）'); } }
-async function saveNoteImage(blob,w,h,isPng){
-  const n=notes[ni]; if(!n||!blob) return;
+async function saveNoteImage(blob,w,h,isPng,target){
+  const n=target||notes[ni]; if(!n||!blob) return false;
   try{ await ieDbSet('noteImage:'+n.id,blob); }
-  catch(e){ toast('添付画像を保存できなかった'); return; }
+  catch(e){ toast('添付画像を保存できなかった'); return false; }
+  if(!notes.includes(n)){ try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){} return false; }
   n.image='note-image_'+w+'x'+h+(isPng?'.png':'.jpg');
   saveNotes();
   if(noteImgFor===n.id){ if(noteImgUrl)URL.revokeObjectURL(noteImgUrl); noteImgUrl=null; noteImgFor=null; }
+  return true;
 }
 let noteImgUrl=null, noteImgFor=null;
 async function showNoteImage(){
@@ -719,7 +722,13 @@ function renderNoteList(){
     list.appendChild(row);
   });
 }
+let noteMdUrl=null;
+function clearMdDownload(){
+  const a=$('noteMdDownload'); if(a)a.style.display='none';
+  if(noteMdUrl){URL.revokeObjectURL(noteMdUrl);noteMdUrl=null;}
+}
 function renderNotes(){
+  clearMdDownload();
   renderNoteList();
   const n = notes[ni]; if(!n) return;
   $('noteTitle').value=n.title; $('noteDate').value=n.date; $('noteState').value=n.state;
@@ -774,16 +783,22 @@ function updateNoteGutter(lines){
 }
 $('noteBody').addEventListener('scroll',()=>{ const g=$('noteGutter'); if(g)g.scrollTop=$('noteBody').scrollTop; });
 window.addEventListener('resize',()=>updateNoteGutter());
-$('noteNew').onclick = ()=>{ notes.unshift({id:'note-'+Math.random().toString(36).slice(2)+Date.now().toString(36),title:'',date:new Date().toISOString().slice(0,10),state:'draft',link:'',body:''}); ni=0; saveNotes(); renderNotes(); $('noteTitle').focus(); };
+$('noteNew').onclick = ()=>{ notes.unshift({id:'note-'+Math.random().toString(36).slice(2)+Date.now().toString(36),title:'',date:todayLocal(),state:'draft',link:'',body:''}); ni=0; saveNotes(); renderNotes(); $('noteTitle').focus(); };
 async function duplicateNote(i,selectCopy){
   const n=notes[i]; if(!n) return;
   const currentId=notes[ni]&&notes[ni].id;
   const copy={...n,id:'note-'+Math.random().toString(36).slice(2)+Date.now().toString(36),title:(n.title||'無題')+'（複製）',state:'draft'};
   notes.splice(i,0,copy);
-  try{ const blob=await ieDbGet('noteImage:'+n.id); if(blob) await ieDbSet('noteImage:'+copy.id,blob); }catch(e){}
+  // 画像コピーの完了を待つ前に選択と画面を確定させる（待つ間に編集すると別記事へ書いてしまうため）
   if(selectCopy) ni=notes.indexOf(copy);
   else { const ci=notes.findIndex(x=>x.id===currentId); if(ci>=0) ni=ci; }
-  saveNotes(); renderNotes(); toast('下書きを複製したよ');
+  saveNotes(); renderNotes();
+  let imgOk=false;
+  try{ const blob=await ieDbGet('noteImage:'+n.id); if(blob){ await ieDbSet('noteImage:'+copy.id,blob); imgOk=true; } }catch(e){}
+  if(!notes.includes(copy)){ try{ await ieDbSet('noteImage:'+copy.id,null); }catch(e){} return; }
+  if(copy.image&&!imgOk){ copy.image=''; saveNotes(); }
+  if(notes[ni]===copy)showNoteImage();
+  toast('下書きを複製したよ');
 }
 async function deleteNote(i){
   const n=notes[i]; if(!n) return;
@@ -791,11 +806,13 @@ async function deleteNote(i){
   const currentId=notes[ni]&&notes[ni].id;
   const deletingCurrent=n.id===currentId;
   notes.splice(i,1);
-  try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){}
-  if(!notes.length) notes.push({id:'note-'+Date.now().toString(36),title:'',date:new Date().toISOString().slice(0,10),state:'draft',link:'',body:''});
+  if(!notes.length) notes.push({id:'note-'+Date.now().toString(36),title:'',date:todayLocal(),state:'draft',link:'',body:''});
   if(deletingCurrent) ni=Math.min(i,notes.length-1);
   else { const ci=notes.findIndex(x=>x.id===currentId); ni=ci>=0?ci:Math.min(ni,notes.length-1); }
-  saveNotes(); renderNotes(); toast('削除したよ');
+  // 画像削除の完了を待つ前に選択と画面を確定させる（待つ間に編集すると別記事へ書いてしまうため）
+  saveNotes(); renderNotes();
+  try{ await ieDbSet('noteImage:'+n.id,null); }catch(e){}
+  toast('削除したよ');
 }
 $('noteDuplicate').onclick=()=>duplicateNote(ni,true);
 $('noteDelete').onclick=()=>deleteNote(ni);
@@ -848,14 +865,15 @@ $('noteMdBtn').onclick = ()=>{
     '---','',n.body||''].join('\n');
   const blob=new Blob([md],{type:'text/markdown'});
   const a=$('noteMdDownload');
-  const url=URL.createObjectURL(blob);
+  if(noteMdUrl)URL.revokeObjectURL(noteMdUrl);
+  const url=URL.createObjectURL(blob); noteMdUrl=url;
   const fname=((n.date||'note')+'_'+(n.title||'無題')).replace(/[\\/:*?"<>|]/g,'_')+'.md';
   a.onclick=()=>{const t=document.createElement('a');t.href=url;t.download=fname;t.click();};
   a.style.display='';
   toast('.mdを書き出した。.mdダウンロードボタンでダウンロードできる');
 };
 [['noteTitle','title'],['noteDate','date'],['noteState','state'],['noteLink','link'],['noteBody','body']].forEach(([id,key])=>{
-  $(id).addEventListener('input',()=>{ if(!notes[ni])return; notes[ni][key]=$(id).value;
+  $(id).addEventListener('input',()=>{ if(!notes[ni])return; notes[ni][key]=$(id).value; clearMdDownload();
     clearTimeout(window._noteSaveTimer); window._noteSaveTimer=setTimeout(saveNotes,300);
     if(key==='body')updateNoteCount();
     if(key==='title'||key==='date'||key==='state') renderNotesKeepFocus(id);
@@ -912,6 +930,7 @@ function composeImages(bmps, layout, bg){
 }
 $('noteImgFile').addEventListener('change', async ev=>{
   const files = [...ev.target.files]; if(!files.length) return;
+  const target=notes[ni];
   try{
     const bmps = [];
     for(const f of files) bmps.push(await createImageBitmap(f));
@@ -932,17 +951,13 @@ $('noteImgFile').addEventListener('change', async ev=>{
       q -= 0.11;
       blob = await new Promise(r=>canvas.toBlob(r,'image/jpeg',q));
     }
-    const url = URL.createObjectURL(blob);
-    $('imgPreview').src = url;
-    $('imgPreviewWrap').style.display = '';
-    const dl = $('imgDownload');
-    dl.href = url;
-    dl.download = 'note-image_' + w + 'x' + h + (isPng?'.png':'.jpg');
-    dl.style.display = '';
     const fmt = b => b>=1024*1024 ? (b/1024/1024).toFixed(2)+'MB' : Math.round(b/1024)+'KB';
-    $('imgInfo').textContent = files.length + '枚 → ' + w + '×' + h + '（' + fmt(blob.size) + '）';
-    await saveNoteImage(blob,w,h,isPng);
-    toast((files.length > 1 ? '合成＋リサイズ完了' : 'リサイズ完了')+'。下書きに添付したよ');
+    const saved=await saveNoteImage(blob,w,h,isPng,target);
+    if(saved&&notes[ni]===target){
+      await showNoteImage();
+      $('imgInfo').textContent = files.length + '枚 → ' + w + '×' + h + '（' + fmt(blob.size) + '）';
+    }
+    if(saved)toast((files.length > 1 ? '合成＋リサイズ完了' : 'リサイズ完了')+'。下書きに添付したよ');
   }catch(e){ toast('画像処理失敗：' + e.message); }
   ev.target.value = '';
 });
