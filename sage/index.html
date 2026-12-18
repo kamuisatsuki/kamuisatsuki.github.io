@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.13';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.14';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -250,7 +250,6 @@ document.addEventListener('click',e=>{
         <button id="noteFindBtn">検索</button>
         <button id="noteReplaceBtn">置換</button>
         <button id="noteReplaceAllBtn">すべて置換</button>
-        <button id="noteCheckBtn">表記チェック</button>
         <span id="noteFindInfo" style="font-size:.8rem;color:var(--muted)"></span>
       </div>
       <div style="padding:.45rem .9rem;background:var(--panel);border-top:1px solid var(--line)">
@@ -575,10 +574,10 @@ C,20</textarea></label>
         <option value="0.75">比率：3:4</option>
         <option value="0.5625">比率：9:16</option>
       </select>
-      <button id="ieCropReset">全体に戻す</button>
+      <button id="ieCropReset" style="background:var(--panel);color:var(--ink);border:1px solid var(--line)">全体に戻す</button>
       <span style="flex:1"></span>
-      <button id="ieCropCancel">キャンセル</button>
-      <button id="ieCropApply">適用</button>
+      <button id="ieCropCancel" style="background:var(--panel);color:var(--ink);border:1px solid var(--line)">キャンセル</button>
+      <button id="ieCropApply" class="primary" style="font-weight:700">適用</button>
     </div>
     <div id="ieCropStage" style="position:relative;margin:0 auto;touch-action:none;user-select:none">
       <canvas id="ieCropCanvas" style="width:100%;height:auto;display:block;border-radius:6px"></canvas>
@@ -2274,14 +2273,6 @@ $('noteReplaceBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const 
 $('noteReplaceAllBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');const n=ta.value.split(q).length-1;if(!n){$('noteFindInfo').textContent='見つからない';return;}const next=ta.value.split(q).join($('noteReplace').value);ta.focus();ta.setSelectionRange(0,ta.value.length);if(!document.execCommand('insertText',false,next)){ta.value=next;}ta.dispatchEvent(new Event('input',{bubbles:true}));$('noteFindInfo').textContent=n+'件置換した';};
 $('noteFind').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('noteFindBtn').click();}});
 $('noteReplace').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('noteReplaceBtn').click();}});
-$('noteCheckBtn').onclick=()=>{const t=$('noteBody').value;const issues=[];const pairs=[['「','」'],['『','』'],['（','）'],['(',')']];for(const[a,b]of pairs){const ca=t.split(a).length-1,cb=t.split(b).length-1;if(ca!==cb)issues.push(a+b+' の対応が合わない（'+ca+'/'+cb+'）');}
-if(/[。、]{2,}/.test(t))issues.push('句読点が連続している');
-if(/^[。、]/m.test(t))issues.push('行頭に句読点がある');
-if(/[ｱ-ﾝﾞﾟ]/.test(t))issues.push('半角カナが混じっている');
-if(/[A-Za-z][Ａ-Ｚａ-ｚ]|[Ａ-Ｚａ-ｚ][A-Za-z]/.test(t))issues.push('英字の全角半角が混じっている');
-if(/ {2,}/.test(t))issues.push('半角スペースが連続している');
-const dup=t.match(/([^\s。、]{4,})\1/);if(dup)issues.push('同じ文字列が連続している: '+dup[1].slice(0,10));
-alert(issues.length?issues.join('\n'):'表記チェック：問題は見つからなかった');};
 document.getElementById('helpBtn').onclick=()=>document.getElementById('helpDialog').showModal();
 $('ieShortcuts').onclick=()=>$('ieShortcutDialog').showModal();
 $('ieToolSelect').onclick=()=>ieSetTool('select');
