@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.8';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.9';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -202,7 +202,7 @@ document.addEventListener('click',e=>{
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
     <nav style="width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0">
       <div id="noteList" style="flex:1;overflow-y:auto;padding:.6rem"></div>
-      <p style="margin:0;padding:.6rem;font-size:.62rem;opacity:.5;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br><span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
+      <p style="margin:0;padding:.6rem;font-size:.62rem;opacity:.5;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br><span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br></p>
     </nav>
     <section class="noteSection" style="flex:1;display:flex;flex-direction:column;min-width:0">
       <div style="padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
@@ -645,7 +645,7 @@ C,20</textarea></label>
   </div>
   <p style="color:var(--muted);font-size:.85rem">テンプレートの画像枠は、ダブルタップ（ダブルクリック）で画像を入れられます。文字は選択して書き換えてください。</p>
   <button id="ieTplCancel">キャンセル</button>
-  <p style="margin:1.2rem 0 0;font-size:.65rem;opacity:.55">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
+  <p style="margin:1.2rem 0 0;font-size:.65rem;opacity:.55">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br></p>
 </div>
 <div id="ieLayers" style="display:none;position:fixed;right:.6rem;top:3.2rem;width:min(300px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:60;padding:.6rem">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
@@ -5297,6 +5297,7 @@ Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+�
 <p><b>画像を作る</b><br>「画像エディタで作る」を押すと画像エディタが開く。テンプレートから始めるか、白紙から文字・図形・画像を置いて作る。できたら「画像を書き出して添付」で記事に付く。</p>
 <p><b>画像を添付する</b><br>手元の画像は「サイズ最適化して添付」で付けられる。複数選ぶと合成して添付されるよ。</p>
 <p><b>保存について</b><br>下書きと画像の作業は、このブラウザの中に自動保存される。サーバーには送られないよ。大事なものは「全下書きをファイルに保存」と「作業ファイルを保存」でファイルにも残してね。</p>
+<p><b>外部通信について</b><br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
 <p><b>モード</b><br>シンプルモードは初心者向け。細かく調整したいときはアドバンスモードに切り替えてね。</p>
 </div>
 <button onclick="document.getElementById('helpDialog').close()" style="margin-top:.7rem">閉じる</button>
