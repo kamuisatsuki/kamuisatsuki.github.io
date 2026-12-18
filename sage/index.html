@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.17';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.18';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -668,7 +668,7 @@ async function copyText(t,msg){ try{await navigator.clipboard.writeText(t);toast
 function applyDark(dark){
   document.body.classList.toggle('dark',dark);
   $('darkBtn').textContent=dark?'☾':'☀';
-  $('darkBtn').setAttribute('aria-pressed',dark);
+  $('darkBtn').setAttribute('aria-pressed',dark);$('darkBtn').title=dark?'ライトモード切替':'ダークモード切替';$('darkBtn').setAttribute('aria-label',dark?'ライトモード切替':'ダークモード切替');
 }
 try{ if(!localStorage.getItem('sage:migrated')){
   ['darkMode','editorMockNotes','iePrefs','ieGridFineMigrated','ieMode','ieWorkFallback','ieRecentColors'].forEach(k=>{
