@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.11';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.12';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2282,6 +2282,7 @@ if(/[A-Za-z][Ａ-Ｚａ-ｚ]|[Ａ-Ｚａ-ｚ][A-Za-z]/.test(t))issues.push('英�
 if(/ {2,}/.test(t))issues.push('半角スペースが連続している');
 const dup=t.match(/([^\s。、]{4,})\1/);if(dup)issues.push('同じ文字列が連続している: '+dup[1].slice(0,10));
 alert(issues.length?issues.join('\n'):'表記チェック：問題は見つからなかった');};
+document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});});
 document.getElementById('helpBtn').onclick=()=>document.getElementById('helpDialog').showModal();
 $('ieShortcuts').onclick=()=>$('ieShortcutDialog').showModal();
 $('ieToolSelect').onclick=()=>ieSetTool('select');
@@ -5295,12 +5296,12 @@ Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+�
 <dialog id="helpDialog" style="max-width:min(92vw,560px);max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
 <h3 style="margin:.2rem 0 .6rem">使い方</h3>
 <div style="font-size:.9rem;line-height:1.8">
-<p><b>記事下書き</b><br>「＋新規」で下書きを作って、タイトルと本文を書く。下書きは自動で保存されるよ。「本文コピー」で投稿用にコピーできる。</p>
-<p><b>画像を作る</b><br>「画像エディタで作る」を押すと画像エディタが開く。テンプレートから始めるか、白紙から文字・図形・画像を置いて作る。できたら「画像を書き出して添付」で記事に付く。</p>
-<p><b>画像を添付する</b><br>手元の画像は「サイズ最適化して添付」で付けられる。複数選ぶと合成して添付されるよ。</p>
-<p><b>保存について</b><br>下書きと画像の作業は、このブラウザの中に自動保存される。サーバーには送られないよ。大事なものは「全下書きをファイルに保存」と「作業ファイルを保存」でファイルにも残してね。</p>
+<p><b>記事下書き</b><br>「＋新規」で下書きを作成し、タイトルと本文を入力してください。下書きは自動で保存されます。「本文コピー」で投稿用にコピーできます。</p>
+<p><b>画像を作る</b><br>「画像エディタで作る」を押すと画像エディタが開きます。テンプレートから始めるか、白紙から文字・図形・画像を配置して作成してください。完成したら「画像を書き出して添付」で記事に添付されます。</p>
+<p><b>画像を添付する</b><br>手元の画像は「サイズ最適化して添付」で添付できます。複数選択すると合成して添付されます。</p>
+<p><b>保存について</b><br>下書きと画像の作業は、このブラウザの中に自動保存されます。サーバーには送信されません。大切なデータは「全下書きをファイルに保存」と「作業ファイルを保存」でファイルにも保存してください。</p>
 <p><b>外部通信について</b><br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
-<p><b>モード</b><br>シンプルモードは初心者向け。細かく調整したいときはアドバンスモードに切り替えてね。</p>
+<p><b>モード</b><br>シンプルモードは初心者向けです。細かく調整したい場合はアドバンスモードに切り替えてください。</p>
 </div>
 <button onclick="document.getElementById('helpDialog').close()" style="margin-top:.7rem">閉じる</button>
 </dialog>
