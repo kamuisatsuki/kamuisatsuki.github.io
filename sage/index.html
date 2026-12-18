@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.2';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.3';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -96,7 +96,7 @@ document.addEventListener('click',e=>{
     .noteSection{order:1;flex:none !important}
     #noteList{width:auto !important;max-height:23dvh;flex:none;border-right:none;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
     .noteSection{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
-    #noteBody{flex:none !important;min-height:52dvh}
+    #noteBody{flex:1 1 auto !important;min-height:52dvh;width:100%}
     #imgEditor{overflow:hidden;display:flex;flex-direction:column}
     #imgEditor>header{position:relative;z-index:10;flex:none}
     .ieCanvasWrap{order:1;position:relative;z-index:1;align-self:flex-start;width:100%;flex:none !important;height:44dvh;overflow:hidden !important;background:var(--bg);border-bottom:1px solid var(--line)}
