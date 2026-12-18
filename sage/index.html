@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.16';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.17';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -761,6 +761,7 @@ function renderNotes(){
   const n = notes[ni]; if(!n) return;
   $('noteTitle').value=n.title; $('noteDate').value=n.date; $('noteState').value=n.state;
   $('noteLink').value=n.link; $('noteBody').value=n.body;
+  if(typeof noteHistSeed==='function')noteHistSeed();
   updateNoteCount();
   showNoteImage();
 }
@@ -843,6 +844,7 @@ async function deleteNote(i){
   else { const ci=notes.findIndex(x=>x.id===currentId); ni=ci>=0?ci:Math.min(ni,notes.length-1); }
   // 画像削除の完了を待つ前に選択と画面を確定させる（待つ間に編集すると別記事へ書いてしまうため）
   saveNotes(); renderNotes();
+  if(typeof noteHistById!=='undefined')noteHistById.delete(n.id);
   if(typeof ieWorkNoteId!=='undefined'&&ieWorkNoteId===n.id){ ieSaveGen++; clearTimeout(ieSaveTimer); ieSaveQueued=false; ieWorkNoteId=null; ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieHist.stack=[]; ieHist.index=-1; }
   if(lastComposeFiles&&lastComposeFiles.noteId===n.id)lastComposeFiles=null;
   try{ await ieDbSet('noteImage:'+n.id,null); await ieDbSet('noteCompose:'+n.id,null); await ieDbSet('work:'+n.id,null); localStorage.removeItem('sage:ieWorkFallback:'+n.id); }catch(e){}
@@ -869,6 +871,7 @@ $('notesFile').addEventListener('change',async ev=>{
     if(data.format!=='note-drafts-backup' || !Array.isArray(data.notes)) throw new Error('bad format');
     if(!confirm('今の下書きを、読み込む'+data.notes.length+'件で置き換える？')) return;
     notes=normalizeNotes(data.notes); ni=0; lastComposeFiles=null;
+    if(typeof noteHistById!=='undefined')noteHistById.clear();
     if(typeof ieWorkNoteId!=='undefined'&&ieWorkNoteId){ ieSaveGen++; clearTimeout(ieSaveTimer); ieSaveQueued=false; ieWorkNoteId=null; ie.layers=[]; ie.sel=-1; ie.selSet.clear(); ieHist.stack=[]; ieHist.index=-1; }
     let imgFailed=0;
     for(const n of notes){
@@ -2270,14 +2273,20 @@ function ieUpdateHandCursor(){
 function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=false;
   $('ieToolSelect').style.outline=t==='select'?'2px solid var(--accent)':'';
   ieUpdateHandCursor();}
-let noteHist={stack:[],index:-1};let noteHistApplying=false;
-function noteHistPush(){const v=$('noteBody').value;if(noteHist.stack[noteHist.index]===v)return;noteHist.stack=noteHist.stack.slice(0,noteHist.index+1);noteHist.stack.push(v);if(noteHist.stack.length>50)noteHist.stack.shift();noteHist.index=noteHist.stack.length-1;}
+let noteHistById=new Map();let noteHistApplying=false;
+function noteHistCurrent(){const n=notes[ni];if(!n)return null;let h=noteHistById.get(n.id);if(!h){h={stack:[$('noteBody').value],index:0};noteHistById.set(n.id,h);}return h;}
+function noteHistSeed(){const h=noteHistCurrent();if(!h)return;const v=$('noteBody').value;if(h.stack[h.index]!==v){h.stack=h.stack.slice(0,h.index+1);h.stack.push(v);if(h.stack.length>50)h.stack.shift();h.index=h.stack.length-1;}}
+function noteHistPush(){const h=noteHistCurrent();if(!h)return;const v=$('noteBody').value;if(h.stack[h.index]===v)return;h.stack=h.stack.slice(0,h.index+1);h.stack.push(v);if(h.stack.length>50)h.stack.shift();h.index=h.stack.length-1;}
+function noteHistApply(v){const ta=$('noteBody');noteHistApplying=true;ta.value=v;ta.dispatchEvent(new Event('input',{bubbles:true}));noteHistApplying=false;}
+function noteUndo(){clearTimeout(window._noteHistTimer);noteHistPush();const h=noteHistCurrent();if(h&&h.index>0){h.index--;noteHistApply(h.stack[h.index]);}}
+function noteRedo(){clearTimeout(window._noteHistTimer);const h=noteHistCurrent();if(h&&h.index<h.stack.length-1){h.index++;noteHistApply(h.stack[h.index]);}}
 $('noteBody').addEventListener('input',()=>{if(noteHistApplying)return;clearTimeout(window._noteHistTimer);window._noteHistTimer=setTimeout(noteHistPush,500);});
-$('noteUndoBtn').onclick=()=>{noteHistPush();if(noteHist.index>0){noteHist.index--;const ta=$('noteBody');noteHistApplying=true;ta.value=noteHist.stack[noteHist.index];ta.dispatchEvent(new Event('input',{bubbles:true}));noteHistApplying=false;}};
-$('noteRedoBtn').onclick=()=>{if(noteHist.index<noteHist.stack.length-1){noteHist.index++;const ta=$('noteBody');noteHistApplying=true;ta.value=noteHist.stack[noteHist.index];ta.dispatchEvent(new Event('input',{bubbles:true}));noteHistApplying=false;}};
+$('noteBody').addEventListener('keydown',ev=>{if(!(ev.ctrlKey||ev.metaKey))return;const k=ev.key.toLowerCase();if(k==='z'&&!ev.shiftKey){ev.preventDefault();noteUndo();}else if((k==='z'&&ev.shiftKey)||k==='y'){ev.preventDefault();noteRedo();}});
+$('noteUndoBtn').onclick=noteUndo;
+$('noteRedoBtn').onclick=noteRedo;
 $('noteFindBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');const i=ta.value.indexOf(q,ta.selectionEnd);const j=i>=0?i:ta.value.indexOf(q);if(j<0){$('noteFindInfo').textContent='見つからない';return;}ta.focus();ta.setSelectionRange(j,j+q.length);$('noteFindInfo').textContent='';};
-$('noteReplaceBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');if(ta.value.slice(ta.selectionStart,ta.selectionEnd)===q){noteHistPush();ta.setRangeText($('noteReplace').value,ta.selectionStart,ta.selectionEnd,'end');noteHistPush();ta.dispatchEvent(new Event('input',{bubbles:true}));}$('noteFindBtn').click();};
-$('noteReplaceAllBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');const n=ta.value.split(q).length-1;if(!n){$('noteFindInfo').textContent='見つからない';return;}noteHistPush();const next=ta.value.split(q).join($('noteReplace').value);ta.focus();ta.setSelectionRange(0,ta.value.length);if(!document.execCommand('insertText',false,next)){ta.value=next;}ta.dispatchEvent(new Event('input',{bubbles:true}));$('noteFindInfo').textContent=n+'件置換した';noteHistPush();};
+$('noteReplaceBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');if(ta.value.slice(ta.selectionStart,ta.selectionEnd)===q){clearTimeout(window._noteHistTimer);noteHistPush();ta.setRangeText($('noteReplace').value,ta.selectionStart,ta.selectionEnd,'end');noteHistPush();ta.dispatchEvent(new Event('input',{bubbles:true}));}$('noteFindBtn').click();};
+$('noteReplaceAllBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');const n=ta.value.split(q).length-1;if(!n){$('noteFindInfo').textContent='見つからない';return;}clearTimeout(window._noteHistTimer);noteHistPush();const next=ta.value.split(q).join($('noteReplace').value);ta.focus();ta.setSelectionRange(0,ta.value.length);if(!document.execCommand('insertText',false,next)){ta.value=next;}ta.dispatchEvent(new Event('input',{bubbles:true}));$('noteFindInfo').textContent=n+'件置換した';noteHistPush();};
 $('noteFind').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('noteFindBtn').click();}});
 $('noteReplace').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('noteReplaceBtn').click();}});
 document.getElementById('helpBtn').onclick=()=>document.getElementById('helpDialog').showModal();
