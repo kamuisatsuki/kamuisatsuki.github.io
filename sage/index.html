@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.6';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.7';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -530,14 +530,14 @@ C,20</textarea></label>
     <button id="ieCopy">コピー</button>
     <button id="iePaste">ペースト</button>
     <span id="ieAlignLabel">整列</span>
-    <button data-align="left" title="左端を揃える" aria-label="左揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="5" y="12" width="7" height="4"/%3E%3C/svg></button>
-    <button data-align="center" title="横方向の中央を揃える" aria-label="横中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="9" y="2" width="2" height="16"/><rect x="4" y="4" width="12" height="4"/><rect x="6" y="12" width="8" height="4"/%3E%3C/svg></button>
-    <button data-align="right" title="右端を揃える" aria-label="右揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="16" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="8" y="12" width="7" height="4"/%3E%3C/svg></button>
-    <button data-align="top" title="上端を揃える" aria-label="上揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="5" width="4" height="7"/%3E%3C/svg></button>
-    <button data-align="middle" title="縦方向の中央を揃える" aria-label="縦中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="9" width="16" height="2"/><rect x="4" y="4" width="4" height="12"/><rect x="12" y="6" width="4" height="8"/%3E%3C/svg></button>
-    <button data-align="bottom" title="下端を揃える" aria-label="下揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="16" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="8" width="4" height="7"/%3E%3C/svg></button>
-    <button data-distribute="h" title="横方向に等間隔で並べる" aria-label="横分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="4" width="3" height="12"/><rect x="8" y="4" width="3" height="12"/><rect x="14" y="4" width="3" height="12"/%3E%3C/svg></button>
-    <button data-distribute="v" title="縦方向に等間隔で並べる" aria-label="縦分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="4" y="2" width="12" height="3"/><rect x="4" y="8" width="12" height="3"/><rect x="4" y="14" width="12" height="3"/%3E%3C/svg></button>
+    <button data-align="left" title="左端を揃える" aria-label="左揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="5" y="12" width="7" height="4"/></svg></button>
+    <button data-align="center" title="横方向の中央を揃える" aria-label="横中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="9" y="2" width="2" height="16"/><rect x="4" y="4" width="12" height="4"/><rect x="6" y="12" width="8" height="4"/></svg></button>
+    <button data-align="right" title="右端を揃える" aria-label="右揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="16" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="8" y="12" width="7" height="4"/></svg></button>
+    <button data-align="top" title="上端を揃える" aria-label="上揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="5" width="4" height="7"/></svg></button>
+    <button data-align="middle" title="縦方向の中央を揃える" aria-label="縦中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="9" width="16" height="2"/><rect x="4" y="4" width="4" height="12"/><rect x="12" y="6" width="4" height="8"/></svg></button>
+    <button data-align="bottom" title="下端を揃える" aria-label="下揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="16" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="8" width="4" height="7"/></svg></button>
+    <button data-distribute="h" title="横方向に等間隔で並べる" aria-label="横分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="4" width="3" height="12"/><rect x="8" y="4" width="3" height="12"/><rect x="14" y="4" width="3" height="12"/></svg></button>
+    <button data-distribute="v" title="縦方向に等間隔で並べる" aria-label="縦分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="4" y="2" width="12" height="3"/><rect x="4" y="8" width="12" height="3"/><rect x="4" y="14" width="12" height="3"/></svg></button>
     <label><input type="checkbox" id="ieFlipX"> 左右反転</label>
     <label><input type="checkbox" id="ieFlipY"> 上下反転</label>
     <button id="ieCrop">トリミング</button>
@@ -3353,7 +3353,7 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
       const dx=p0.x-cx,dy=p0.y-cy;
       const lp={x:cx+dx*Math.cos(a)-dy*Math.sin(a),y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
       const hit=ieHandleHit(),out=hit*1.8;
-      if([[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out))cursor="url('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22/>%3C/svg%3E') 12 12, grab";
+      if([[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out))cursor="url('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22/%3E%3C/svg%3E') 12 12, grab";
     }
     if(cursor==='move'&&ev.altKey)cursor='copy';
     if(cursor==='move'&&ieSelected().length===1&&ie.layers[ie.sel]&&ie.layers[ie.sel].type==='text'&&!ev.altKey)cursor='text';
