@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.18';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.19';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -529,7 +529,7 @@ C,20</textarea></label>
     <button id="ieAngleReset">角度リセット</button>
     <span id="ieTransform" style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center">
       <label>W <input type="number" id="ieObjW" min="1" style="width:70px"></label>
-      <button id="ieRatioLock" type="button" title="縦横比を固定">🔓</button>
+      <button id="ieRatioLock" type="button" title="縦横比を固定" aria-label="縦横比を固定" aria-pressed="false">🔓</button>
       <label>H <input type="number" id="ieObjH" min="1" style="width:70px"></label>
       <label>シアーX <input type="number" id="ieShearX" min="-60" max="60" value="0" style="width:56px">°</label>
       <label>シアーY <input type="number" id="ieShearY" min="-60" max="60" value="0" style="width:56px">°</label>
@@ -2599,7 +2599,7 @@ $('ieStrokeGrad').addEventListener('change',()=>{ ieSelected().forEach(i=>{const
 $('ieStrokeColor2').addEventListener('input',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='shape'){l.strokeColor2=$('ieStrokeColor2').value;l.strokeGradStops=null;}}); ieDraw(); });
 $('ieStrokeGradDir').addEventListener('change',()=>{ ieSelected().forEach(i=>{const l=ie.layers[i]; if(l&&l.type==='shape')l.strokeGradDir=$('ieStrokeGradDir').value;}); ieDraw(); });
 let ieRatioLocked=false;
-$('ieRatioLock').onclick=()=>{ieRatioLocked=!ieRatioLocked;$('ieRatioLock').textContent=ieRatioLocked?'🔒':'🔓';};
+$('ieRatioLock').onclick=()=>{ieRatioLocked=!ieRatioLocked;const b=$('ieRatioLock');b.textContent=ieRatioLocked?'🔒':'🔓';b.title=ieRatioLocked?'縦横比の固定を解除':'縦横比を固定';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',ieRatioLocked);};
 function ieSyncTransform(){const l=ie.layers[ie.sel];if(!l)return;const m=ieMeasure(l);
   if(document.activeElement!==$('ieObjW'))$('ieObjW').value=Math.round(m.w);
   if(document.activeElement!==$('ieObjH'))$('ieObjH').value=Math.round(m.h);
@@ -3709,7 +3709,7 @@ function ieRenderLayers(){
     const name=document.createElement('span');
     name.textContent=ieLayerName(l);
     name.style.cssText='flex:1;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'+((l.hidden||l.locked)?';opacity:.45':'');
-    const mk=(label,fn)=>{ const b=document.createElement('button'); b.textContent=label;
+    const mk=(label,fn,title)=>{ const b=document.createElement('button'); b.textContent=label; if(title){b.title=title;b.setAttribute('aria-label',title);}
       b.onclick=ev=>{ ev.stopPropagation(); fn(); }; return b; };
     const grip=document.createElement('span');
     grip.textContent='≡'; grip.title='ドラッグで並べ替え';
@@ -3776,18 +3776,18 @@ function ieRenderLayers(){
         l.locked=!l.locked;
         if(l.locked){ie.selSet.delete(i);if(ie.sel===i)ie.sel=ieSelected().at(-1)??-1;}
         ieDraw();ieInfo();ieRenderLayers();ieHistCommit();
-      });
+      },l.locked?'ロックを解除':'ロックする');
     if(!ieIsAdvanced()&&!l.locked)lockBtn.style.display='none';
     row.append(grip,name,lockBtn,
-      mk(l.hidden?'🙈':'👁',()=>{ l.hidden=!l.hidden; ieDraw(); ieRenderLayers(); }),
+      mk(l.hidden?'🙈':'👁',()=>{ l.hidden=!l.hidden; ieDraw(); ieRenderLayers(); },l.hidden?'表示する':'非表示にする'),
       mk('↑',()=>{ if(!l.locked&&i<ie.layers.length-1){ const selL=ieSelected().map(j=>ie.layers[j]),prim=ie.layers[ie.sel];
         [ie.layers[i],ie.layers[i+1]]=[ie.layers[i+1],ie.layers[i]];
         ie.selSet=new Set(selL.map(x=>ie.layers.indexOf(x)).filter(j=>j>=0)); ie.sel=prim?ie.layers.indexOf(prim):-1;
-        ieDraw(); ieInfo(); ieRenderLayers(); } }),
+        ieDraw(); ieInfo(); ieRenderLayers(); } },'前面へ'),
       mk('↓',()=>{ if(!l.locked&&i>0){ const selL=ieSelected().map(j=>ie.layers[j]),prim=ie.layers[ie.sel];
         [ie.layers[i],ie.layers[i-1]]=[ie.layers[i-1],ie.layers[i]];
         ie.selSet=new Set(selL.map(x=>ie.layers.indexOf(x)).filter(j=>j>=0)); ie.sel=prim?ie.layers.indexOf(prim):-1;
-        ieDraw(); ieInfo(); ieRenderLayers(); } }));
+        ieDraw(); ieInfo(); ieRenderLayers(); } },'背面へ'));
     row.onclick=ev=>{
       if(l.locked){toast('ロック中だよ。🔒を押すと解除できる');return;}
       if(ev.shiftKey){
