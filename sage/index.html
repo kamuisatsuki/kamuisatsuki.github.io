@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.14';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.15';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -247,6 +247,8 @@ document.addEventListener('click',e=>{
       <div style="padding:.45rem .9rem;background:var(--panel);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.4rem;align-items:center">
         <input id="noteFind" placeholder="検索" style="flex:1;min-width:100px">
         <input id="noteReplace" placeholder="置換" style="flex:1;min-width:100px">
+        <button id="noteUndoBtn" title="アンドゥ (Ctrl+Z)">↩ アンドゥ</button>
+        <button id="noteRedoBtn" title="リドゥ (Ctrl+Shift+Z)">↪ リドゥ</button>
         <button id="noteFindBtn">検索</button>
         <button id="noteReplaceBtn">置換</button>
         <button id="noteReplaceAllBtn">すべて置換</button>
@@ -2268,6 +2270,8 @@ function ieUpdateHandCursor(){
 function ieSetTool(t){ieView.hand=(t==='hand');ieView.zoomTool=false;
   $('ieToolSelect').style.outline=t==='select'?'2px solid var(--accent)':'';
   ieUpdateHandCursor();}
+$('noteUndoBtn').onclick=()=>{const ta=$('noteBody');ta.focus();document.execCommand('undo');};
+$('noteRedoBtn').onclick=()=>{const ta=$('noteBody');ta.focus();document.execCommand('redo');};
 $('noteFindBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');const i=ta.value.indexOf(q,ta.selectionEnd);const j=i>=0?i:ta.value.indexOf(q);if(j<0){$('noteFindInfo').textContent='見つからない';return;}ta.focus();ta.setSelectionRange(j,j+q.length);$('noteFindInfo').textContent='';};
 $('noteReplaceBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');if(ta.value.slice(ta.selectionStart,ta.selectionEnd)===q){ta.setRangeText($('noteReplace').value,ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input',{bubbles:true}));}$('noteFindBtn').click();};
 $('noteReplaceAllBtn').onclick=()=>{const q=$('noteFind').value;if(!q)return;const ta=$('noteBody');const n=ta.value.split(q).length-1;if(!n){$('noteFindInfo').textContent='見つからない';return;}const next=ta.value.split(q).join($('noteReplace').value);ta.focus();ta.setSelectionRange(0,ta.value.length);if(!document.execCommand('insertText',false,next)){ta.value=next;}ta.dispatchEvent(new Event('input',{bubbles:true}));$('noteFindInfo').textContent=n+'件置換した';};
