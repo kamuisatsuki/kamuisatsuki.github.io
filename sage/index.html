@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.20';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.21';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2361,7 +2361,9 @@ $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
   iePointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   if(iePointers.size===2){
     const [a,b]=[...iePointers.values()];
-    const _sel=ie.layers[ie.sel];iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x),obj:(_sel&&!_sel.frame&&!_sel.locked)?{l:_sel,x:_sel.x,y:_sel.y,w:_sel.w,h:_sel.h,size:_sel.size,rot:_sel.rot||0}:null,
+    const _objs=ieSelected().map(i=>ie.layers[i]).filter(l=>l&&!l.frame&&!l.locked).map(l=>{const m=ieMeasure(l);return{l,x:l.x,y:l.y,w:l.w,h:l.h,size:l.size,angle:l.angle||0,mw:m.w,mh:m.h,clip:l.clip?{...l.clip}:null};});
+    const _bc=_objs.length?{x:_objs.reduce((s,o)=>s+o.x+o.mw/2,0)/_objs.length,y:_objs.reduce((s,o)=>s+o.y+o.mh/2,0)/_objs.length}:null;
+    iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x),obj:_objs.length?{list:_objs,bc:_bc}:null,
              zoom:ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom,
              panX:ieView.panX,panY:ieView.panY};
     iePinchBlock=true; ieZoomTap=null;
@@ -2377,13 +2379,28 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
     const [a,b]=[...iePointers.values()];
     const dist=Math.hypot(a.x-b.x,a.y-b.y);
     const wrap=$('ieCanvasWrap');
-    if(iePinch.obj){const o=iePinch.obj,sc=dist/Math.max(1,iePinch.dist),ang=(Math.atan2(b.y-a.y,b.x-a.x)-iePinch.angle)*180/Math.PI;
+    if(iePinch.obj){const sc=dist/Math.max(1,iePinch.dist);
+      let ang=(Math.atan2(b.y-a.y,b.x-a.x)-iePinch.angle)*180/Math.PI;
+      ang=((ang+180)%360+360)%360-180;
       const zoom=ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom;
-      o.l.x=o.x+((a.x+b.x)/2-iePinch.cx)/Math.max(.01,zoom);
-      o.l.y=o.y+((a.y+b.y)/2-iePinch.cy)/Math.max(.01,zoom);
-      if(o.l.type==='text'){if(o.size)o.l.size=Math.max(8,Math.min(400,o.size*sc));}
-      else{if(o.w)o.l.w=Math.max(10,o.w*sc);if(o.h)o.l.h=Math.max(10,o.h*sc);}
-      o.l.rot=o.rot+ang;ieDraw();ieInfo();return;}
+      const dx=((a.x+b.x)/2-iePinch.cx)/Math.max(.01,zoom),dy=((a.y+b.y)/2-iePinch.cy)/Math.max(.01,zoom);
+      const rad=ang*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad),bc=iePinch.obj.bc;
+      iePinch.obj.list.forEach(o=>{
+        delete o.l.rot;
+        let nw,nh;
+        if(o.l.type==='text'){o.l.size=Math.max(8,Math.min(400,o.size*sc));const r=o.l.size/Math.max(1,o.size);nw=o.mw*r;nh=o.mh*r;}
+        else{o.l.w=Math.max(10,Math.min(20000,o.w*sc));o.l.h=Math.max(10,Math.min(20000,o.h*sc));nw=o.l.w;nh=o.l.h;}
+        const ocx=o.x+o.mw/2,ocy=o.y+o.mh/2;
+        const rx=(ocx-bc.x)*sc,ry=(ocy-bc.y)*sc;
+        const ncx=bc.x+rx*cos-ry*sin+dx,ncy=bc.y+rx*sin+ry*cos+dy;
+        o.l.x=ncx-nw/2;o.l.y=ncy-nh/2;
+        o.l.angle=Math.round(((o.angle+ang+180)%360+360)%360-180);
+        if(o.clip&&o.l.clip){const ccx=o.clip.x+o.clip.w/2,ccy=o.clip.y+o.clip.h/2;
+          const crx=(ccx-bc.x)*sc,cry=(ccy-bc.y)*sc;
+          const cncx=bc.x+crx*cos-cry*sin+dx,cncy=bc.y+crx*sin+cry*cos+dy;
+          o.l.clip={...o.clip,x:cncx-o.clip.w*sc/2,y:cncy-o.clip.h*sc/2,w:Math.max(1,o.clip.w*sc),h:Math.max(1,o.clip.h*sc)};}
+      });
+      ieDraw();ieInfo();return;}
     ieView.panX=Math.max(-wrap.clientWidth,Math.min(wrap.clientWidth,iePinch.panX+((a.x+b.x)/2-iePinch.cx)));
     ieView.panY=Math.max(-wrap.clientHeight,Math.min(wrap.clientHeight,iePinch.panY+((a.y+b.y)/2-iePinch.cy)));
     ieSetZoom(iePinch.zoom*(dist/Math.max(1,iePinch.dist)));
