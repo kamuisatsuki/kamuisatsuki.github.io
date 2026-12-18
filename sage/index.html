@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.19';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.20';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2361,7 +2361,7 @@ $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
   iePointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   if(iePointers.size===2){
     const [a,b]=[...iePointers.values()];
-    iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,
+    const _sel=ie.layers[ie.sel];iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x),obj:(_sel&&!_sel.frame&&!_sel.locked)?{l:_sel,x:_sel.x,y:_sel.y,w:_sel.w,h:_sel.h,size:_sel.size,rot:_sel.rot||0}:null,
              zoom:ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom,
              panX:ieView.panX,panY:ieView.panY};
     iePinchBlock=true; ieZoomTap=null;
@@ -2377,6 +2377,13 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
     const [a,b]=[...iePointers.values()];
     const dist=Math.hypot(a.x-b.x,a.y-b.y);
     const wrap=$('ieCanvasWrap');
+    if(iePinch.obj){const o=iePinch.obj,sc=dist/Math.max(1,iePinch.dist),ang=(Math.atan2(b.y-a.y,b.x-a.x)-iePinch.angle)*180/Math.PI;
+      const zoom=ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom;
+      o.l.x=o.x+((a.x+b.x)/2-iePinch.cx)/Math.max(.01,zoom);
+      o.l.y=o.y+((a.y+b.y)/2-iePinch.cy)/Math.max(.01,zoom);
+      if(o.l.type==='text'){if(o.size)o.l.size=Math.max(8,Math.min(400,o.size*sc));}
+      else{if(o.w)o.l.w=Math.max(10,o.w*sc);if(o.h)o.l.h=Math.max(10,o.h*sc);}
+      o.l.rot=o.rot+ang;ieDraw();ieInfo();return;}
     ieView.panX=Math.max(-wrap.clientWidth,Math.min(wrap.clientWidth,iePinch.panX+((a.x+b.x)/2-iePinch.cx)));
     ieView.panY=Math.max(-wrap.clientHeight,Math.min(wrap.clientHeight,iePinch.panY+((a.y+b.y)/2-iePinch.cy)));
     ieSetZoom(iePinch.zoom*(dist/Math.max(1,iePinch.dist)));
@@ -2384,7 +2391,7 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
 },true);
 const iePinchEnd=ev=>{
   iePointers.delete(ev.pointerId);
-  if(iePointers.size<2)iePinch=null;
+  if(iePointers.size<2){if(iePinch&&iePinch.obj)ieHistCommit();iePinch=null;}
   if(iePointers.size===0)iePinchBlock=false;
 };
 $('ieCanvasWrap').addEventListener('pointerup',iePinchEnd,true);
@@ -5309,6 +5316,7 @@ Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+�
 <p><b>外部通信について</b><br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
 <p><b>モード</b><br>シンプルモードは初心者向けです。細かく調整したい場合はアドバンスモードに切り替えてください。</p>
 </div>
+<p><a href="help/" target="_blank" rel="noopener">詳しい機能説明</a></p>
 <button onclick="document.getElementById('helpDialog').close()" style="margin-top:.7rem">閉じる</button>
 </dialog>
 <script>document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});});
