@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.23';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.24';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -79,7 +79,7 @@ document.addEventListener('click',e=>{
   @media(min-width:761px){ #ieMobileBar{display:none}#menuBtn{display:none}}
   @media(max-width:760px){#noteList{width:38vw !important}}
 
-  /* スマホ：アートボード（上）とメニュー（下）の表示領域を固定し、それぞれ独立してスクロールする */
+  /* スマホ：キャンバス（上）とメニュー（下）の表示領域を固定し、それぞれ独立してスクロールする */
   @media(max-width:760px){
     header{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
     header::-webkit-scrollbar{display:none}
@@ -2363,7 +2363,7 @@ $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
     const [a,b]=[...iePointers.values()];
     const _objs=ieSelected().map(i=>ie.layers[i]).filter(l=>l&&!l.frame&&!l.locked).map(l=>{const m=ieMeasure(l);return{l,x:l.x,y:l.y,w:l.w,h:l.h,size:l.size,angle:l.angle||0,mw:m.w,mh:m.h,clip:l.clip?{...l.clip}:null};});
     const _bc=_objs.length?{x:_objs.reduce((s,o)=>s+o.x+o.mw/2,0)/_objs.length,y:_objs.reduce((s,o)=>s+o.y+o.mh/2,0)/_objs.length}:null;
-    iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x),obj:_objs.length?{list:_objs,bc:_bc}:null,
+    iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x),obj:(()=>{if(!_objs.length)return null;const pa=iePos({clientX:a.x,clientY:a.y}),pb=iePos({clientX:b.x,clientY:b.y});const inside=pt=>_objs.some(o=>pt.x>=o.x&&pt.x<=o.x+o.mw&&pt.y>=o.y&&pt.y<=o.y+o.mh);return inside(pa)&&inside(pb)?{list:_objs,bc:_bc}:null;})(),
              zoom:ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom,
              panX:ieView.panX,panY:ieView.panY};
     iePinchBlock=true; ieZoomTap=null;
@@ -5320,7 +5320,7 @@ Ctrl+2 ロック（Ctrl+Alt+2 全部解除）
 Ctrl+] / [ 前面・背面（Shiftで最前面・最背面）
 Shift+クリック 複数選択／Ctrl+クリック 背面選択
 Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+ドラッグ コピー＋45度刻み
-ダブルクリック 文字編集／2本指ピンチ 選択中は要素の拡大縮小・回転・移動／未選択はアートボードの拡大縮小・移動／中ボタンドラッグ 画面移動</pre>
+ダブルクリック 文字編集／2本指ピンチ 選択中は要素の拡大縮小・回転・移動／未選択はキャンバスの拡大縮小・移動／中ボタンドラッグ 画面移動</pre>
 <button onclick="document.getElementById('ieShortcutDialog').close()" style="margin-top:.7rem">閉じる</button>
 </dialog>
 <dialog id="helpDialog" style="max-width:min(92vw,560px);max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
