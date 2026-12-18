@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Satsuki Article &amp; Graphic Editor</title>
 <meta name="description" content="記事の下書きと添付画像を、スマホでもPCでも作れるエディタ。テンプレートに文字と画像を載せるだけで投稿用バナーが完成します。">
-<meta property="og:title" content="Satsuki Article &amp; Graphic Editor (SAGE)">
+<meta property="og:title" content="Satsuki Article &amp; Graphic Editor (SAGE -セージ-)">
 <meta property="og:description" content="記事の下書きと添付画像を、スマホでもPCでも作れるエディタ。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kamuisatsuki.github.io/sage/">
@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.3';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.4';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -183,7 +183,7 @@ document.addEventListener('click',e=>{
 <div id="notesPanel" style="display:flex;position:fixed;inset:0;background:var(--bg);z-index:30;flex-direction:column">
   <header>
     <button id="darkBtn" aria-pressed="false" aria-label="ダークモード切替" title="ダークモード切替">☀</button>
-    <span class="title" title="Satsuki Article &amp; Graphic Editor">SAGE</span>
+    <span class="title" title="Satsuki Article &amp; Graphic Editor">SAGE -セージ-</span>
     <span style="opacity:.75">記事下書き</span>
     <span class="spacer"></span>
     <span style="font-size:.75rem;opacity:.6">下書き</span>
@@ -265,7 +265,7 @@ document.addEventListener('click',e=>{
     <button id="ieLoadProject">作業ファイル読込</button>
     <input type="file" id="ieProjectFile" accept=".aged,.json,application/json" style="display:none">
     <span id="ieSaveState" style="font-size:.8rem;color:var(--muted)"></span> <button id="ieRestorePrev" type="button" style="display:none">前回の作業を復元</button> <button id="ieBrokenExport" type="button" style="display:none" title="退避した壊れたデータを書き出す（調査用・読み込みはできません。文章や画像がそのまま入ります）">壊れたデータを書き出す</button> <button id="ieBrokenDelete" type="button" style="display:none">退避を削除</button>
-    <span class="title" title="Satsuki Article &amp; Graphic Editor">SAGE</span>
+    <span class="title" title="Satsuki Article &amp; Graphic Editor">SAGE -セージ-</span>
     <span class="spacer"></span>
     <a id="ieDownload" class="primary" style="display:none;padding:.45rem .8rem;border-radius:8px;text-decoration:none" download="note-image.jpg">保存</a>
     <button id="ieExport" class="primary" title="画像を書き出して、今の下書きに添付する">画像を書き出して添付</button>
