@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Satsuki Article &amp; Graphic Editor</title>
+<title>SAGE -セージ- | Satsuki Article &amp; Graphic Editor</title>
 <meta name="description" content="記事の下書きと添付画像を、スマホでもPCでも作れるエディタ。テンプレートに文字と画像を載せるだけで投稿用バナーが完成します。">
 <meta property="og:title" content="Satsuki Article &amp; Graphic Editor (SAGE -セージ-)">
 <meta property="og:description" content="記事の下書きと添付画像を、スマホでもPCでも作れるエディタ。">
@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.5';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.6';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -202,7 +202,7 @@ document.addEventListener('click',e=>{
   <div class="notesMain" style="flex:1;display:flex;min-height:0">
     <nav style="width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0">
       <div id="noteList" style="flex:1;overflow-y:auto;padding:.6rem"></div>
-      <p style="margin:0;padding:.6rem;font-size:.62rem;opacity:.5;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br><span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
+      <p style="margin:0;padding:.6rem;font-size:.62rem;opacity:.5;border-top:1px solid var(--line)">Satsuki Article &amp; Graphic Editor<br><span class="sageVersion"></span><br>© 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
     </nav>
     <section class="noteSection" style="flex:1;display:flex;flex-direction:column;min-width:0">
       <div style="padding:.6rem .9rem;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
@@ -530,14 +530,14 @@ C,20</textarea></label>
     <button id="ieCopy">コピー</button>
     <button id="iePaste">ペースト</button>
     <span id="ieAlignLabel">整列</span>
-    <button data-align="left" title="左端を揃える" aria-label="左揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="5" y="12" width="7" height="4"/></svg></button>
-    <button data-align="center" title="横方向の中央を揃える" aria-label="横中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="9" y="2" width="2" height="16"/><rect x="4" y="4" width="12" height="4"/><rect x="6" y="12" width="8" height="4"/></svg></button>
-    <button data-align="right" title="右端を揃える" aria-label="右揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="16" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="8" y="12" width="7" height="4"/></svg></button>
-    <button data-align="top" title="上端を揃える" aria-label="上揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="5" width="4" height="7"/></svg></button>
-    <button data-align="middle" title="縦方向の中央を揃える" aria-label="縦中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="9" width="16" height="2"/><rect x="4" y="4" width="4" height="12"/><rect x="12" y="6" width="4" height="8"/></svg></button>
-    <button data-align="bottom" title="下端を揃える" aria-label="下揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="16" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="8" width="4" height="7"/></svg></button>
-    <button data-distribute="h" title="横方向に等間隔で並べる" aria-label="横分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="4" width="3" height="12"/><rect x="8" y="4" width="3" height="12"/><rect x="14" y="4" width="3" height="12"/></svg></button>
-    <button data-distribute="v" title="縦方向に等間隔で並べる" aria-label="縦分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="4" y="2" width="12" height="3"/><rect x="4" y="8" width="12" height="3"/><rect x="4" y="14" width="12" height="3"/></svg></button>
+    <button data-align="left" title="左端を揃える" aria-label="左揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="5" y="12" width="7" height="4"/%3E%3C/svg></button>
+    <button data-align="center" title="横方向の中央を揃える" aria-label="横中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="9" y="2" width="2" height="16"/><rect x="4" y="4" width="12" height="4"/><rect x="6" y="12" width="8" height="4"/%3E%3C/svg></button>
+    <button data-align="right" title="右端を揃える" aria-label="右揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="16" y="2" width="2" height="16"/><rect x="5" y="4" width="10" height="4"/><rect x="8" y="12" width="7" height="4"/%3E%3C/svg></button>
+    <button data-align="top" title="上端を揃える" aria-label="上揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="5" width="4" height="7"/%3E%3C/svg></button>
+    <button data-align="middle" title="縦方向の中央を揃える" aria-label="縦中央揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="9" width="16" height="2"/><rect x="4" y="4" width="4" height="12"/><rect x="12" y="6" width="4" height="8"/%3E%3C/svg></button>
+    <button data-align="bottom" title="下端を揃える" aria-label="下揃え"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="16" width="16" height="2"/><rect x="4" y="5" width="4" height="10"/><rect x="12" y="8" width="4" height="7"/%3E%3C/svg></button>
+    <button data-distribute="h" title="横方向に等間隔で並べる" aria-label="横分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="4" width="3" height="12"/><rect x="8" y="4" width="3" height="12"/><rect x="14" y="4" width="3" height="12"/%3E%3C/svg></button>
+    <button data-distribute="v" title="縦方向に等間隔で並べる" aria-label="縦分布"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="4" y="2" width="12" height="3"/><rect x="4" y="8" width="12" height="3"/><rect x="4" y="14" width="12" height="3"/%3E%3C/svg></button>
     <label><input type="checkbox" id="ieFlipX"> 左右反転</label>
     <label><input type="checkbox" id="ieFlipY"> 上下反転</label>
     <button id="ieCrop">トリミング</button>
@@ -636,7 +636,7 @@ C,20</textarea></label>
   </div>
   <p style="color:var(--muted);font-size:.85rem">テンプレートの画像枠は、ダブルタップ（ダブルクリック）で画像を入れられます。文字は選択して書き換えてください。</p>
   <button id="ieTplCancel">キャンセル</button>
-  <p style="margin:1.2rem 0 0;font-size:.65rem;opacity:.55">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクスを使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
+  <p style="margin:1.2rem 0 0;font-size:.65rem;opacity:.55">Satsuki Article &amp; Graphic Editor © 2026 ToritenSoftwareStudio.<br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
 </div>
 <div id="ieLayers" style="display:none;position:fixed;right:.6rem;top:3.2rem;width:min(300px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:60;padding:.6rem">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem">
@@ -962,7 +962,7 @@ async function recomposeLast(){
   if(!files||!files.length){
     try{ const stored=await ieDbGet('noteCompose:'+target.id); if(stored&&stored.length)files=stored; }catch(e){}
   }
-  if(!files||!files.length){toast('先に画像を選んでね');return;}
+  if(!files||!files.length){return;}
   try{
     const bmps=[]; for(const f of files)bmps.push(await createImageBitmap(f));
     const bg=$('imgBg').value;
@@ -1704,7 +1704,7 @@ function ieDraw(forExport){
         ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0;
       }
       const src=layer.bmp?ieKeyedCanvas(layer):null;
-      ctx.filter='brightness('+(layer.brightness||100)+'%) contrast('+(layer.contrast||100)+'%) saturate('+(layer.saturate==null?100:layer.saturate)+'%)';
+      const _br=layer.brightness||100,_ct=layer.contrast||100,_st=layer.saturate==null?100:layer.saturate; if(_br!==100||_ct!==100||_st!==100)ctx.filter='brightness('+_br+'%) contrast('+_ct+'%) saturate('+_st+'%)';
       if(!src){}
       else if(layer.crop) ctx.drawImage(src, layer.crop.x*layer.bmp.width, layer.crop.y*layer.bmp.height,
         layer.crop.w*layer.bmp.width, layer.crop.h*layer.bmp.height, layer.x, layer.y, layer.w, layer.h);
@@ -3353,7 +3353,7 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
       const dx=p0.x-cx,dy=p0.y-cy;
       const lp={x:cx+dx*Math.cos(a)-dy*Math.sin(a),y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
       const hit=ieHandleHit(),out=hit*1.8;
-      if([[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out))cursor="url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22><path d=%22M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22/></svg>') 12 12, grab";
+      if([[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out))cursor="url('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22/>%3C/svg%3E') 12 12, grab";
     }
     if(cursor==='move'&&ev.altKey)cursor='copy';
     if(cursor==='move'&&ieSelected().length===1&&ie.layers[ie.sel]&&ie.layers[ie.sel].type==='text'&&!ev.altKey)cursor='text';
@@ -4011,6 +4011,9 @@ async function ieDbDel(key){const db=await ieDb();return new Promise((res,rej)=>
 async function iePrevList(){try{const ks=(await ieDbKeys()).filter(k=>typeof k==='string'&&k.startsWith('workPrev:')).sort().reverse();return ks;}catch(e){return[];}}
 async function iePrunePrev(){const ks=await iePrevList();for(const k of ks.slice(3))await ieDbDel(k);}
 function ieLayerBlob(layer){
+  if(layer._blob && layer._blob.type==='image/jpeg' && layer.bmp && !layer._exifStripped){
+    return new Promise(res=>{const cv=document.createElement('canvas');cv.width=layer.bmp.width;cv.height=layer.bmp.height;cv.getContext('2d').drawImage(layer.bmp,0,0);cv.toBlob(b=>{if(b){layer._blob=b;layer._exifStripped=true;}res(layer._blob);},'image/jpeg',0.92);});
+  }
   if(layer._blob) return Promise.resolve(layer._blob);
   if(!layer.bmp) return Promise.resolve(null);
   return new Promise(res=>{
