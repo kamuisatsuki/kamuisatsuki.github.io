@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.21';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.22';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -5333,7 +5333,7 @@ Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+�
 <p><b>外部通信について</b><br>このテスト版では、利用状況の把握のためGoogleアナリティクス（Cookie）を使用しています。画像や文章の内容が送信されることはありません。フォントの取得のためGoogle Fontsにも、簡易PSD書き出し時のみ変換用ライブラリの取得でjsDelivrにも通信します。</p>
 <p><b>モード</b><br>シンプルモードは初心者向けです。細かく調整したい場合はアドバンスモードに切り替えてください。</p>
 </div>
-<p><a href="help/" target="_blank" rel="noopener">詳しい機能説明</a></p>
+<p><a href="help/" target="_blank" rel="noopener" style="color:var(--accent)">詳しい機能説明</a></p>
 <button onclick="document.getElementById('helpDialog').close()" style="margin-top:.7rem">閉じる</button>
 </dialog>
 <script>document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});});
