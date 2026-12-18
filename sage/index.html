@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.24';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.25';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -4160,7 +4160,7 @@ async function ieAutoSaveRun(){
   }catch(e){
     if(gen===ieSaveGen)$('ieSaveState').textContent='自動保存に失敗したよ';
   }
-  ieSaving=false;
+  ieSaving=false;ieDirty=false;
   if(ieSaveQueued){ ieSaveQueued=false; ieAutoSaveSoon(); }
 }
 let ieWorkNoteId=null;
@@ -4262,6 +4262,12 @@ $('ieTplBtn').onclick=async()=>{
   ieDraw(); ieInfo(); ieHistCommit();
 };
 window.ieRestorePromise=ieRestoreWork();
+
+let ieDirty=false;
+const _ieAutoSaveSoonOrig=ieAutoSaveSoon;
+ieAutoSaveSoon=function(){ieDirty=true;_ieAutoSaveSoonOrig();};
+window.addEventListener('beforeunload',e=>{if(ieDirty||ieSaving){e.preventDefault();e.returnValue='';}});
+window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('sage:ieWorkFallback:'))toast('別のタブで保存されたよ。古いタブで上書きしないよう注意してね');});
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){saveNotes(); if(ieSaveReady&&!ieThumbsBusy)ieAutoSave();} });
 window.addEventListener('pagehide',()=>{ saveNotes(); if(ieSaveReady&&!ieThumbsBusy)ieAutoSave(); });
 
