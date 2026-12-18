@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-18.12';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-18.13';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 document.addEventListener('click',e=>{
@@ -2282,7 +2282,6 @@ if(/[A-Za-z][Ａ-Ｚａ-ｚ]|[Ａ-Ｚａ-ｚ][A-Za-z]/.test(t))issues.push('英�
 if(/ {2,}/.test(t))issues.push('半角スペースが連続している');
 const dup=t.match(/([^\s。、]{4,})\1/);if(dup)issues.push('同じ文字列が連続している: '+dup[1].slice(0,10));
 alert(issues.length?issues.join('\n'):'表記チェック：問題は見つからなかった');};
-document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});});
 document.getElementById('helpBtn').onclick=()=>document.getElementById('helpDialog').showModal();
 $('ieShortcuts').onclick=()=>$('ieShortcutDialog').showModal();
 $('ieToolSelect').onclick=()=>ieSetTool('select');
@@ -5305,5 +5304,7 @@ Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+�
 </div>
 <button onclick="document.getElementById('helpDialog').close()" style="margin-top:.7rem">閉じる</button>
 </dialog>
+<script>document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});});
+</script>
 </body>
 </html>
