@@ -523,7 +523,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.5'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.6'});</script>
 </head>
 <body>
 <header>
@@ -587,8 +587,8 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <div class="edTools">
 <button class="small" id="btnUndo" data-editonly="1" title="アンドゥ（Ctrl+Z）" aria-label="アンドゥ" disabled>↩</button>
 <button class="small" id="btnRedo" data-editonly="1" title="リドゥ（Ctrl+Shift+Z / Ctrl+Y）" aria-label="リドゥ" disabled>↪</button>
-<button class="small" id="btnIndent" data-editonly="1" title="字下げ（Tab）会話文・空行・メモ行は除く">字下げ</button>
-<button class="small" id="btnOutdent" data-editonly="1" title="字下げ解除（Shift+Tab）">字下げ解除</button>
+<button class="small" id="btnIndent" data-editonly="1" title="話全体に字下げ（Tab）会話文・空行・メモ行・字下げ済み行は除く">字下げ</button>
+<button class="small" id="btnOutdent" data-editonly="1" title="話全体の字下げ解除（Shift+Tab）">字下げ解除</button>
 <button class="small" id="copyTitle">タイトルをコピー</button>
 <button class="small" id="copyBody">本文をコピー</button>
 <button class="small" id="toggleRead">読む</button>
@@ -1226,16 +1226,13 @@ function transformIndent(body, start, end, dir){
   const offsets = [];
   let off = 0;
   lines.forEach(l => { offsets.push(off); off += l.length + 1; });
-  let first = 0, last = lines.length - 1;
-  lines.forEach((l, i) => {
-    if(offsets[i] <= start) first = i;
-    if(offsets[i] < end || (start === end && offsets[i] <= end)) last = i;
-  });
-  if(start === end) last = first;
-  const deltas = new Map(); // 行番号 -> 増減
-  for(let i = first; i <= last; i++){
+  const deltas = new Map(); // 行番号 -> 増減（話全体が対象）
+  for(let i = 0; i < lines.length; i++){
     if(dir > 0){
-      if(isIndentTarget(lines[i])){ lines[i] = "　" + lines[i]; deltas.set(i, 1); }
+      // 冪等に：既に字下げ済みの行へ重ねない
+      if(isIndentTarget(lines[i]) && !lines[i].startsWith("　")){
+        lines[i] = "　" + lines[i]; deltas.set(i, 1);
+      }
     } else {
       // 字下げ解除は会話文でも外せるようにする（メモ行・空行は除く）
       if(lines[i].startsWith("　") && !lines[i].startsWith("//")){
@@ -1321,7 +1318,12 @@ function doIndent(dir){
   if(!n || document.body.classList.contains("reading")) return;
   const before = snapOf(ta);
   const r = transformIndent(ta.value, ta.selectionStart, ta.selectionEnd, dir);
-  if(!r.changed){ toast(dir > 0 ? "字下げできる行がありません（会話文・空行・メモ行は除きます）" : "外せる字下げがありません"); return; }
+  if(!r.changed){
+    toast(dir > 0 ? "全体は既に字下げ済みです（会話文・空行・メモ行は除きます）"
+                  : "全体に外せる字下げがありません");
+    ta.focus(); ta.setSelectionRange(before.start, before.end);
+    return;
+  }
   ta.value = r.body;
   ta.focus(); ta.setSelectionRange(r.start, r.end);
   histRecord(histFor(n), before, { body:r.body, start:r.start, end:r.end }, null);
