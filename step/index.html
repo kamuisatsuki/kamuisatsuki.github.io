@@ -100,6 +100,7 @@ box-shadow:0 10px 28px rgba(0,0,0,.35);display:none}
 .seg{display:flex;width:fit-content;max-width:100%;border:1px solid var(--border);border-radius:999px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:transparent;padding:6px 14px}
 .seg button.on{background:var(--accent);color:#fff;font-weight:700}
+.modeShort{display:none}
 html[data-theme="dark"] .seg button.on{color:#0b1522}
 #btnTheme{width:44px;height:44px;min-width:44px;padding:0;flex:none;font-size:21px;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
 #saveState{font-size:12px;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -408,9 +409,9 @@ body.showSettings #settings{display:grid;grid-template-columns:156px 1fr}
 .formGrid{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
 #toast{
 pointer-events:none;
-position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);
-background:var(--bg3);border:1px solid var(--accent);border-radius:999px;padding:8px 16px;z-index:60;
-display:none;max-width:92vw;text-align:center;
+position:fixed;left:50%;top:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h) + 10px);transform:translateX(-50%);
+background:var(--bg3);border:1px solid var(--accent);border-radius:12px;padding:8px 16px;z-index:60;
+display:none;max-width:min(92vw,560px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:13px;line-height:1.5;
 }
 #toast.show{display:block}
 
@@ -516,14 +517,13 @@ body.readOnlyTab .editOnly,body.bootBlocked .editOnly{opacity:.35;pointer-events
 .flowChoice.inactive{opacity:.5}
 .card.inactiveChoice{opacity:.55}
 #setDetail .seg{flex-wrap:wrap;border-radius:14px}
-.modeShort{display:none}
 body.readOnlyTab #flagList input,body.readOnlyTab #flagList select,
 body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.6}
 </style>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.4'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.5'});</script>
 </head>
 <body>
 <header>
@@ -1167,6 +1167,11 @@ const nodeById = (w,id) => w.nodes.find(n => n.id === id);
 const curNode = () => nodeById(work(), S.currentNodeId);
 const isGame = () => S.mode === "game";
 let toastTimer = null;
+// タッチ環境ではtitle属性の吹き出しが変な位置に出るため、触れた要素から外す（aria-labelへ退避）
+document.addEventListener("touchstart", e => {
+  const el = e.target.closest && e.target.closest("[title]");
+  if(el){ if(!el.getAttribute("aria-label")) el.setAttribute("aria-label", el.title); el.removeAttribute("title"); }
+}, {capture:true, passive:true});
 function toast(msg, ms){
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms || 2600);
@@ -2103,24 +2108,50 @@ function syncGutter(force){
     return;
   }
   const lines = ta.value.split("\n");
-  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 30;
-  // 折り返し行数を概算して行番号を合わせる（モック用近似）
-  // 全角1文字の実測幅＋字間で折り返し列数を概算する
-  let charW = S.appearance.fontSize * 1.02;
-  try {
-    const cv = syncGutter._cv || (syncGutter._cv = document.createElement("canvas"));
-    const cx = cv.getContext("2d");
-    cx.font = S.appearance.fontSize + 'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
-    charW = cx.measureText("あああああ").width / 5 + S.appearance.letterSpacing * S.appearance.fontSize;
-  } catch(e){}
-  const cols = Math.max(8, Math.floor((ta.clientWidth - 22) / Math.max(1, charW)));
-  let html = "";
+  const cs = getComputedStyle(ta);
+  const lh = parseFloat(cs.lineHeight) || 30;
+  // 折り返しは概算せず、本文と同じフォント・幅のミラー要素で実測する
+  let mirror = syncGutter._mirror;
+  if(!mirror){
+    mirror = syncGutter._mirror = document.createElement("div");
+    mirror.setAttribute("aria-hidden", "true");
+    mirror.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;pointer-events:none;white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;padding:0;margin:0;border:0";
+    document.body.appendChild(mirror);
+  }
+  const padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
+  const width = Math.max(10, ta.clientWidth - padL - padR);
+  mirror.style.width = width + "px";
+  mirror.style.font = cs.font;
+  mirror.style.letterSpacing = cs.letterSpacing;
+  mirror.style.lineHeight = cs.lineHeight;
+  mirror.style.tabSize = cs.tabSize;
+  // 毎打鍵で全行を実測しないよう、行テキスト＋幅＋フォント条件で高さをキャッシュする
+  const cache = syncGutter._cache || (syncGutter._cache = new Map());
+  const cond = width + "|" + cs.font + "|" + cs.letterSpacing + "|" + cs.lineHeight + "|" + cs.tabSize;
+  if(syncGutter._cond !== cond){ cache.clear(); syncGutter._cond = cond; }
+  const heights = new Array(lines.length);
+  const missIdx = [], missLines = [];
   lines.forEach((line, i) => {
-    const wraps = Math.max(1, Math.ceil([...line].length / cols));
-    html += `<div class="${MEMO_RE.test(line) ? "memoLine" : ""}" style="height:${wraps * lh}px">${i + 1}</div>`;
+    const h = cache.get(line);
+    if(h === undefined){ missIdx.push(i); missLines.push(line); } else heights[i] = h;
   });
+  if(missLines.length){
+    mirror.innerHTML = missLines.map(line => `<div>${esc(line) || " "}</div>`).join("");
+    [...mirror.children].forEach((d, k) => {
+      const h = Math.max(lh, d.offsetHeight);
+      heights[missIdx[k]] = h;
+      if(cache.size > 4000) cache.clear();
+      cache.set(missLines[k], h);
+    });
+    mirror.innerHTML = "";
+  }
   const g = $("gutterInner");
-  g.innerHTML = html;
+  const sig = heights.join(",") + "#" + lines.map(l => MEMO_RE.test(l) ? 1 : 0).join("");
+  if(g.dataset.sig !== sig){
+    g.dataset.sig = sig;
+    g.innerHTML = lines.map((line, i) =>
+      `<div class="${MEMO_RE.test(line) ? "memoLine" : ""}" style="height:${heights[i]}px">${i + 1}</div>`).join("");
+  }
   g.style.transform = `translateY(${-ta.scrollTop}px)`;
 }
 let showMemosInPreview = true;
@@ -4194,7 +4225,12 @@ function init(){
         ? "入力が終わったため、別のタブの変更を取り込みました（取り込み前の状態は退避済み）"
         : "別のタブの変更を取り込みました（取り込み前の退避には失敗しました）", 6000);
   });
-  window.addEventListener("resize", () => { syncGutter(true); updateBanner(); });
+  let gutterResizeTimer = null;
+  window.addEventListener("resize", () => {
+    updateBanner();
+    clearTimeout(gutterResizeTimer);
+    gutterResizeTimer = setTimeout(() => syncGutter(true), 120);
+  });
   $("nodeTitle").addEventListener("input", e => {
     if(readOnlyTab || bootPersistBlocked) return;
     const n = curNode(); if(!n) return;
