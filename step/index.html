@@ -1,0 +1,3411 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<script>
+/* 初回描画前に保存済みテーマを確定させる（逆テーマの一瞬表示と選択表示の食い違い防止）。
+   color-scheme 未指定だとブラウザの自動ダークが配色を反転しうるため、CSS側でも明示する。 */
+(function(){
+  var setting = "auto"; // 新規ユーザーの既定はブラウザ準拠。既存の dark/light 保存値は尊重する
+  try {
+    var raw = localStorage.getItem("novel-game-editor-mock-v1");
+    var st = raw ? JSON.parse(raw) : null;
+    var t = st && st.appearance && st.appearance.theme;
+    if(t === "dark" || t === "light" || t === "auto") setting = t;
+  } catch(e){}
+  var effective = setting === "auto"
+    ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : setting;
+  document.documentElement.dataset.theme = effective;
+  document.documentElement.dataset.themeSetting = setting;
+})();
+</script>
+<title>STEP -ステップ- | Satsuki Text &amp; Episode Planner</title>
+<!--
+感触確認用モック（2026-12-21）
+- 単体HTML。外部CDN・外部フォント・外部通信なし。
+- データはサンプル。localStorage への保存はモック用（本実装の保存方式ではない）。
+- 本実装の自動保存は「ユーザーが決めた保存先へ一時ファイル書き出し」式（Chrome系前提）。
+- エンジン用コマンド挿入はなし。主役はコメントアウトされた演出メモ挿入。
+- スクリプトを組む作業は VS Code 側。本エディタは原稿・分岐・フラグ・演出メモ管理と書き出しまで。
+-->
+<style>
+:root{
+--fs:16px; --lh:1.9; --ls:0.02em; --edw:1024px;
+--edfont:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+--radius:10px;
+}
+html[data-theme="dark"]{
+color-scheme:dark;
+--bg:#17191f; --bg2:#1e2129; --bg3:#262b36; --panel:#1c1f27;
+--text:#e8eaf0; --muted:#9aa3b5; --border:#343a48;
+--accent:#7cc4ff; --accent2:#ffb86b; --ok:#7ee2a0; --warn:#ffd166; --err:#ff8a8a;
+--memo:#c9a7ff; --sel:#2d4a6b; --input:#12141a;
+}
+html[data-theme="light"]{
+color-scheme:light;
+--bg:#f4f5f7; --bg2:#ffffff; --bg3:#eceef2; --panel:#ffffff;
+--text:#1d2230; --muted:#5d6678; --border:#d3d8e2;
+--accent:#1468c4; --accent2:#b45f06; --ok:#177a3d; --warn:#8a6400; --err:#b4232a;
+--memo:#6b3fb8; --sel:#cfe5fb; --input:#ffffff;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+margin:0; background:var(--bg); color:var(--text);
+font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,system-ui,sans-serif;
+font-size:14px; overflow:hidden;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{
+background:var(--bg3); border:1px solid var(--border); border-radius:8px;
+padding:6px 10px; cursor:pointer; white-space:nowrap;
+}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700}
+html[data-theme="dark"] button.primary{color:#0b1522}
+button.small{padding:2px 7px;font-size:12px;border-radius:6px}
+button.danger:hover{border-color:var(--err);color:var(--err)}
+input[type="text"],input[type="number"],input[type="search"],select,textarea.field{
+background:var(--input); border:1px solid var(--border); border-radius:8px; padding:6px 8px; min-width:0;
+}
+label{color:var(--muted);font-size:12px}
+.muted{color:var(--muted)}.small{font-size:12px}
+.badge{display:inline-block;padding:1px 7px;border:1px solid var(--border);border-radius:999px;font-size:11px;color:var(--muted)}
+.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.warn{color:var(--warn);border-color:var(--warn)}
+.badge.err{color:var(--err);border-color:var(--err)}.badge.accent{color:var(--accent);border-color:var(--accent)}
+
+/* ===== ヘッダー ===== */
+header{
+height:52px; display:flex; align-items:center; gap:8px; padding:0 10px;
+background:var(--bg2); border-bottom:1px solid var(--border);
+padding-top:env(safe-area-inset-top);
+}
+header .title{font-weight:800;letter-spacing:.02em}
+header .title span{color:var(--muted);font-weight:400;font-size:12px}
+header .spacer{flex:1}
+.seg{display:flex;border:1px solid var(--border);border-radius:999px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:6px 14px}
+.seg button.on{background:var(--accent);color:#fff;font-weight:700}
+html[data-theme="dark"] .seg button.on{color:#0b1522}
+#saveState{font-size:12px;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ===== レイアウト ===== */
+#layout{display:grid;grid-template-columns:240px minmax(0,1fr) 300px;height:calc(100dvh - 52px)}
+body.noTree #layout{grid-template-columns:0 minmax(0,1fr) 300px}
+body.noRight #layout{grid-template-columns:240px minmax(0,1fr) 0}
+body.noTree.noRight #layout{grid-template-columns:0 minmax(0,1fr) 0}
+#treePane,#rightPane{min-width:0;overflow:hidden}
+body.noTree #treePane{border-right:0;visibility:hidden}
+body.noRight #rightPane{border-left:0;visibility:hidden}
+aside,#center{min-height:0;display:flex;flex-direction:column}
+aside{background:var(--panel)}
+#treePane{border-right:1px solid var(--border)}
+#rightPane{border-left:1px solid var(--border)}
+.paneHead{padding:10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+.paneHead .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.paneBody{flex:1;overflow:auto;padding:8px}
+h2{font-size:14px;margin:0;overflow-wrap:anywhere} h3{font-size:13px;margin:14px 0 6px}
+
+/* ===== ツリー ===== */
+.treeNode{border-radius:8px}
+.treeRow{display:flex;align-items:center;gap:5px;padding:5px 6px;border-radius:8px;cursor:pointer}
+.treeRow:hover{background:var(--bg3)}
+.treeRow.current{background:var(--sel)}
+.treeRow.multiSelected{background:var(--sel)}
+.treeRow.selected{outline:1px solid var(--accent);outline-offset:-1px}
+.treeRow .treeCheck{display:none;width:18px;text-align:center;flex:none;color:var(--accent);font-size:15px;line-height:1}
+body.treeSelectMode .treeRow .treeCheck,.treeRow.multiSelected .treeCheck{display:block}
+#treeSelBar{display:none;align-items:center;gap:6px;font-size:12px;color:var(--accent)}
+#treeSelBar.show{display:flex}
+#treeSelBar .grow{flex:1}
+#treeSelectMode.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+.treeRow .tw{width:16px;text-align:center;color:var(--muted);flex:none}
+.treeRow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.treeRow.chapter .nm{font-weight:700}
+.treeRow .meta{font-size:11px;color:var(--muted);flex:none}
+.treeKids{margin-left:16px;border-left:1px dashed var(--border);padding-left:4px}
+.dragHandle{flex:none;color:var(--muted);cursor:grab;padding:2px 3px;border-radius:5px;touch-action:none;user-select:none;-webkit-user-select:none;font-size:12px;line-height:1}
+.dragHandle:hover{color:var(--accent);background:var(--bg3)}
+.dragHandle.disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.treeRow.dragging{opacity:.45}
+.treeRow.drop-before{box-shadow:inset 0 3px 0 0 var(--accent)}
+.treeRow.drop-after{box-shadow:inset 0 -3px 0 0 var(--accent)}
+.treeRow.drop-inside{background:var(--sel);outline:2px solid var(--accent);outline-offset:-2px}
+#treeRootDrop{display:none;margin:10px 2px 4px;padding:14px 10px;border:2px dashed var(--border);border-radius:10px;color:var(--muted);text-align:center;font-size:12px}
+body.treeDragging #treeRootDrop{display:block}
+#treeRootDrop.drop-inside{border-color:var(--accent);color:var(--accent);background:var(--sel)}
+#dragGhost{position:fixed;z-index:80;pointer-events:none;background:var(--bg3);border:1px solid var(--accent);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.treeKids.closed{display:none}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--muted)}
+.dot.公開済み{background:var(--ok)}.dot.予約済み{background:var(--accent)}.dot.下書き{background:var(--warn)}
+
+/* ===== エディタ ===== */
+#center{background:var(--bg)}
+#edHead{padding:8px 12px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bg2)}
+#crumb{color:var(--muted);font-size:12px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nodeTitle{font-size:17px;font-weight:700;background:transparent;border:0;border-bottom:1px dashed transparent;padding:2px 4px;min-width:8em;flex:1}
+#nodeTitle:focus{outline:none;border-bottom-color:var(--accent)}
+#edWrap{flex:1;display:flex;min-height:0;justify-content:center}
+#edInner{display:flex;width:100%;max-width:calc(var(--edw) + 56px);min-height:0}
+#gutter{
+width:52px;flex:none;overflow:hidden;text-align:right;padding:14px 8px 14px 0;
+color:var(--muted);font-size:12px;line-height:calc(var(--fs) * var(--lh));
+font-family:ui-monospace,Menlo,Consolas,monospace;user-select:none;
+}
+#gutter .memoLine{color:var(--memo)}
+#body{
+flex:1;resize:none;border:0;background:transparent;color:var(--text);
+padding:14px 16px 40dvh 6px;outline:none;
+font-size:var(--fs);line-height:var(--lh);letter-spacing:var(--ls);
+font-family:var(--edfont);font-weight:400;
+}
+#edFoot{
+padding:6px 12px;border-top:1px solid var(--border);background:var(--bg2);
+display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);
+padding-bottom:calc(6px + env(safe-area-inset-bottom));
+}
+#edFoot b{color:var(--text)}
+.memoHint{color:var(--memo)}
+
+/* 読むプレビュー */
+#preview{
+flex:1;overflow:auto;padding:20px 16px 60px;display:none;justify-content:center;
+}
+#previewInner{max-width:var(--edw);width:100%;font-size:var(--fs);line-height:var(--lh);letter-spacing:var(--ls);
+font-family:var(--edfont);font-weight:400;white-space:pre-wrap;word-break:break-all}
+#previewInner .memo{color:var(--memo);font-size:.82em;border-left:3px solid var(--memo);padding-left:8px;display:block;margin:4px 0;
+font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+#preview.vertical{overflow-x:auto;overflow-y:hidden}
+#preview.vertical #previewInner{writing-mode:vertical-rl;max-width:none;height:100%;max-height:100%}
+body.reading #edWrap{display:none} body.reading #preview{display:flex}
+
+/* ===== 右パネル ===== */
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{padding:5px 10px;border-radius:999px}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+html[data-theme="dark"] .tabs button.on{color:#0b1522}
+.card{border:1px solid var(--border);border-radius:var(--radius);padding:9px;margin-bottom:8px;background:var(--bg2)}
+.card .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.card .row:first-child{margin-top:0}
+.card input[type="text"]{flex:1}
+.problem{cursor:pointer}.problem:hover{border-color:var(--accent)}
+.problem .kind{font-weight:700}
+.problem.err .kind{color:var(--err)}.problem.warn .kind{color:var(--warn)}
+.outlineItem{padding:5px 8px;border-radius:8px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.outlineItem:hover{background:var(--bg3)}.outlineItem.current{background:var(--sel)}
+/* ===== 分岐フローチャート（縦型） ===== */
+.flowToolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.flowToolbar .spacer{flex:1}
+.flowLegend{font-size:11px;color:var(--muted);line-height:1.7}
+.flowViewport{
+overflow:auto;border:1px solid var(--border);border-radius:var(--radius);
+background:
+radial-gradient(circle at 78% 8%, color-mix(in srgb,var(--accent) 10%,transparent),transparent 34%),
+linear-gradient(180deg,var(--bg2),var(--bg));
+scrollbar-gutter:stable;
+}
+.flowViewport.compact{max-height:54dvh}
+.flowCanvas{min-width:780px;padding:18px 22px 34px 8px}
+.flowViewport.compact .flowCanvas{min-width:452px;padding:12px 14px 24px 4px}
+.flowChapter,.flowRow{display:grid;grid-template-columns:168px 232px minmax(240px,1fr);column-gap:30px;align-items:start}
+.flowViewport.compact .flowChapter,.flowViewport.compact .flowRow{grid-template-columns:56px 150px minmax(168px,1fr);column-gap:22px}
+.flowChapter{min-height:42px;margin-top:10px}
+.flowChapter:first-child{margin-top:0}
+.flowChapterLabel{
+text-align:right;font-weight:700;line-height:1.45;padding:2px 4px 8px 0;
+overflow-wrap:anywhere;
+}
+.flowViewport.compact .flowChapterLabel{font-size:11px}
+.flowChapterLabel .flowChapterSub{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.flowChapterRule{grid-column:2 / -1;border-top:2px solid color-mix(in srgb,var(--accent) 55%,var(--border));margin-top:12px;position:relative}
+.flowChapterRule::before{
+content:"";position:absolute;left:116px;top:-14px;height:14px;border-left:1px solid var(--muted);
+}
+.flowViewport.compact .flowChapterRule::before{left:75px}
+.flowRow{position:relative;padding:7px 0}
+.flowRowChapter{text-align:right;color:var(--muted);font-size:11px;line-height:1.5;padding-top:10px;overflow-wrap:anywhere}
+.flowMain{position:relative;z-index:1}
+.flowMain::before{
+content:"";position:absolute;left:50%;top:-7px;bottom:-7px;border-left:1px solid var(--muted);z-index:-1;
+}
+.flowRow.firstScene .flowMain::before{top:50%}
+.flowRow.lastScene .flowMain::before{bottom:50%}
+.flowRow.noNextChoice .flowMain::after{
+content:"次シーンへの選択肢なし";position:absolute;left:calc(50% + 8px);bottom:-5px;
+font-size:10px;color:var(--warn);white-space:nowrap;background:var(--bg);padding:0 4px;z-index:2;
+}
+.flowNode,.flowRef,.flowMissing{
+display:block;width:100%;text-align:left;white-space:normal;padding:0;overflow:hidden;
+background:var(--bg2);border:1px solid var(--border);border-radius:7px;color:var(--text);
+box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
+.flowNode{position:relative}
+.flowNode:hover,.flowRef:hover{border-color:var(--accent)}
+.flowNode:focus-visible,.flowRef:focus-visible,.flowMissing:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.flowNode.selected{
+border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),0 0 18px color-mix(in srgb,var(--accent) 65%,transparent);
+}
+.flowNode.selected::after{
+content:"";position:absolute;right:-13px;bottom:-5px;width:0;height:0;z-index:3;
+border-left:13px solid var(--accent);border-top:7px solid transparent;border-bottom:7px solid transparent;
+transform:rotate(38deg);filter:drop-shadow(0 0 4px var(--accent));
+}
+.flowNode.current{box-shadow:inset 4px 0 0 var(--accent2),0 3px 12px rgba(0,0,0,.18)}
+.flowNode.current.selected{box-shadow:inset 4px 0 0 var(--accent2),0 0 0 2px var(--accent),0 0 18px color-mix(in srgb,var(--accent) 65%,transparent)}
+.flowNode.unreach{border-color:var(--err);border-style:dashed;background:var(--input);color:var(--muted)}
+.flowVisual{
+height:62px;position:relative;display:flex;align-items:flex-end;padding:7px 9px;color:#fff;
+background:
+linear-gradient(180deg,transparent 35%,rgba(0,0,0,.58)),
+linear-gradient(135deg,hsl(var(--flowHue,215) 58% 46%),hsl(calc(var(--flowHue,215) + 55) 52% 25%));
+overflow:hidden;
+}
+.flowViewport.compact .flowVisual{height:44px}
+.flowVisual::before{
+content:"";position:absolute;inset:auto -12% -48% 42%;height:82%;border-radius:50%;
+background:rgba(255,255,255,.18);transform:rotate(-8deg);
+}
+.flowNode.unreach .flowVisual{
+filter:grayscale(.9) brightness(.48);
+background:
+linear-gradient(28deg,transparent 49.4%,rgba(255,255,255,.24) 50%,transparent 50.6%),
+linear-gradient(-28deg,transparent 49.4%,rgba(255,255,255,.24) 50%,transparent 50.6%),
+linear-gradient(180deg,#050607,#17191d);
+}
+.flowVisualText{position:relative;z-index:1;font-size:11px;line-height:1.45;text-shadow:0 1px 4px #000;overflow-wrap:anywhere}
+.flowNodeBody{display:block;padding:8px 10px 9px}
+.flowNodeTitle{display:block;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+.flowExcerpt{
+color:var(--muted);font-size:11px;line-height:1.55;margin-top:3px;
+display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.flowBadges{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+.flowBadges .badge{font-size:10px;padding:0 6px}
+.flowBranches{position:relative;display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;padding-top:8px;min-height:44px}
+.flowBranches::before{
+content:"";position:absolute;left:-30px;top:42px;width:30px;border-top:1px solid var(--muted);
+}
+.flowViewport.compact .flowBranches::before{left:-22px;width:22px}
+.flowBranches:empty::before{display:none}
+.flowRef,.flowMissing{width:204px;min-height:72px;padding:8px 10px;position:relative}
+.flowViewport.compact .flowRef,.flowViewport.compact .flowMissing{width:168px}
+.flowRef::before,.flowMissing::before{
+content:"";position:absolute;left:-13px;top:33px;width:12px;border-top:1px solid var(--muted);
+}
+.flowRefChoice{display:block;font-size:11px;color:var(--accent);font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+.flowRefTarget{display:block;font-weight:700;line-height:1.45;margin-top:2px;overflow-wrap:anywhere}
+.flowRefMeta{display:block;font-size:11px;color:var(--muted);line-height:1.5;margin-top:3px;overflow-wrap:anywhere}
+.flowRef.bad,.flowMissing{border-color:var(--err);border-style:dashed}
+.flowMissing{background:var(--input);color:var(--err);cursor:default}
+.flowOrphans{margin:18px 0 0 198px;border-top:1px dashed var(--err);padding-top:10px}
+.flowViewport.compact .flowOrphans{margin-left:78px}
+.flowPreview{border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);overflow:hidden;margin-top:10px}
+.flowPreviewVisual{
+min-height:118px;position:relative;display:flex;align-items:flex-end;padding:12px;color:#fff;
+background:
+linear-gradient(180deg,transparent 28%,rgba(0,0,0,.62)),
+linear-gradient(135deg,hsl(var(--flowHue,215) 58% 46%),hsl(calc(var(--flowHue,215) + 55) 52% 24%));
+}
+.flowPreviewVisual.unreach{filter:grayscale(.85) brightness(.62)}
+.flowPreviewTag{
+position:absolute;top:0;right:0;background:color-mix(in srgb,var(--accent) 78%,#000);color:#fff;
+font-size:11px;font-weight:700;padding:4px 12px 4px 18px;clip-path:polygon(12px 0,100% 0,100% 100%,0 100%);
+}
+.flowPreviewBg{position:relative;z-index:1;font-size:12px;text-shadow:0 1px 5px #000;overflow-wrap:anywhere}
+.flowPreviewNote{background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:3px 10px}
+html[data-theme="dark"] .flowPreviewNote{color:#0b1522}
+.flowPreviewBody{padding:12px 14px 14px}
+.flowPreviewTitle{font-size:17px;font-weight:800;line-height:1.45;overflow-wrap:anywhere}
+.flowPreviewPath{color:var(--muted);font-size:11px;margin-top:2px;overflow-wrap:anywhere}
+.flowPreviewExcerpt{font-family:var(--edfont);line-height:1.8;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.flowChoiceList{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.flowChoice{border:1px solid var(--border);border-radius:8px;padding:8px 9px;background:var(--panel)}
+.flowChoice.bad{border-color:var(--err)}
+.flowChoiceText{font-weight:700;overflow-wrap:anywhere}
+.flowChoiceMeta{color:var(--muted);font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.flowChoice button{margin-top:5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.flowPreviewActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+#branchWide{
+position:fixed;inset:52px 0 0 0;z-index:30;background:var(--bg);display:none;flex-direction:column;
+}
+body.showBranchWide #branchWide{display:flex}
+.branchWideHead{
+display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;
+background:var(--bg2);border-bottom:1px solid var(--border);
+}
+.branchWideHead h2{font-size:16px}
+.branchWideBody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 348px;gap:0}
+.branchWideFlowWrap{min-width:0;min-height:0;padding:12px}
+.branchWideFlowWrap .flowViewport{height:100%}
+.branchWidePreviewWrap{min-height:0;overflow:auto;border-left:1px solid var(--border);background:var(--panel);padding:12px}
+.branchWidePreviewWrap .flowPreview{margin-top:0}
+.branchWidePreviewWrap .flowPreviewVisual{min-height:190px}
+
+/* ===== ダッシュボード ===== */
+#dashboard{position:fixed;inset:52px 0 0 0;background:var(--bg);overflow:auto;z-index:20;display:none;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+body.showDash #dashboard{display:block}
+.dashGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;max-width:1100px;margin:0 auto}
+.workCard{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--panel);cursor:pointer}
+.workCard:hover{border-color:var(--accent)}
+.workCard h3{margin:0 0 6px;font-size:16px}
+.workCard .grid{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;color:var(--muted);margin-top:8px}
+.workCard .grid b{color:var(--text);font-weight:600}
+#continueCard{max-width:1100px;margin:0 auto 14px;border:1px solid var(--accent);border-radius:14px;padding:14px;background:var(--panel);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.cal{max-width:1100px;margin:14px auto 0;border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--panel)}
+.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.calGrid div{aspect-ratio:1.4;border:1px solid var(--border);border-radius:8px;padding:4px;font-size:11px;color:var(--muted)}
+.calGrid div.today{border-color:var(--accent);color:var(--text)}
+.calGrid div .hit{color:var(--accent2);display:block;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ===== 設定 ===== */
+#settings{position:fixed;inset:52px 0 0 0;background:var(--bg);z-index:20;display:none}
+body.showSettings #settings{display:grid;grid-template-columns:200px 1fr}
+#setCats{border-right:1px solid var(--border);padding:12px;background:var(--panel);overflow:auto}
+#setCats button{display:block;width:100%;text-align:left;margin-bottom:4px;background:transparent;border-color:transparent}
+#setCats button.on{background:var(--sel);font-weight:700}
+#setDetail{overflow:auto;padding:18px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#setDetail .inner{max-width:720px}
+.setItem{padding:12px 0;border-bottom:1px solid var(--border)}
+.setItem .lab{font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.setItem .desc{color:var(--muted);font-size:12px;margin:4px 0 8px;line-height:1.7}
+.setItem input[type="range"]{width:220px;vertical-align:middle}
+
+/* ===== オーバーレイ共通 ===== */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:none;align-items:flex-start;justify-content:center;padding:8dvh 12px 12px}
+.overlay.open{display:flex}
+.sheet{background:var(--bg2);border:1px solid var(--border);border-radius:14px;width:100%;max-width:560px;max-height:84dvh;display:flex;flex-direction:column;overflow:hidden}
+.sheet .head{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center}
+.sheet .body{overflow:auto;padding:12px 14px}
+.sheet .foot{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.paletteItem{padding:9px 10px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.paletteItem:hover,.paletteItem.sel{background:var(--sel)}
+.paletteItem .sub{color:var(--muted);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#paletteInput,#memoSearch{flex:1;font-size:16px}
+.formGrid{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
+#toast{
+position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);
+background:var(--bg3);border:1px solid var(--accent);border-radius:999px;padding:8px 16px;z-index:60;
+display:none;max-width:92vw;text-align:center;
+}
+#toast.show{display:block}
+
+/* ===== スマホ ===== */
+#mobileNav{display:none}
+@media (max-width:900px){
+header{gap:4px;padding:0 6px}
+header .title{display:none}
+#btnDash{display:none}
+header button{padding:5px 6px;font-size:12px}
+header .title span{display:none}
+#saveState{display:none}
+@media (max-width:480px){header{gap:3px}header button{padding:5px 4px;font-size:11px}}
+#layout{grid-template-columns:1fr;height:calc(100dvh - 52px - 56px - env(safe-area-inset-bottom))}
+#treePane,#rightPane{display:none;border:0}
+body.mTree #treePane,body.mPanel #rightPane{display:flex}
+body.mTree #center,body.mPanel #center{display:none}
+#mobileNav{
+display:grid;grid-template-columns:repeat(4,1fr);height:calc(56px + env(safe-area-inset-bottom));
+padding-bottom:env(safe-area-inset-bottom);background:var(--bg2);border-top:1px solid var(--border);
+}
+#mobileNav button{border:0;border-radius:0;background:transparent;font-size:12px}
+#mobileNav button.on{color:var(--accent);font-weight:800}
+body.showSettings #settings{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+#setCats{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px}
+#setCats button{width:auto;flex:none}
+#gutter{width:38px}
+.seg button{padding:6px 9px}
+#toggleTreePane,#toggleRightPane{display:none}
+body.noTree #layout,body.noRight #layout,body.noTree.noRight #layout{grid-template-columns:1fr}
+body.noTree #treePane,body.noRight #rightPane{visibility:visible}
+#branchWide{inset:52px 0 calc(56px + env(safe-area-inset-bottom)) 0}
+.branchWideHead{padding:8px 10px}
+.branchWideBody{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(150px,38dvh)}
+.branchWideFlowWrap{padding:8px}
+.branchWidePreviewWrap{
+border-left:0;border-top:1px solid var(--border);padding:8px;
+box-shadow:0 -8px 24px rgba(0,0,0,.18);
+}
+.branchWidePreviewWrap .flowPreviewVisual{min-height:74px}
+.flowCanvas{min-width:620px;padding:14px 16px 28px 4px}
+.flowChapter,.flowRow{grid-template-columns:82px 184px minmax(196px,1fr);column-gap:24px}
+.flowChapterRule::before{left:92px}
+.flowBranches::before{left:-24px;width:24px}
+.flowOrphans{margin-left:106px}
+}
+</style>
+<!-- © 2026 Toriten Software Studio. All rights reserved. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.1'});</script>
+</head>
+<body>
+<header>
+<div class="title">STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
+<button id="btnDash" title="ダッシュボード／作品一覧">作品一覧</button>
+<div class="seg" role="group" aria-label="モード切り替え">
+<button id="modeNovel">小説用</button>
+<button id="modeGame">ゲームシナリオ用</button>
+</div>
+<div class="spacer"></div>
+<span id="saveState"></span>
+<button id="btnPalette" title="コマンドパレット（Ctrl+Shift+P / Ctrl+K）">⌘ パレット</button>
+<button id="btnMemo" title="演出メモを挿入">メモ挿入</button>
+<button id="btnTheme" title="テーマ切り替え">◐</button>
+<button id="btnSettings">設定</button>
+</header>
+
+<div id="layout">
+<!-- ツリー -->
+<aside id="treePane">
+<div class="paneHead">
+<div class="row"><h2 id="workTitle"></h2><span id="workKind" class="badge"></span></div>
+<input type="search" id="treeFilter" placeholder="ツリーを絞り込み">
+<div class="row">
+<button class="small" id="addChapter">＋章</button>
+<button class="small" id="addNode">＋話／シーン</button>
+</div>
+<div class="row" id="treeOps">
+<button class="small" id="treeSelectMode" aria-pressed="false" title="複数選択モード（スマホは長押しでも開始）">選択</button>
+<button class="small" id="dupNode">複製</button>
+<button class="small" id="upNode">↑</button>
+<button class="small" id="downNode">↓</button>
+<button class="small danger" id="delNode">削除</button>
+</div>
+<div id="treeSelBar"><span id="treeSelInfo" class="grow"></span><button class="small" id="treeSelClear">解除</button></div>
+</div>
+<div class="paneBody" id="tree"></div>
+<div class="small muted" style="padding:0 10px 8px">ドラッグで並び替え／章への出し入れ。Ctrl/⌘+クリック・Shift+クリック・長押しで複数選択（スマホは ⠿ ハンドル）</div>
+</aside>
+
+<!-- エディタ -->
+<main id="center">
+<div id="edHead">
+<button class="small" id="toggleTreePane" title="ツリーの表示／非表示">◀ ツリー</button>
+<span id="crumb"></span>
+<input type="text" id="nodeTitle" aria-label="タイトル">
+<select id="postStatus" aria-label="投稿状態">
+<option>下書き</option><option>予約済み</option><option>公開済み</option>
+</select>
+<button class="small" id="copyTitle">タイトルをコピー</button>
+<button class="small" id="copyBody">本文をコピー</button>
+<button class="small" id="toggleRead">読む</button>
+<span id="readTools" style="display:none;gap:6px">
+<button class="small" id="toggleMemoView">メモ表示: ON</button>
+<button class="small" id="toggleVertical">縦書き</button>
+</span>
+<button class="small" id="toggleRightPane" title="右パネルの表示／非表示">パネル ▶</button>
+</div>
+<div id="edWrap">
+<div id="edInner">
+<div id="gutter"><div id="gutterInner"></div></div>
+<textarea id="body" spellcheck="false" aria-label="本文"></textarea>
+</div>
+</div>
+<div id="preview"><div id="previewInner"></div></div>
+<div id="edFoot">
+<span>文字数（メモ除外）<b id="charCount">0</b></span>
+<span>メモ <b id="memoCount">0</b> 件</span>
+<span>行 <b id="lineCount">0</b></span>
+<span class="memoHint">メモ行は「//【カテゴリ】本文」形式。文字数・投稿用コピーから除外されます</span>
+</div>
+</main>
+
+<!-- 右パネル -->
+<aside id="rightPane">
+<div class="paneHead">
+<div class="tabs" id="panelTabs">
+<button data-tab="outline" class="on">アウトライン</button>
+<button data-tab="search">検索・置換</button>
+<button data-tab="branch" data-gameonly>分岐</button>
+<button data-tab="flags" data-gameonly>フラグ</button>
+<button data-tab="problems">問題 <span id="probCount" class="badge err" style="display:none"></span></button>
+</div>
+</div>
+<div class="paneBody">
+<section data-panel="outline"><div id="outline"></div></section>
+<section data-panel="search" style="display:none">
+<div class="card">
+<div class="row"><input type="text" id="searchQ" placeholder="本文を検索（作品全体）"></div>
+<div class="row"><input type="text" id="replaceQ" placeholder="置換後"></div>
+<div class="row">
+<label><input type="checkbox" id="searchRegex"> 正規表現</label>
+<button class="small" id="doSearch">検索</button>
+<button class="small" id="doReplace">すべて置換</button>
+</div>
+<div class="row small muted" id="searchResult">未検索</div>
+</div>
+<div id="searchHits"></div>
+</section>
+<section data-panel="branch" style="display:none">
+<div class="flowToolbar">
+<h3 style="margin:0">分岐フローチャート</h3>
+<span class="spacer"></span>
+<button class="small" id="expandBranch">広く表示</button>
+</div>
+<div id="branchWrap"></div>
+<div id="branchPreview"></div>
+<h3>選択肢（現在のシーン）</h3>
+<div id="choiceList"></div>
+<button class="small" id="addChoice">＋選択肢を追加</button>
+<p class="small muted">表示条件・フラグ増減は「フラグ名 演算子 値」形式（例: 好感度&gt;=3、鍵入手==true）。複数はカンマ区切り。飛び先なし・未定義フラグ・条件矛盾は問題パネルに出ます。</p>
+</section>
+<section data-panel="flags" style="display:none">
+<h3 style="margin-top:0">フラグ一覧</h3>
+<div id="flagList"></div>
+<button class="small" id="addFlag">＋フラグを追加</button>
+</section>
+<section data-panel="problems" style="display:none">
+<div id="problemList"></div>
+</section>
+</div>
+</aside>
+</div>
+
+<nav id="mobileNav">
+<button data-mview="tree">ツリー</button>
+<button data-mview="edit" class="on">本文</button>
+<button data-mview="panel">パネル</button>
+<button data-mview="dash">作品一覧</button>
+</nav>
+
+<!-- ダッシュボード -->
+<div id="dashboard">
+<div id="continueCard"></div>
+<div style="max-width:1100px;margin:0 auto 12px;display:flex;gap:8px;flex-wrap:wrap">
+<button id="newNovelWork">＋新しい小説</button>
+<button id="newGameWork">＋新しいゲームシナリオ</button>
+</div>
+<div class="dashGrid" id="workCards"></div>
+<div class="cal">
+<h2 id="calTitle"></h2>
+<div class="calGrid" id="calGrid"></div>
+<p class="small muted">その日触った話／シーンの簡易カレンダー（サンプル＋今日の編集）。</p>
+</div>
+</div>
+
+<!-- 設定 -->
+<div id="settings">
+<nav id="setCats"></nav>
+<div id="setDetail"><div class="inner" id="setInner"></div></div>
+</div>
+
+<!-- 分岐フローチャート（広い表示） -->
+<div id="branchWide" role="dialog" aria-modal="false" aria-label="分岐フローチャート">
+<div class="branchWideHead">
+<h2>分岐フローチャート</h2>
+<span id="branchWideWork" class="small muted"></span>
+<span class="spacer" style="flex:1"></span>
+<span class="flowLegend">クリックでツリー・プレビュー・エディタと連動／ダブルクリック・Enterでエディタへ／矢印キーで移動</span>
+<button id="closeBranchWide">閉じる</button>
+</div>
+<div class="branchWideBody">
+<div class="branchWideFlowWrap"><div id="branchWideWrap"></div></div>
+<aside class="branchWidePreviewWrap"><div id="branchWidePreview"></div></aside>
+</div>
+</div>
+
+<!-- コマンドパレット -->
+<div class="overlay" id="paletteOverlay">
+<div class="sheet">
+<div class="head"><input type="text" id="paletteInput" placeholder="コマンドを検索…（Escで閉じる）"></div>
+<div class="body" id="paletteList"></div>
+</div>
+</div>
+
+<!-- メモ挿入パレット -->
+<div class="overlay" id="memoOverlay">
+<div class="sheet">
+<div class="head">
+<input type="text" id="memoSearch" placeholder="メモテンプレートを検索…">
+<button id="memoNew">＋登録</button>
+<button id="memoClose">閉じる</button>
+</div>
+<div class="body">
+<div id="memoList"></div>
+<div id="memoForm" style="display:none">
+<h3>テンプレート登録</h3>
+<div class="formGrid">
+<label for="tplName">名前</label><input type="text" id="tplName" placeholder="例: 夕方の背景">
+<label for="tplCat">カテゴリ</label>
+<select id="tplCat">
+<option>背景</option><option>立ち絵・表情</option><option>BGM</option><option>SE</option>
+<option>演出</option><option>要確認</option><option>TODO</option><option>その他</option>
+</select>
+<label for="tplBody">メモ本文</label>
+<input type="text" id="tplBody" placeholder="例: 教室・夕方（$0 がカーソル位置）">
+</div>
+<p class="small muted">挿入時は「//【カテゴリ】本文」のコメント行になります。本文中の $0 の位置にカーソルが来ます。</p>
+<div class="row" style="display:flex;gap:8px;justify-content:flex-end">
+<button id="tplCancel">キャンセル</button>
+<button class="primary" id="tplSave">登録する</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- 復旧ダイアログ（モック） -->
+<div class="overlay" id="recoveryOverlay">
+<div class="sheet">
+<div class="head"><b>一時ファイルからの復旧</b></div>
+<div class="body">
+<p>保存先に、正式な保存より新しい一時ファイルが見つかりました（モック表示）。</p>
+<div class="card">
+<div class="row"><span class="badge accent">一時ファイル</span><span id="recTempInfo">—</span></div>
+<div class="row"><span class="badge">正式な保存</span><span id="recMainInfo">—</span></div>
+</div>
+<p class="small muted">自動で戻すか確認するかは未決定のため、モックでは選択肢の見た目だけ用意しています。</p>
+</div>
+<div class="foot">
+<button id="recDiscard">一時ファイルを破棄</button>
+<button class="primary" id="recRestore">一時ファイルから復旧</button>
+</div>
+</div>
+</div>
+
+<div id="toast" role="status"></div>
+<input type="file" id="importFile" accept=".stpf,.json,application/json" style="display:none">
+<script>
+"use strict";
+/* ================= サンプルデータ（架空） ================= */
+let seq = 1000;
+const uid = () => "id" + (++seq) + "_" + Math.random().toString(36).slice(2,7);
+const nowISO = () => new Date().toISOString();
+const fmtDate = iso => {
+  if(!iso) return "—";
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return "—";
+  return d.getFullYear() + "/" + (d.getMonth()+1) + "/" + d.getDate() + " " +
+    String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+};
+
+function sampleState(){
+  const t = Date.now();
+  const ago = h => new Date(t - h*3600*1000).toISOString();
+  return {
+    mode: "novel",
+    currentWorkId: "w-novel",
+    currentNodeId: "n-ep2",
+    selectedNodeId: "n-ep2",
+    selectedNodeIds: ["n-ep2"],
+    appearance: { theme:"auto", fontFamily:"mincho", fontSize:16, lineHeight:1.9, letterSpacing:0.02, width:64, widthMigrated:true },
+    panes: { tree:true, right:true },
+    shortcuts: [
+      { id:"palette", label:"コマンドパレット", key:"Ctrl+Shift+P", enabled:true },
+      { id:"memo", label:"メモ挿入パレット", key:"Ctrl+M", enabled:true },
+      { id:"search", label:"作品全体検索", key:"Ctrl+Shift+F", enabled:true },
+      { id:"mode", label:"モード切り替え", key:"Ctrl+Shift+M", enabled:true },
+      { id:"read", label:"読む／書く切り替え", key:"Ctrl+Shift+R", enabled:true }
+    ],
+    templates: [
+      { id:uid(), name:"背景メモ", cat:"背景", body:"$0" },
+      { id:uid(), name:"立ち絵・表情メモ", cat:"立ち絵・表情", body:"$0" },
+      { id:uid(), name:"BGMメモ", cat:"BGM", body:"$0" },
+      { id:uid(), name:"SEメモ", cat:"SE", body:"$0" },
+      { id:uid(), name:"演出メモ", cat:"演出", body:"$0" },
+      { id:uid(), name:"要確認", cat:"要確認", body:"$0" },
+      { id:uid(), name:"TODO", cat:"TODO", body:"$0" }
+    ],
+    works: [
+      {
+        id:"w-novel", title:"星屑の放課後（サンプル）", kind:"novel", status:"連載中",
+        updated:ago(2), lastExport:ago(26),
+        flags:[], choices:[],
+        nodes:[
+          { id:"n-ch1", type:"chapter", parentId:null, title:"第一章　屋上の天文部", body:"", postStatus:"公開済み", updated:ago(72) },
+          { id:"n-ep1", type:"episode", parentId:"n-ch1", title:"第1話　望遠鏡と転校生",
+            body:"　屋上の扉を開けると、夕日の匂いがした。\n//【要確認】天文部の部室は屋上直結でいいか、校舎図と照合する\n「あ、来た。こっちこっち」\n　望遠鏡の向こうで、彼女が手を振っている。転校初日の放課後、僕の居場所はここに決まったらしい。",
+            postStatus:"公開済み", updated:ago(50) },
+          { id:"n-ep2", type:"episode", parentId:"n-ch1", title:"第2話　曇り空の約束",
+            body:"　天気予報は、はずれた。\n「流星群、見えないじゃん」\n　彼女は笑って、コンビニの袋を掲げた。\n「見えない日は、見えない日の楽しみ方があるの」\n//【TODO】この後の会話、流星群の知識を入れすぎない\n　曇り空の下で、二人分の肉まんが湯気を立てていた。",
+            postStatus:"予約済み", updated:ago(2) },
+          { id:"n-ch2", type:"chapter", parentId:null, title:"第二章　文化祭の前夜", body:"", postStatus:"下書き", updated:ago(5) },
+          { id:"n-ep3", type:"episode", parentId:"n-ch2", title:"第3話　プラネタリウム作り",
+            body:"　段ボールと黒い布と、百円ショップのLED。\n　教室の隅に、小さな宇宙ができていく。",
+            postStatus:"下書き", updated:ago(5) }
+        ]
+      },
+      {
+        id:"w-game", title:"夕凪の駅前（サンプル）", kind:"game", status:"制作中",
+        updated:ago(8), lastExport:null,
+        flags:[
+          { id:"f-like", name:"好感度", type:"数値", init:"0", note:"ヒロインの好感度。3以上で夕日イベント" },
+          { id:"f-key", name:"鍵入手", type:"真偽", init:"false", note:"倉庫の鍵を持っているか" }
+        ],
+        choices:[
+          { id:"c1", sceneId:"g-s1", text:"声をかける", cond:"", effect:"好感度+=1", targetId:"g-s2" },
+          { id:"c2", sceneId:"g-s1", text:"様子を見る", cond:"", effect:"", targetId:"g-s3" },
+          { id:"c3", sceneId:"g-s2", text:"鍵を渡す", cond:"鍵入手==true", effect:"好感度+=2", targetId:"g-s4" },
+          { id:"c4", sceneId:"g-s2", text:"まだ渡さない", cond:"好感度>=3, 好感度<2", effect:"", targetId:"" },
+          { id:"c5", sceneId:"g-s3", text:"倉庫へ向かう", cond:"", effect:"鍵入手=true, 未定義フラグ+=1", targetId:"g-s4" }
+        ],
+        nodes:[
+          { id:"g-ch1", type:"chapter", parentId:null, title:"序章", body:"", postStatus:"下書き", updated:ago(30) },
+          { id:"g-s1", type:"scene", parentId:"g-ch1", title:"駅前・夕方",
+            body:"//【背景】駅前ロータリー・夕方\n//【BGM】夕凪のテーマ（ピアノ）\n　改札を出ると、海の匂いがした。\n//【立ち絵・表情】ヒロイン・制服・困り顔\n「あの……この辺に、古い倉庫ってありますか」",
+            postStatus:"下書き", updated:ago(8) },
+          { id:"g-s2", type:"scene", parentId:"g-ch1", title:"声をかけた後",
+            body:"//【SE】遠くの踏切\n「ありがとう。実は、祖父の倉庫を探してて」\n　彼女は小さな鍵を見せた。けれど、鍵穴の形が合わないらしい。",
+            postStatus:"下書き", updated:ago(9) },
+          { id:"g-s3", type:"scene", parentId:"g-ch1", title:"様子を見た後",
+            body:"　声をかけそびれたまま、彼女は商店街の方へ歩いていった。\n//【演出】ここで画面を少し暗くして時間経過",
+            postStatus:"下書き", updated:ago(10) },
+          { id:"g-s4", type:"scene", parentId:"g-ch1", title:"倉庫の前",
+            body:"//【背景】倉庫・外観・夕日\n　錆びたシャッターの前で、二人とも黙り込んだ。",
+            postStatus:"下書き", updated:ago(11) },
+          { id:"g-s5", type:"scene", parentId:"g-ch1", title:"（未接続）回想シーン",
+            body:"　子供の頃、この倉庫は秘密基地だった。\n//【TODO】どこから接続するか決める",
+            postStatus:"下書き", updated:ago(12) }
+        ]
+      }
+    ],
+    activity: {} // "YYYY-M-D" -> [タイトル,...]
+  };
+}
+
+/* ================= 状態 ================= */
+const LS_KEY = "novel-game-editor-mock-v1"; // モック用保存（本実装の保存方式ではない）
+let S;
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  S = normalizeState(raw ? JSON.parse(raw) : sampleState());
+} catch(e){ S = normalizeState(sampleState()); }
+/* 保存データ／インポートの正規化。壊れた・古い・細工されたデータでも落ちない形にする。
+   不正な場合は例外を投げ、呼び出し側でサンプルに戻す／読み込みを中止する。 */
+function normalizeState(st){
+  if(!st || typeof st !== "object" || Array.isArray(st)) throw new Error("状態データではありません");
+  if(!Array.isArray(st.works) || !st.works.length) throw new Error("作品データがありません");
+  const str = (v, d) => typeof v === "string" ? v : (d ?? "");
+  const num = (v, d, lo, hi) => {
+    const n = parseFloat(v);
+    return isNaN(n) ? d : Math.min(hi, Math.max(lo, n));
+  };
+  const validDate = v => (typeof v === "string" && !isNaN(new Date(v).getTime())) ? v : null;
+  st.mode = st.mode === "game" ? "game" : "novel";
+  const a = (st.appearance && typeof st.appearance === "object") ? st.appearance : {};
+  st.appearance = {
+    theme: ["dark","light","auto"].includes(a.theme) ? a.theme : "auto",
+    fontFamily: a.fontFamily === "gothic" ? "gothic" : "mincho",
+    fontSize: num(a.fontSize, 16, 13, 22),
+    lineHeight: num(a.lineHeight, 1.9, 1.5, 2.4),
+    letterSpacing: num(a.letterSpacing, 0.02, 0, 0.12),
+    width: num(a.width, 64, 32, 90),
+    widthMigrated: !!a.widthMigrated
+  };
+  // 旧モックの狭い表示幅（42em等）が保存されていても狭いままにならないよう一度だけ広げる
+  if(!st.appearance.widthMigrated){
+    if(st.appearance.width <= 48) st.appearance.width = 64;
+    st.appearance.widthMigrated = true;
+  }
+  const panes = (st.panes && typeof st.panes === "object") ? st.panes : {};
+  st.panes = { tree: panes.tree !== false, right: panes.right !== false };
+  // ショートカット: 既定とマージ（欠けた項目を補う）
+  const defShortcuts = sampleState().shortcuts;
+  const given = Array.isArray(st.shortcuts) ? st.shortcuts : [];
+  st.shortcuts = defShortcuts.map(d => {
+    const g = given.find(x => x && x.id === d.id) || {};
+    return { id:d.id, label:d.label,
+      key: typeof g.key === "string" && g.key ? g.key : d.key,
+      enabled: g.enabled !== false };
+  });
+  // テンプレート（空配列は「全部消した」として尊重する）
+  if(!Array.isArray(st.templates)) st.templates = sampleState().templates;
+  const tplIds = new Set();
+  st.templates = st.templates.filter(t => t && typeof t === "object").map(t => {
+    let id = str(t.id);
+    if(!id || tplIds.has(id)) id = uid();
+    tplIds.add(id);
+    return { id, name: str(t.name, "メモ"),
+      cat: str(t.cat, "その他").replace(/[】\n\r]/g, "") || "その他",
+      body: str(t.body, "$0") };
+  });
+  // 作品
+  const workIds = new Set();
+  st.works = st.works.filter(w => w && typeof w === "object").map(w => {
+    let wid = str(w.id);
+    if(!wid || workIds.has(wid)) wid = uid();
+    workIds.add(wid);
+    w.id = wid;
+    w.title = str(w.title, "無題の作品");
+    w.kind = w.kind === "game" ? "game" : "novel";
+    w.mode = (w.mode === "game" || w.mode === "novel") ? w.mode : w.kind;
+    w.status = str(w.status, w.kind === "game" ? "制作中" : "連載中");
+    w.updated = validDate(w.updated) || nowISO();
+    w.lastExport = validDate(w.lastExport);
+    // ノード
+    const nodeIds = new Set();
+    w.nodes = (Array.isArray(w.nodes) ? w.nodes : [])
+      .filter(n => n && typeof n === "object").map(n => {
+        let id = str(n.id);
+        if(!id || nodeIds.has(id)) id = uid(); // 重複は後勝ちで振り直す（参照は先勝ちを指す）
+        nodeIds.add(id);
+        return {
+          id,
+          type: ["chapter","episode","scene"].includes(n.type) ? n.type : "episode",
+          parentId: typeof n.parentId === "string" ? n.parentId : null,
+          title: str(n.title, "無題"),
+          body: str(n.body),
+          postStatus: ["下書き","予約済み","公開済み"].includes(n.postStatus) ? n.postStatus : "下書き",
+          updated: validDate(n.updated) || nowISO()
+        };
+      });
+    const byId = new Map(w.nodes.map(n => [n.id, n]));
+    w.nodes.forEach(n => {
+      if(n.parentId === n.id || (n.parentId && !byId.has(n.parentId))) n.parentId = null;
+      if(n.parentId && byId.get(n.parentId).type !== "chapter") n.parentId = null;
+    });
+    // 親子循環を断ち切る
+    w.nodes.forEach(n => {
+      const seen = new Set([n.id]);
+      let cur = n;
+      while(cur.parentId){
+        if(seen.has(cur.parentId)){ n.parentId = null; break; }
+        seen.add(cur.parentId);
+        cur = byId.get(cur.parentId);
+        if(!cur) break;
+      }
+    });
+    // フラグ
+    const flagIds = new Set();
+    w.flags = (Array.isArray(w.flags) ? w.flags : [])
+      .filter(f => f && typeof f === "object").map(f => {
+        let id = str(f.id);
+        if(!id || flagIds.has(id)) id = uid();
+        flagIds.add(id);
+        return { id, name: str(f.name), type: f.type === "数値" ? "数値" : "真偽",
+          init: str(f.init), note: str(f.note) };
+      });
+    // 選択肢（飛び先・所属が存在しないものは問題パネルで検出するため残す）
+    const choiceIds = new Set();
+    w.choices = (Array.isArray(w.choices) ? w.choices : [])
+      .filter(c => c && typeof c === "object").map(c => {
+        let id = str(c.id);
+        if(!id || choiceIds.has(id)) id = uid();
+        choiceIds.add(id);
+        return { id, sceneId: str(c.sceneId), text: str(c.text),
+          cond: str(c.cond), effect: str(c.effect), targetId: str(c.targetId) };
+      });
+    return w;
+  });
+  if(!st.works.length) throw new Error("作品データがありません");
+  if(!st.works.some(w => w.id === st.currentWorkId)) st.currentWorkId = st.works[0].id;
+  const cw = st.works.find(w => w.id === st.currentWorkId);
+  const cur = cw.nodes.find(n => n.id === st.currentNodeId && n.type !== "chapter");
+  if(!cur){
+    const first = cw.nodes.find(n => n.type !== "chapter");
+    st.currentNodeId = first ? first.id : null;
+  }
+  if(!cw.nodes.some(n => n.id === st.selectedNodeId)) st.selectedNodeId = st.currentNodeId;
+  // 複数選択（旧データには無いので単一選択から作る。壊れたID・重複は除く）
+  const cwIds = new Set(cw.nodes.map(n => n.id));
+  st.selectedNodeIds = Array.isArray(st.selectedNodeIds)
+    ? [...new Set(st.selectedNodeIds.filter(id => cwIds.has(id)))] : [];
+  if(st.selectedNodeId && !st.selectedNodeIds.includes(st.selectedNodeId))
+    st.selectedNodeIds.push(st.selectedNodeId);
+  if(!st.selectedNodeIds.length && st.currentNodeId) st.selectedNodeIds = [st.currentNodeId];
+  // 活動カレンダー
+  const act = {};
+  if(st.activity && typeof st.activity === "object" && !Array.isArray(st.activity)){
+    Object.entries(st.activity).forEach(([k, v]) => {
+      if(Array.isArray(v)) act[k] = v.filter(x => typeof x === "string");
+    });
+  }
+  st.activity = act;
+  return st;
+}
+function migrateState(st){ return normalizeState(st); }
+
+let saveTimer = null, dirHandle = null, lastTempWrite = null, persistErrorShown = false;
+function flushPersist(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+  catch(e){
+    if(!persistErrorShown){ persistErrorShown = true;
+      toast("端末内保存に失敗しました（容量不足の可能性）。プロジェクト書き出しで退避してください"); }
+  }
+}
+function persist(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    flushPersist();
+    scheduleTempWrite();
+    renderSaveState();
+  }, 400);
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const work = () => S.works.find(w => w.id === S.currentWorkId) || S.works[0];
+const nodeById = (w,id) => w.nodes.find(n => n.id === id);
+const curNode = () => nodeById(work(), S.currentNodeId);
+const isGame = () => S.mode === "game";
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ================= メモ（コメント行） ================= */
+const MEMO_RE = /^\/\/【([^】]+)】(.*)$/;
+const GAME_CATS = ["背景","立ち絵・表情","BGM","SE","演出"];
+function parseMemos(body){
+  const out = [];
+  String(body || "").split("\n").forEach((line, i) => {
+    const m = line.match(MEMO_RE);
+    if(m) out.push({ line:i, cat:m[1], text:m[2].trim() });
+  });
+  return out;
+}
+function stripMemos(body){
+  return String(body || "").split("\n").filter(l => !MEMO_RE.test(l)).join("\n");
+}
+function charCount(body){ // メモ行と空白・改行を除く
+  return [...stripMemos(body).replace(/[\s　]/g, "")].length;
+}
+function workCharCount(w){
+  return w.nodes.filter(n => n.type !== "chapter").reduce((a,n) => a + charCount(n.body), 0);
+}
+function touchActivity(title){
+  const d = new Date();
+  const k = d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+  S.activity = S.activity || {};
+  S.activity[k] = S.activity[k] || [];
+  if(!S.activity[k].includes(title)) S.activity[k].push(title);
+}
+
+/* ================= ツリー ================= */
+const collapsed = new Set();
+/* 複数選択: S.selectedNodeIds が選択集合、S.selectedNodeId が主選択（アンカー兼・操作の基準）。
+   エディタで開いている話は S.currentNodeId で別管理し、複数選択中も最後に開いた話を保つ。 */
+let treeAnchorId = null;
+let treeSelectMode = false;
+let suppressTreeClickUntil = 0;
+let treeVisibleIds = []; // 表示順（Shift範囲選択・Ctrl+Aの対象）
+function treeSelectionIds(){
+  const w = work();
+  const ids = new Set(w.nodes.map(n => n.id));
+  S.selectedNodeIds = (Array.isArray(S.selectedNodeIds) ? S.selectedNodeIds : [])
+    .filter(id => ids.has(id));
+  return S.selectedNodeIds;
+}
+function setTreeSelection(ids, primaryId){
+  const w = work();
+  const valid = new Set(w.nodes.map(n => n.id));
+  S.selectedNodeIds = [...new Set(ids)].filter(id => valid.has(id));
+  S.selectedNodeId = primaryId && valid.has(primaryId) ? primaryId
+    : (S.selectedNodeIds[S.selectedNodeIds.length - 1] || null);
+  if(S.selectedNodeId && !S.selectedNodeIds.includes(S.selectedNodeId))
+    S.selectedNodeIds.push(S.selectedNodeId);
+}
+function setTreeSelectMode(on){
+  treeSelectMode = !!on;
+  document.body.classList.toggle("treeSelectMode", treeSelectMode);
+  const b = $("treeSelectMode");
+  if(b){ b.classList.toggle("on", treeSelectMode); b.setAttribute("aria-pressed", String(treeSelectMode)); }
+}
+function clearTreeSelection(){
+  // 選択だけ解除する。開いている話（currentNodeId）はそのまま。
+  S.selectedNodeIds = [];
+  S.selectedNodeId = null;
+  treeAnchorId = null;
+  setTreeSelectMode(false);
+  renderTree(); persist();
+}
+function treeSelectionBreakdown(ids){
+  const w = work();
+  const nodes = ids.map(id => nodeById(w, id)).filter(Boolean);
+  const ch = nodes.filter(n => n.type === "chapter").length;
+  const ep = nodes.filter(n => n.type === "episode").length;
+  const sc = nodes.filter(n => n.type === "scene").length;
+  const parts = [];
+  if(ch) parts.push("章" + ch);
+  if(ep) parts.push("話" + ep);
+  if(sc) parts.push("シーン" + sc);
+  return parts.join("・");
+}
+function refreshTreeSelectionUI(){
+  const ids = treeSelectionIds();
+  const set = new Set(ids);
+  document.querySelectorAll("#tree [data-node]").forEach(el => {
+    const on = set.has(el.dataset.node);
+    el.classList.toggle("multiSelected", on);
+    el.classList.toggle("selected", el.dataset.node === S.selectedNodeId);
+    el.setAttribute("aria-selected", String(on));
+    const chk = el.querySelector(".treeCheck");
+    if(chk) chk.textContent = on ? "☑" : "☐";
+  });
+  const bar = $("treeSelBar"), info = $("treeSelInfo");
+  const show = ids.length > 1 || treeSelectMode;
+  if(bar) bar.classList.toggle("show", show);
+  if(info && show){
+    const hidden = ids.filter(id => !treeVisibleIds.includes(id)).length;
+    info.textContent = ids.length + "件選択中" +
+      (ids.length ? "（" + treeSelectionBreakdown(ids) + "）" : "") +
+      (hidden ? " ※絞り込み／折りたたみの外 " + hidden + "件含む" : "") +
+      (treeSelectMode ? "・選択モード" : "");
+  }
+  const filtering = !!$("treeFilter").value.trim();
+  ["dupNode","delNode"].forEach(id => { $(id).disabled = !ids.length; });
+  ["upNode","downNode"].forEach(id => {
+    $(id).disabled = !ids.length || filtering;
+    $(id).title = filtering ? "絞り込み中は上下移動できません" : "";
+  });
+  const sel = nodeById(work(), S.selectedNodeId);
+  $("treeOps").title = ids.length > 1 ? ids.length + "件選択中（一括操作できます）"
+    : sel ? "操作対象: " + sel.title : "ツリーで項目を選んでください";
+}
+function childrenOf(w, parentId){ return w.nodes.filter(n => n.parentId === parentId); }
+function descendantIds(w, id){
+  const out = [];
+  const walk = pid => childrenOf(w, pid).forEach(k => { out.push(k.id); walk(k.id); });
+  walk(id);
+  return out;
+}
+function subtreeNodes(w, id){ // 自分＋子孫をDFS順で
+  const out = [];
+  const walk = n => { out.push(n); childrenOf(w, n.id).forEach(walk); };
+  const root = nodeById(w, id);
+  if(root) walk(root);
+  return out;
+}
+function treeCharCount(w, n){
+  if(n.type !== "chapter") return charCount(n.body);
+  return subtreeNodes(w, n.id).filter(x => x.type !== "chapter")
+    .reduce((a,x) => a + charCount(x.body), 0);
+}
+function renderTree(){
+  const w = work();
+  $("workTitle").textContent = w.title;
+  $("workKind").textContent = w.kind === "game" ? "ゲーム" : "小説";
+  $("addNode").textContent = isGame() ? "＋シーン" : "＋話";
+  const q = $("treeFilter").value.trim();
+  const filtering = !!q;
+  const selSet = new Set(treeSelectionIds());
+  const selfMatch = n => !q || n.title.includes(q);
+  const hasMatch = n => selfMatch(n) || childrenOf(w, n.id).some(hasMatch);
+  treeVisibleIds = [];
+  const rowHtml = (n, forceShow, visible) => {
+    const isCh = n.type === "chapter";
+    const kids = childrenOf(w, n.id);
+    const showKids = forceShow || selfMatch(n) ? kids : kids.filter(hasMatch);
+    const cc = treeCharCount(w, n);
+    if(visible) treeVisibleIds.push(n.id);
+    const kidsVisible = visible && !(collapsed.has(n.id) && !q);
+    const checked = selSet.has(n.id);
+    return `<div class="treeNode">
+      <div class="treeRow ${isCh ? "chapter" : ""} ${n.id === S.currentNodeId ? "current" : ""} ${checked ? "multiSelected" : ""} ${n.id === S.selectedNodeId ? "selected" : ""}" data-node="${esc(n.id)}" role="treeitem" aria-selected="${checked}" ${filtering ? "" : 'draggable="true"'} title="${esc(n.title)}">
+        <span class="dragHandle ${filtering ? "disabled" : ""}" data-drag-handle="${esc(n.id)}" title="${filtering ? "絞り込み中はドラッグできません" : "ドラッグで移動（選択中はまとめて移動）"}">⠿</span>
+        <span class="treeCheck" aria-hidden="true">${checked ? "☑" : "☐"}</span>
+        <span class="tw" data-tw="${esc(n.id)}">${isCh ? (collapsed.has(n.id) ? "▸" : "▾") : "・"}</span>
+        ${isCh ? "" : `<span class="dot ${esc(n.postStatus)}" title="${esc(n.postStatus)}"></span>`}
+        <span class="nm">${esc(n.title)}</span>
+        <span class="meta">${isCh ? kids.length + "件" : cc.toLocaleString() + "字"}</span>
+      </div>
+      ${isCh ? `<div class="treeKids ${collapsed.has(n.id) && !q ? "closed" : ""}">${showKids.map(k => rowHtml(k, forceShow || selfMatch(n), kidsVisible)).join("")}</div>` : ""}
+    </div>`;
+  };
+  const html = childrenOf(w, null).filter(hasMatch).map(n => rowHtml(n, false, true));
+  if(!html.length){
+    html.push(`<p class="muted small">${q ? "絞り込みに該当する項目がありません" : "まだ項目がありません。「＋章」または「＋" + (isGame() ? "シーン" : "話") + "」で追加してください"}</p>`);
+  }
+  html.push(`<div id="treeRootDrop" data-root-drop="1">ここへドロップでルート（章の外）へ</div>`);
+  $("tree").innerHTML = html.join("");
+  $("tree").querySelectorAll("[data-node]").forEach(el => {
+    el.addEventListener("click", ev => {
+      if(ev.target.closest("[data-drag-handle]")) return;
+      if(Date.now() < suppressTreeClickUntil) return; // 長押し直後のclickを無効化
+      const n = nodeById(w, el.dataset.node);
+      if(!n) return;
+      const toggleKey = ev.ctrlKey || ev.metaKey;
+      // 選択モード中: タップでトグル（章の開閉は▸/▾部分だけ）
+      if(treeSelectMode && !toggleKey && !ev.shiftKey){
+        if(n.type === "chapter" && ev.target.closest("[data-tw]")){
+          collapsed.has(n.id) ? collapsed.delete(n.id) : collapsed.add(n.id);
+          renderTree(); persist(); return;
+        }
+        const ids = treeSelectionIds().slice();
+        const i = ids.indexOf(n.id);
+        if(i >= 0) ids.splice(i, 1); else ids.push(n.id);
+        treeAnchorId = n.id;
+        setTreeSelection(ids, n.id);
+        renderTree(); persist(); return;
+      }
+      // Ctrl/Cmd+クリック: 個別トグル。話／シーンを足したときはそれを開く
+      if(toggleKey && !ev.shiftKey){
+        const ids = treeSelectionIds().slice();
+        const i = ids.indexOf(n.id);
+        const adding = i < 0;
+        if(adding) ids.push(n.id); else ids.splice(i, 1);
+        treeAnchorId = n.id;
+        setTreeSelection(ids, n.id);
+        if(adding && n.type !== "chapter") selectNode(n.id, undefined, { keepTreeSelection:true });
+        else { renderTree(); persist(); }
+        return;
+      }
+      // Shift+クリック: アンカーから表示順で範囲選択（Ctrl併用で追加）
+      if(ev.shiftKey){
+        const anchor = treeAnchorId && treeVisibleIds.includes(treeAnchorId)
+          ? treeAnchorId : (S.selectedNodeId && treeVisibleIds.includes(S.selectedNodeId)
+            ? S.selectedNodeId : n.id);
+        const a = treeVisibleIds.indexOf(anchor), b = treeVisibleIds.indexOf(n.id);
+        if(a < 0 || b < 0) return;
+        const range = treeVisibleIds.slice(Math.min(a,b), Math.max(a,b) + 1);
+        const ids = toggleKey ? [...new Set([...treeSelectionIds(), ...range])] : range;
+        treeAnchorId = anchor;
+        setTreeSelection(ids, n.id);
+        if(n.type !== "chapter") selectNode(n.id, undefined, { keepTreeSelection:true });
+        else { renderTree(); persist(); }
+        return;
+      }
+      // 通常クリック: 単一選択に戻る
+      treeAnchorId = n.id;
+      setTreeSelection([n.id], n.id);
+      if(n.type !== "chapter"){ selectNode(n.id); return; }
+      collapsed.has(n.id) ? collapsed.delete(n.id) : collapsed.add(n.id);
+      renderTree(); persist();
+    });
+  });
+  refreshTreeSelectionUI();
+}
+function selectedNode(){ return nodeById(work(), S.selectedNodeId); }
+function expandAncestors(w, id){
+  let n = nodeById(w, id);
+  const seen = new Set();
+  while(n && n.parentId && !seen.has(n.parentId)){
+    seen.add(n.parentId);
+    collapsed.delete(n.parentId);
+    n = nodeById(w, n.parentId);
+  }
+}
+
+/* ===== ツリー移動ロジック（純粋関数・Nodeテスト対象） ===== */
+/* TREE_MOVE_LOGIC_START */
+/* 複数移動の対象整理: 親子両方が選ばれていたら親だけを残し（子は親と一緒に動く）、
+   元の並び（ツリー表示のDFS順）を保って返す。存在しないID・重複は除く。 */
+function treeMoveRoots(w, ids){
+  const byId = new Map(w.nodes.map(n => [n.id, n]));
+  const wanted = new Set((Array.isArray(ids) ? ids : [ids]).filter(id => byId.has(id)));
+  const roots = [...wanted].filter(id => {
+    let cur = byId.get(id);
+    const seen = new Set([id]);
+    while(cur && cur.parentId && !seen.has(cur.parentId)){
+      if(wanted.has(cur.parentId)) return false; // 祖先が選択済み
+      seen.add(cur.parentId);
+      cur = byId.get(cur.parentId);
+    }
+    return true;
+  });
+  // DFS順に並べ替える（親子関係が壊れたノードは末尾に元の順で）
+  const order = new Map();
+  let seqNo = 0;
+  const walk = pid => w.nodes.filter(n => n.parentId === pid).forEach(n => {
+    if(order.has(n.id)) return;
+    order.set(n.id, seqNo++);
+    walk(n.id);
+  });
+  walk(null);
+  w.nodes.forEach(n => { if(!order.has(n.id)) order.set(n.id, seqNo++); });
+  return roots.sort((a,b) => order.get(a) - order.get(b));
+}
+function treeSubtreeIds(w, rootIds){
+  const out = new Set();
+  const walk = id => {
+    if(out.has(id)) return;
+    out.add(id);
+    w.nodes.filter(n => n.parentId === id).forEach(k => walk(k.id));
+  };
+  rootIds.forEach(walk);
+  return out;
+}
+function canMoveTreeNodes(w, dragIds, targetId, pos){
+  const roots = treeMoveRoots(w, dragIds);
+  if(!roots.length) return false;
+  if(targetId == null) return pos === "root";
+  const target = w.nodes.find(n => n.id === targetId);
+  if(!target) return false;
+  if(pos === "inside" && target.type !== "chapter") return false;
+  const moving = treeSubtreeIds(w, roots);
+  // 選択項目自身・その子孫の中／前後へ入れる循環を禁止
+  if(moving.has(target.id)) return false;
+  const newParentId = pos === "inside" ? target.id : target.parentId;
+  if(newParentId && moving.has(newParentId)) return false;
+  return true;
+}
+function moveTreeNodes(w, dragIds, targetId, pos){
+  if(!canMoveTreeNodes(w, dragIds, targetId, pos)) return false;
+  const roots = treeMoveRoots(w, dragIds);
+  const newParentId = pos === "root" ? null
+    : pos === "inside" ? targetId
+    : w.nodes.find(n => n.id === targetId).parentId;
+  // 各ルート＋子孫をDFS順のブロックとして抜き出し、ルート順に連結する
+  const blocks = roots.map(rootId => {
+    const block = [];
+    const walk = n => { block.push(n); w.nodes.filter(x => x.parentId === n.id).forEach(walk); };
+    walk(w.nodes.find(n => n.id === rootId));
+    return block;
+  });
+  const blockIds = new Set(blocks.flat().map(n => n.id));
+  const rest = w.nodes.filter(n => !blockIds.has(n.id));
+  let insertAt;
+  if(pos === "root"){
+    insertAt = rest.length;
+  } else if(pos === "inside" || pos === "after"){
+    // 対象フォルダの子孫の末尾の後ろ（inside=最後の子、after=対象ブロックの後ろ）
+    const descIds = treeSubtreeIds({ nodes: rest }, [targetId]);
+    insertAt = rest.findIndex(n => n.id === targetId) + 1;
+    rest.forEach((n, i) => { if(descIds.has(n.id)) insertAt = Math.max(insertAt, i + 1); });
+  } else { // before
+    insertAt = rest.findIndex(n => n.id === targetId);
+  }
+  if(insertAt < 0) return false;
+  roots.forEach(id => { w.nodes.find(n => n.id === id).parentId = newParentId; });
+  rest.splice(insertAt, 0, ...blocks.flat());
+  w.nodes = rest;
+  return true;
+}
+function canMoveTreeNode(w, dragId, targetId, pos){
+  return canMoveTreeNodes(w, [dragId], targetId, pos);
+}
+function moveTreeNode(w, dragId, targetId, pos){
+  return moveTreeNodes(w, [dragId], targetId, pos);
+}
+/* TREE_MOVE_LOGIC_END */
+
+function applyTreeMove(dragIds, targetId, pos){
+  const w = work();
+  if($("treeFilter").value.trim()){ toast("絞り込み中はドラッグできません"); return false; }
+  if(!moveTreeNodes(w, dragIds, targetId, pos)){
+    toast("そこへは移動できません");
+    return false;
+  }
+  if(pos === "inside" && targetId) collapsed.delete(targetId);
+  w.updated = nowISO();
+  renderTree(); renderOutline(); renderEditor(true); renderBranch(); renderProblems();
+  syncSceneViews(S.currentNodeId, {});
+  persist();
+  return true;
+}
+
+/* ===== ツリー ドラッグ＆ドロップ（複数選択対応） ===== */
+let dragNodeIds = null; // 実際に動くルートID群
+let dragSelectCount = 0; // ゴースト表示用（選択件数）
+function dragLabel(){
+  const roots = dragNodeIds || [];
+  const first = roots.length ? nodeById(work(), roots[0]) : null;
+  const title = first ? first.title : "";
+  return dragSelectCount > 1 ? dragSelectCount + "件を移動" + (title ? "：" + title + " ほか" : "")
+    : title;
+}
+function beginTreeDrag(grabbedId){
+  // 選択中のどれを掴んでも選択全体、未選択を掴んだらそれ単体（選択も切り替える）
+  const ids = treeSelectionIds();
+  if(ids.includes(grabbedId)){
+    dragSelectCount = ids.length;
+    dragNodeIds = treeMoveRoots(work(), ids);
+  } else {
+    setTreeSelection([grabbedId], grabbedId);
+    treeAnchorId = grabbedId;
+    dragSelectCount = 1;
+    dragNodeIds = [grabbedId];
+    refreshTreeSelectionUI();
+  }
+  document.body.classList.add("treeDragging");
+  const moving = treeSubtreeIds(work(), dragNodeIds);
+  document.querySelectorAll("#tree [data-node]").forEach(el =>
+    el.classList.toggle("dragging", moving.has(el.dataset.node)));
+}
+function dropPosForRow(el, clientY){
+  const n = nodeById(work(), el.dataset.node);
+  const r = el.getBoundingClientRect();
+  const ratio = r.height ? (clientY - r.top) / r.height : 0.5;
+  if(n && n.type === "chapter"){
+    if(ratio < 0.25) return "before";
+    if(ratio > 0.75) return "after";
+    return "inside";
+  }
+  return ratio < 0.5 ? "before" : "after";
+}
+function clearDropMarks(){
+  document.querySelectorAll(".drop-before,.drop-after,.drop-inside")
+    .forEach(el => el.classList.remove("drop-before","drop-after","drop-inside"));
+}
+function markDropTarget(clientX, clientY){
+  clearDropMarks();
+  if(!dragNodeIds) return null;
+  const el = document.elementFromPoint(clientX, clientY);
+  if(!el) return null;
+  const rootDrop = el.closest("[data-root-drop]");
+  if(rootDrop){
+    if(canMoveTreeNodes(work(), dragNodeIds, null, "root")){
+      rootDrop.classList.add("drop-inside");
+      return { targetId:null, pos:"root" };
+    }
+    return null;
+  }
+  const row = el.closest("[data-node]");
+  if(!row || !$("tree").contains(row)) return null;
+  const pos = dropPosForRow(row, clientY);
+  if(!canMoveTreeNodes(work(), dragNodeIds, row.dataset.node, pos)) return null;
+  row.classList.add(pos === "inside" ? "drop-inside" : pos === "before" ? "drop-before" : "drop-after");
+  return { targetId: row.dataset.node, pos };
+}
+function endTreeDrag(){
+  dragNodeIds = null;
+  dragSelectCount = 0;
+  document.body.classList.remove("treeDragging");
+  clearDropMarks();
+  document.querySelectorAll(".treeRow.dragging").forEach(el => el.classList.remove("dragging"));
+  const g = $("dragGhost"); if(g) g.remove();
+}
+function initTreeDnD(){
+  const tree = $("tree");
+  // --- PC: HTML5 drag events（行全体） ---
+  tree.addEventListener("dragstart", e => {
+    const row = e.target.closest("[data-node]");
+    if(!row || $("treeFilter").value.trim()){ e.preventDefault(); return; }
+    beginTreeDrag(row.dataset.node);
+    if(e.dataTransfer){
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", dragNodeIds.join(",")); } catch(err){}
+      // ゴーストに件数を出す
+      const ghost = document.createElement("div");
+      ghost.id = "dragGhost"; ghost.textContent = dragLabel();
+      ghost.style.left = "0"; ghost.style.top = "-200px";
+      document.body.appendChild(ghost);
+      try { e.dataTransfer.setDragImage(ghost, 12, 12); } catch(err){}
+      setTimeout(() => ghost.remove(), 0);
+    }
+  });
+  tree.addEventListener("dragover", e => {
+    if(!dragNodeIds) return;
+    const hit = markDropTarget(e.clientX, e.clientY);
+    if(hit){ e.preventDefault(); if(e.dataTransfer) e.dataTransfer.dropEffect = "move"; }
+  });
+  tree.addEventListener("dragleave", e => {
+    if(!tree.contains(e.relatedTarget)) clearDropMarks();
+  });
+  tree.addEventListener("drop", e => {
+    if(!dragNodeIds) return;
+    e.preventDefault();
+    const hit = markDropTarget(e.clientX, e.clientY);
+    const ids = dragNodeIds;
+    endTreeDrag();
+    if(hit) applyTreeMove(ids, hit.targetId, hit.pos);
+  });
+  tree.addEventListener("dragend", endTreeDrag);
+
+  // --- スマホ/ペン: ハンドル＋pointer events（マウスはHTML5側に任せる） ---
+  let touchDrag = null;
+  tree.addEventListener("pointerdown", e => {
+    if(e.pointerType === "mouse") return;
+    const handle = e.target.closest("[data-drag-handle]");
+    if(!handle || $("treeFilter").value.trim()) return;
+    const row = handle.closest("[data-node]");
+    if(!row) return;
+    touchDrag = { id: row.dataset.node, pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY, active:false };
+    try { handle.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  tree.addEventListener("pointermove", e => {
+    if(!touchDrag || e.pointerId !== touchDrag.pointerId) return;
+    if(!touchDrag.active){
+      if(Math.hypot(e.clientX - touchDrag.startX, e.clientY - touchDrag.startY) < 8) return;
+      touchDrag.active = true;
+      beginTreeDrag(touchDrag.id);
+      const ghost = document.createElement("div");
+      ghost.id = "dragGhost"; ghost.textContent = dragLabel();
+      document.body.appendChild(ghost);
+    }
+    e.preventDefault();
+    const ghost = $("dragGhost");
+    if(ghost){ ghost.style.left = (e.clientX + 14) + "px"; ghost.style.top = (e.clientY - 14) + "px"; }
+    // ツリー端で自動スクロール
+    const tr = tree.getBoundingClientRect();
+    if(e.clientY < tr.top + 36) tree.scrollTop -= 10;
+    else if(e.clientY > tr.bottom - 36) tree.scrollTop += 10;
+    markDropTarget(e.clientX, e.clientY);
+  }, { passive:false });
+  const finishTouch = e => {
+    if(!touchDrag || e.pointerId !== touchDrag.pointerId) return;
+    const wasActive = touchDrag.active;
+    const ids = dragNodeIds;
+    const hit = wasActive ? markDropTarget(e.clientX, e.clientY) : null;
+    touchDrag = null;
+    endTreeDrag();
+    if(wasActive && hit) applyTreeMove(ids, hit.targetId, hit.pos);
+  };
+  tree.addEventListener("pointerup", finishTouch);
+  tree.addEventListener("pointercancel", e => {
+    if(touchDrag && e.pointerId === touchDrag.pointerId){ touchDrag = null; endTreeDrag(); }
+  });
+
+  // --- 長押しで選択モード（スマホ/ペン） ---
+  let longPress = null;
+  const cancelLongPress = () => { if(longPress){ clearTimeout(longPress.timer); longPress = null; } };
+  tree.addEventListener("pointerdown", e => {
+    if(e.pointerType === "mouse") return;
+    if(e.target.closest("[data-drag-handle]")) return;
+    const row = e.target.closest("[data-node]");
+    if(!row) return;
+    cancelLongPress();
+    const id = row.dataset.node;
+    longPress = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY,
+      timer: setTimeout(() => {
+        longPress = null;
+        suppressTreeClickUntil = Date.now() + 600;
+        setTreeSelectMode(true);
+        const ids = treeSelectionIds().slice();
+        if(!ids.includes(id)) ids.push(id);
+        treeAnchorId = id;
+        setTreeSelection(ids, id);
+        if(navigator.vibrate) navigator.vibrate(10);
+        renderTree(); persist();
+        toast("選択モード: タップで選んで、⠿でまとめて移動できます");
+      }, 500) };
+  });
+  tree.addEventListener("pointermove", e => {
+    if(longPress && e.pointerId === longPress.pointerId &&
+       Math.hypot(e.clientX - longPress.startX, e.clientY - longPress.startY) > 10)
+      cancelLongPress();
+  });
+  tree.addEventListener("pointerup", cancelLongPress);
+  tree.addEventListener("pointercancel", cancelLongPress);
+  tree.addEventListener("contextmenu", e => {
+    if(e.target.closest("[data-node]")) e.preventDefault(); // 長押しメニューを出さない
+  });
+
+  // ドラッグ直後のclickで選択が走らないようにする／空白クリックで選択解除
+  tree.addEventListener("click", e => {
+    if(e.target.closest("[data-drag-handle]")){ e.preventDefault(); e.stopPropagation(); return; }
+    if(!e.target.closest("[data-node]") && !e.target.closest("[data-root-drop]") &&
+       (treeSelectionIds().length > 1 || treeSelectMode)){
+      clearTreeSelection();
+    }
+  }, true);
+}
+
+function selectNode(id, cursorPos, opts){
+  const w = work();
+  const n = nodeById(w, id);
+  if(!n || n.type === "chapter") return;
+  opts = opts || {};
+  S.currentNodeId = id;
+  if(opts.keepTreeSelection){
+    // 複数選択を保ったまま開く（主選択だけこのシーンへ）
+    const ids = treeSelectionIds().slice();
+    if(!ids.includes(id)) ids.push(id);
+    setTreeSelection(ids, id);
+  } else {
+    setTreeSelection([id], id);
+    treeAnchorId = id;
+  }
+  branchSelectedId = id;
+  expandAncestors(w, id);
+  renderTree(); renderEditor(); renderOutline(); renderChoices(); renderBranch();
+  // ツリー／フローチャート／プレビュー／エディタは同じシーンを指す（三者連動）
+  syncSceneViews(id, opts);
+  document.body.classList.remove("mTree");
+  if(!opts.keepMobilePanel) document.body.classList.remove("mPanel");
+  document.querySelectorAll("#mobileNav button").forEach(b =>
+    b.classList.toggle("on", b.dataset.mview === (opts.keepMobilePanel ? "panel" : "edit")));
+  if(typeof cursorPos === "number"){
+    const ta = $("body"); ta.focus();
+    ta.setSelectionRange(cursorPos, cursorPos);
+    const line = ta.value.slice(0, cursorPos).split("\n").length - 1;
+    ta.scrollTop = Math.max(0, line * parseFloat(getComputedStyle(ta).lineHeight) - 80);
+    syncGutter(true);
+  }
+  persist();
+}
+function siblings(n){ return work().nodes.filter(x => x.parentId === n.parentId); }
+function moveNode(dir){
+  const w = work();
+  if($("treeFilter").value.trim()){ toast("絞り込み中は上下移動できません"); return; }
+  const roots = treeMoveRoots(w, treeSelectionIds());
+  if(!roots.length) return;
+  const rootNodes = roots.map(id => nodeById(w, id));
+  const parentId = rootNodes[0].parentId;
+  if(rootNodes.some(n => n.parentId !== parentId)){
+    toast("親が違う項目はまとめて上下移動できません（ドラッグで移動してください）");
+    return;
+  }
+  const sibs = w.nodes.filter(x => x.parentId === parentId);
+  const idx = rootNodes.map(n => sibs.indexOf(n));
+  let target, pos;
+  if(dir < 0){
+    const j = Math.min(...idx) - 1;
+    if(j < 0) return;
+    target = sibs[j]; pos = "before";
+  } else {
+    const j = Math.max(...idx) + 1;
+    if(j >= sibs.length) return;
+    target = sibs[j]; pos = "after";
+  }
+  if(moveTreeNodes(w, roots, target.id, pos)){
+    w.updated = nowISO();
+    renderTree(); renderOutline(); renderEditor(true); renderBranch(); renderProblems();
+    syncSceneViews(S.currentNodeId, {});
+    persist();
+  }
+}
+function addNode(type){
+  const w = work();
+  const sel = selectedNode();
+  let parentId = null, at = w.nodes.length;
+  if(type === "chapter"){
+    // 選択項目の属するルート章ブロックの後ろへ
+    if(sel){
+      let root = sel;
+      const seen = new Set();
+      while(root.parentId && !seen.has(root.parentId)){
+        seen.add(root.parentId);
+        const pn = nodeById(w, root.parentId);
+        if(!pn) break;
+        root = pn;
+      }
+      const block = subtreeNodes(w, root.id);
+      at = Math.max(...block.map(x => w.nodes.indexOf(x))) + 1;
+    }
+  } else if(sel && sel.type === "chapter"){
+    parentId = sel.id;
+    const block = subtreeNodes(w, sel.id);
+    at = Math.max(...block.map(x => w.nodes.indexOf(x))) + 1;
+    collapsed.delete(sel.id);
+  } else if(sel){
+    parentId = sel.parentId;
+    at = w.nodes.indexOf(sel) + 1;
+  } else {
+    const ch = childrenOf(w, null).find(n => n.type === "chapter");
+    parentId = ch ? ch.id : null;
+  }
+  const n = {
+    id: uid(), type, parentId,
+    title: type === "chapter" ? "新しい章" : (isGame() ? "新しいシーン" : "新しい話"),
+    body: "", postStatus:"下書き", updated: nowISO()
+  };
+  w.nodes.splice(at, 0, n);
+  w.updated = nowISO();
+  setTreeSelection([n.id], n.id);
+  treeAnchorId = n.id;
+  if(type !== "chapter") selectNode(n.id);
+  else { renderTree(); renderOutline(); renderBranch(); renderProblems(); }
+  persist(); toast("追加しました");
+}
+function duplicateSelected(){
+  const w = work();
+  const roots = treeMoveRoots(w, treeSelectionIds());
+  if(!roots.length) return;
+  // 全ルート分を先に複製データ化し、後ろのルートから挿入して位置を保つ
+  const idMap = new Map();
+  const plans = roots.map(rootId => {
+    const block = subtreeNodes(w, rootId);
+    block.forEach(x => idMap.set(x.id, uid()));
+    return { rootId, block };
+  });
+  const copyRootIds = [];
+  plans.slice().reverse().forEach(({ rootId, block }) => {
+    const copies = block.map(x => {
+      const c = JSON.parse(JSON.stringify(x));
+      c.id = idMap.get(x.id);
+      c.parentId = x.parentId && idMap.has(x.parentId) ? idMap.get(x.parentId) : x.parentId;
+      c.postStatus = "下書き";
+      c.updated = nowISO();
+      return c;
+    });
+    copies[0].title = nodeById(w, rootId).title + "（複製）";
+    copyRootIds.unshift(copies[0].id);
+    const at = Math.max(...block.map(x => w.nodes.indexOf(x))) + 1;
+    w.nodes.splice(at, 0, ...copies);
+  });
+  // 複製したシーンの選択肢も複製（飛び先が複製範囲内なら付け替え）
+  w.choices.filter(c => idMap.has(c.sceneId)).forEach(c => {
+    const cc = JSON.parse(JSON.stringify(c));
+    cc.id = uid();
+    cc.sceneId = idMap.get(c.sceneId);
+    if(idMap.has(cc.targetId)) cc.targetId = idMap.get(cc.targetId);
+    w.choices.push(cc);
+  });
+  w.updated = nowISO();
+  const lastCopy = nodeById(w, copyRootIds[copyRootIds.length - 1]);
+  setTreeSelection(copyRootIds, lastCopy.id);
+  treeAnchorId = lastCopy.id;
+  if(lastCopy.type !== "chapter")
+    selectNode(lastCopy.id, undefined, { keepTreeSelection:true });
+  else { renderTree(); renderOutline(); renderProblems(); renderBranch(); }
+  persist();
+  toast(roots.length > 1 ? roots.length + "件を複製しました" : "複製しました");
+}
+function deleteSelected(){
+  const w = work();
+  const ids = treeSelectionIds();
+  const roots = treeMoveRoots(w, ids);
+  if(!roots.length) return;
+  const removed = treeSubtreeIds(w, roots);
+  let label;
+  if(ids.length === 1){
+    const n = nodeById(w, ids[0]);
+    label = n.type === "chapter"
+      ? "章「" + n.title + "」と中身 " + (removed.size - 1) + " 件"
+      : "「" + n.title + "」";
+  } else {
+    label = "選択した " + ids.length + " 件（" + treeSelectionBreakdown(ids) + "）" +
+      (removed.size > ids.length ? "と、章の中身を含め合計 " + removed.size + " 件" : "");
+  }
+  if(!confirm(label + "を削除しますか？")) return;
+  const removedAt = Math.min(...[...removed].map(id => w.nodes.findIndex(x => x.id === id)));
+  w.nodes = w.nodes.filter(x => !removed.has(x.id));
+  w.choices = w.choices.filter(c => !removed.has(c.sceneId));
+  // 削除されたシーンへの飛び先は残し、問題パネルで「飛び先なし」として検出する
+  w.updated = nowISO();
+  if(removed.has(S.currentNodeId)){
+    const rest = w.nodes.filter(x => x.type !== "chapter");
+    const next = rest.find(x => w.nodes.indexOf(x) >= removedAt) || rest[rest.length - 1] || null;
+    S.currentNodeId = next ? next.id : null;
+  }
+  setTreeSelection(S.currentNodeId ? [S.currentNodeId] : [], S.currentNodeId);
+  treeAnchorId = S.currentNodeId;
+  branchSelectedId = S.currentNodeId;
+  renderTree(); renderEditor(); renderOutline(); renderChoices();
+  renderProblems(); renderBranch();
+  if(S.currentNodeId) syncSceneViews(S.currentNodeId, {});
+  persist();
+  toast(ids.length > 1 ? ids.length + "件を削除しました" : "削除しました");
+}
+
+/* ================= エディタ ================= */
+function renderEditor(keepCursor){
+  const w = work(), n = curNode();
+  const ta = $("body");
+  const sel = keepCursor ? [ta.selectionStart, ta.selectionEnd, ta.scrollTop] : null;
+  const noNode = !n;
+  ta.disabled = noNode;
+  $("nodeTitle").disabled = noNode;
+  $("postStatus").disabled = noNode;
+  ta.placeholder = noNode ? "ツリーから話／シーンを選ぶか、新しく追加してください" : "";
+  if(!n){
+    $("nodeTitle").value = ""; ta.value = ""; $("crumb").textContent = w.title;
+  } else {
+    const chain = [];
+    let pId = n.parentId;
+    while(pId){ const pn = nodeById(w, pId); if(!pn) break; chain.unshift(pn.title); pId = pn.parentId; }
+    $("crumb").textContent = [w.title, ...chain].join(" › ");
+    if(document.activeElement !== $("nodeTitle")) $("nodeTitle").value = n.title;
+    if(ta.value !== n.body) ta.value = n.body;
+    $("postStatus").value = n.postStatus || "下書き";
+  }
+  if(sel){ ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
+  updateCounts(); syncGutter(true); renderPreview();
+}
+function updateCounts(){
+  const n = curNode();
+  const body = n ? n.body : "";
+  $("charCount").textContent = charCount(body).toLocaleString();
+  $("memoCount").textContent = parseMemos(body).length;
+  $("lineCount").textContent = body ? body.split("\n").length : 0;
+}
+function syncGutter(force){
+  const ta = $("body");
+  const g0 = $("gutterInner");
+  // スクロール時は再構築せず位置合わせだけ（長文での再描画を避ける）
+  if(!force && g0.innerHTML){
+    g0.style.transform = `translateY(${-ta.scrollTop}px)`;
+    return;
+  }
+  const lines = ta.value.split("\n");
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 30;
+  // 折り返し行数を概算して行番号を合わせる（モック用近似）
+  // 全角1文字の実測幅＋字間で折り返し列数を概算する
+  let charW = S.appearance.fontSize * 1.02;
+  try {
+    const cv = syncGutter._cv || (syncGutter._cv = document.createElement("canvas"));
+    const cx = cv.getContext("2d");
+    cx.font = S.appearance.fontSize + 'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
+    charW = cx.measureText("あああああ").width / 5 + S.appearance.letterSpacing * S.appearance.fontSize;
+  } catch(e){}
+  const cols = Math.max(8, Math.floor((ta.clientWidth - 22) / Math.max(1, charW)));
+  let html = "";
+  lines.forEach((line, i) => {
+    const wraps = Math.max(1, Math.ceil([...line].length / cols));
+    html += `<div class="${MEMO_RE.test(line) ? "memoLine" : ""}" style="height:${wraps * lh}px">${i + 1}</div>`;
+  });
+  const g = $("gutterInner");
+  g.innerHTML = html;
+  g.style.transform = `translateY(${-ta.scrollTop}px)`;
+}
+let showMemosInPreview = true;
+function renderPreview(){
+  const n = curNode();
+  const body = n ? n.body : "";
+  const parts = body.split("\n").map(line => {
+    const m = line.match(MEMO_RE);
+    if(m) return showMemosInPreview ? `<span class="memo">【${esc(m[1])}】${esc(m[2].trim())}</span>` : "";
+    return esc(line);
+  });
+  $("previewInner").innerHTML = parts.join("\n");
+}
+
+/* ================= モード切り替え ================= */
+function setMode(mode, opts){
+  const ta = $("body");
+  const sel = [ta.selectionStart, ta.selectionEnd], st = ta.scrollTop;
+  const hadFocus = document.activeElement === ta;
+  S.mode = mode;
+  if(work()) work().mode = mode; // モードは作品ごとに覚える
+  $("modeNovel").classList.toggle("on", mode === "novel");
+  $("modeGame").classList.toggle("on", mode === "game");
+  document.querySelectorAll("[data-gameonly]").forEach(el => {
+    el.style.display = isGame() ? "" : "none";
+  });
+  if(!isGame()){
+    document.body.classList.remove("showBranchWide");
+    if(["branch","flags"].includes(currentTab)) switchTab("outline");
+  }
+  renderTree(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems();
+  // カーソル・選択範囲・スクロールを保つ（本文は再描画しない）
+  if(hadFocus) ta.focus();
+  ta.setSelectionRange(sel[0], sel[1]);
+  ta.scrollTop = st; syncGutter(true);
+  if(opts && opts.silent) return; // 初期化・他タブ反映では保存も通知もしない（タブ間ループ防止）
+  persist();
+  toast(isGame() ? "ゲームシナリオ用モード（分岐・フラグ・演出メモ有効）" : "小説用モード（分岐・フラグは隠れていますがデータは残ります）");
+}
+
+/* ================= アウトライン ================= */
+function renderOutline(){
+  const w = work();
+  const html = [];
+  const walk = (parentId, depth) => {
+    childrenOf(w, parentId).forEach(n => {
+      if(n.type === "chapter"){
+        html.push(`<div class="outlineItem" style="margin-left:${depth*14}px"><b>${esc(n.title)}</b></div>`);
+        walk(n.id, depth + 1);
+      } else {
+        html.push(`<div class="outlineItem ${n.id === S.currentNodeId ? "current" : ""}" data-go="${esc(n.id)}" style="margin-left:${depth*14}px">
+          <span class="dot ${esc(n.postStatus)}"></span><span style="flex:1">${esc(n.title)}</span>
+          <span class="small muted">${charCount(n.body).toLocaleString()}字</span></div>`);
+        if(isGame()){
+          w.choices.filter(c => c.sceneId === n.id).forEach(c => {
+            const tgt = c.targetId ? nodeById(w, c.targetId) : null;
+            html.push(`<div class="outlineItem" data-go="${esc(n.id)}" style="margin-left:${depth*14+20}px">
+              <span class="badge accent">選択肢</span><span style="flex:1">${esc(c.text)}</span>
+              <span class="small ${tgt ? "muted" : ""}" ${tgt ? "" : 'style="color:var(--err)"'}>→ ${tgt ? esc(tgt.title) : "飛び先なし"}</span></div>`);
+          });
+        }
+      }
+    });
+  };
+  walk(null, 0);
+  $("outline").innerHTML = html.join("") || `<p class="muted small">項目なし</p>`;
+  $("outline").querySelectorAll("[data-go]").forEach(el =>
+    el.addEventListener("click", () => selectNode(el.dataset.go)));
+}
+
+/* ================= ダッシュボード ================= */
+function renderDashboard(){
+  const w = work(), n = curNode();
+  $("continueCard").innerHTML = `
+    <div style="flex:1;min-width:200px">
+      <div class="small muted">続きを書く</div>
+      <b style="font-size:16px">${esc(w.title)}</b> › ${n ? esc(n.title) : "—"}
+      <div class="small muted">モード: ${isGame() ? "ゲームシナリオ用" : "小説用"} ／ 最終更新 ${fmtDate(w.updated)}</div>
+    </div>
+    <button class="primary" id="btnContinue">続きを開く</button>`;
+  $("btnContinue").addEventListener("click", () => document.body.classList.remove("showDash"));
+  $("workCards").innerHTML = S.works.map(x => {
+    const eps = x.nodes.filter(v => v.type !== "chapter");
+    const latest = eps.slice().sort((a,b) => (b.updated||"").localeCompare(a.updated||""))[0];
+    return `<div class="workCard" data-work="${esc(x.id)}">
+      <h3>${esc(x.title)}</h3>
+      <span class="badge accent">${x.kind === "game" ? "ゲーム" : "小説"}</span>
+      <span class="badge">${esc(x.status)}</span>
+      ${x.id === S.currentWorkId ? `<span class="badge ok">編集中</span>` : ""}
+      <div class="grid">
+        <span>${x.kind === "game" ? "シーン数" : "話数"}</span><b>${eps.length}</b>
+        <span>文字数</span><b>${workCharCount(x).toLocaleString()}字（メモ除外）</b>
+        <span>最新</span><b>${latest ? esc(latest.title) : "—"}</b>
+        <span>更新</span><b>${fmtDate(x.updated)}</b>
+        <span>最終書き出し</span><b>${x.lastExport ? fmtDate(x.lastExport) : "未書き出し"}</b>
+      </div>
+      <div style="margin-top:10px;text-align:right">
+        <button class="small danger" data-del-work="${esc(x.id)}">作品を削除</button>
+      </div></div>`;
+  }).join("");
+  $("workCards").querySelectorAll("[data-work]").forEach(el =>
+    el.addEventListener("click", ev => {
+      if(ev.target.closest("[data-del-work]")) return;
+      openWork(el.dataset.work);
+    }));
+  $("workCards").querySelectorAll("[data-del-work]").forEach(el =>
+    el.addEventListener("click", () => deleteWork(el.dataset.delWork)));
+  renderCalendar();
+}
+function openWork(id){
+  S.currentWorkId = id;
+  const w = work();
+  const eps = w.nodes.filter(n => n.type !== "chapter");
+  const latest = eps.slice().sort((a,b) => (b.updated||"").localeCompare(a.updated||""))[0];
+  S.currentNodeId = latest ? latest.id : null;
+  setTreeSelection(S.currentNodeId ? [S.currentNodeId] : [], S.currentNodeId);
+  treeAnchorId = S.currentNodeId;
+  setTreeSelectMode(false);
+  setMode(w.mode || w.kind, { silent:true });
+  renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems();
+  document.body.classList.remove("showDash");
+  persist();
+}
+function createWork(kind){
+  const w = {
+    id: uid(), title: kind === "game" ? "新しいゲームシナリオ" : "新しい小説",
+    kind, mode: kind, status: kind === "game" ? "制作中" : "連載中",
+    updated: nowISO(), lastExport: null, flags: [], choices: [],
+    nodes: [
+      { id: uid(), type:"chapter", parentId:null, title:"第一章", body:"", postStatus:"下書き", updated:nowISO() }
+    ]
+  };
+  w.nodes.push({ id: uid(), type: kind === "game" ? "scene" : "episode",
+    parentId: w.nodes[0].id, title: kind === "game" ? "最初のシーン" : "第1話",
+    body:"", postStatus:"下書き", updated:nowISO() });
+  S.works.push(w);
+  openWork(w.id);
+  persist();
+  toast("作品を作成しました");
+}
+function deleteWork(id){
+  if(S.works.length <= 1){ toast("最後の作品は削除できません"); return; }
+  const w = S.works.find(x => x.id === id);
+  if(!w) return;
+  if(!confirm("作品「" + w.title + "」を削除しますか？（モック内のデータが消えます）")) return;
+  S.works = S.works.filter(x => x.id !== id);
+  if(S.currentWorkId === id){
+    S.currentWorkId = S.works[0].id;
+    const eps = S.works[0].nodes.filter(n => n.type !== "chapter");
+    S.currentNodeId = eps.length ? eps[0].id : null;
+    setTreeSelection(S.currentNodeId ? [S.currentNodeId] : [], S.currentNodeId);
+    treeAnchorId = S.currentNodeId;
+    setTreeSelectMode(false);
+    setMode(S.works[0].mode || S.works[0].kind, { silent:true });
+    renderTree(); renderEditor(); renderOutline(); renderChoices();
+    renderFlags(); renderBranch(); renderProblems();
+  }
+  renderDashboard(); persist();
+  toast("作品を削除しました");
+}
+function renderCalendar(){
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+  $("calTitle").textContent = y + "年" + (m+1) + "月";
+  const first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate();
+  let html = ["日","月","火","水","木","金","土"].map(x => `<div style="aspect-ratio:auto;text-align:center">${x}</div>`).join("");
+  for(let i = 0; i < first.getDay(); i++) html += "<div></div>";
+  // サンプルの活動（今月の数日）
+  const sample = {};
+  [2,5,9].forEach(off => {
+    const dd = d.getDate() - off;
+    if(dd >= 1) sample[dd] = off === 2 ? ["第2話　曇り空の約束"] : off === 5 ? ["第3話　プラネタリウム作り"] : ["駅前・夕方"];
+  });
+  for(let day = 1; day <= days; day++){
+    const key = y + "-" + (m+1) + "-" + day;
+    const hits = (S.activity && S.activity[key]) || sample[day] || [];
+    html += `<div class="${day === d.getDate() ? "today" : ""}">${day}${hits.map(h => `<span class="hit">${esc(h)}</span>`).join("")}</div>`;
+  }
+  $("calGrid").innerHTML = html;
+}
+
+/* ================= フラグ・選択肢 ================= */
+function renderFlags(){
+  const w = work();
+  $("flagList").innerHTML = w.flags.map(f => `
+    <div class="card" data-flag="${esc(f.id)}">
+      <div class="row">
+        <input type="text" data-f="name" value="${esc(f.name)}" aria-label="フラグ名">
+        <select data-f="type">
+          <option ${f.type==="真偽"?"selected":""}>真偽</option>
+          <option ${f.type==="数値"?"selected":""}>数値</option>
+        </select>
+        <button class="small danger" data-del-flag>削除</button>
+      </div>
+      <div class="row">
+        <label>初期値</label><input type="text" data-f="init" value="${esc(f.init)}" style="width:90px;flex:none">
+        <input type="text" data-f="note" value="${esc(f.note)}" placeholder="用途メモ">
+      </div>
+    </div>`).join("") || `<p class="muted small">フラグなし</p>`;
+  $("flagList").querySelectorAll("[data-flag]").forEach(card => {
+    const f = w.flags.find(x => x.id === card.dataset.flag);
+    card.querySelectorAll("[data-f]").forEach(inp => {
+      let oldName = f.name;
+      inp.addEventListener("focus", () => { oldName = f.name; });
+      inp.addEventListener("input", () => { f[inp.dataset.f] = inp.value; w.updated = nowISO(); renderProblems(); renderBranch(); persist(); });
+      if(inp.dataset.f === "name") inp.addEventListener("change", () => {
+        // フラグ名変更を選択肢の条件・増減へ伝播する
+        if(oldName && f.name && oldName !== f.name){
+          const escRe = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const re = new RegExp("(^|[,、\\s])" + escRe + "(?=\\s*(?:>=|<=|==|!=|\\+=|-=|=|>|<))", "g");
+          w.choices.forEach(c => {
+            c.cond = c.cond.replace(re, (m, p1) => p1 + f.name);
+            c.effect = c.effect.replace(re, (m, p1) => p1 + f.name);
+          });
+          renderChoices(); renderProblems(); renderOutline(); renderBranch(); persist();
+          toast("フラグ名の変更を選択肢へ反映しました");
+        }
+        oldName = f.name;
+      });
+    });
+    card.querySelector("[data-del-flag]").addEventListener("click", () => {
+      if(!confirm("フラグ「" + f.name + "」を削除しますか？（参照している選択肢は未定義フラグとして検出されます）")) return;
+      w.flags = w.flags.filter(x => x.id !== f.id);
+      renderFlags(); renderProblems(); renderBranch(); persist();
+    });
+  });
+}
+function renderChoices(){
+  const w = work(), n = curNode();
+  const scenes = w.nodes.filter(x => x.type !== "chapter");
+  const list = n ? w.choices.filter(c => c.sceneId === n.id) : [];
+  $("choiceList").innerHTML = list.map(c => `
+    <div class="card" data-choice="${esc(c.id)}">
+      <div class="row"><span class="badge accent">選択肢</span>
+        <input type="text" data-c="text" value="${esc(c.text)}" aria-label="選択肢文">
+        <button class="small danger" data-del-choice>削除</button></div>
+      <div class="row"><label>表示条件</label>
+        <input type="text" data-c="cond" value="${esc(c.cond)}" placeholder="例: 好感度&gt;=3"></div>
+      <div class="row"><label>フラグ増減</label>
+        <input type="text" data-c="effect" value="${esc(c.effect)}" placeholder="例: 好感度+=1, 鍵入手=true"></div>
+      <div class="row"><label>飛び先</label>
+        <select data-c="targetId" style="flex:1">
+          <option value="">（飛び先なし）</option>
+          ${scenes.map(s => `<option value="${esc(s.id)}" ${s.id===c.targetId?"selected":""}>${esc(s.title)}</option>`).join("")}
+        </select></div>
+    </div>`).join("") || `<p class="muted small">このシーンに選択肢はありません</p>`;
+  $("choiceList").querySelectorAll("[data-choice]").forEach(card => {
+    const c = w.choices.find(x => x.id === card.dataset.choice);
+    card.querySelectorAll("[data-c]").forEach(inp =>
+      inp.addEventListener("input", () => {
+        c[inp.dataset.c] = inp.value; w.updated = nowISO();
+        renderProblems(); renderBranch(); renderOutline(); persist();
+      }));
+    card.querySelector("[data-del-choice]").addEventListener("click", () => {
+      if(!confirm("選択肢「" + c.text + "」を削除しますか？")) return;
+      w.choices = w.choices.filter(x => x.id !== c.id);
+      renderChoices(); renderProblems(); renderBranch(); renderOutline(); persist();
+    });
+  });
+}
+
+/* ================= 分岐フローチャート ================= */
+/* BRANCH_FLOW_MODEL_START */
+function branchChoiceWarnings(w, c){
+const warnings = [];
+const target = c.targetId? w.nodes.find(n => n.id === c.targetId): null;
+if(!target || target.type === "chapter") warnings.push("飛び先なし");
+const flagNames = new Set((w.flags || []).map(f => f.name));
+[...parseExprs(c.cond),...parseExprs(c.effect)].forEach(e => {
+if(e.name &&!flagNames.has(e.name) &&!warnings.includes("未定義フラグ")) warnings.push("未定義フラグ");
+});
+const conds = parseExprs(c.cond);
+let contradiction = false;
+for(let i = 0; i < conds.length &&!contradiction; i++){
+for(let j = i + 1; j < conds.length; j++){
+const a = conds[i], b = conds[j];
+if(a.name!== b.name) continue;
+const na = parseFloat(a.val), nb = parseFloat(b.val);
+if(a.op === "==" && b.op === "==" && a.val!== b.val) contradiction = true;
+if(!isNaN(na) &&!isNaN(nb)){
+if((a.op === ">=" || a.op === ">") && (b.op === "<=" || b.op === "<") && na >= nb) contradiction = true;
+if((b.op === ">=" || b.op === ">") && (a.op === "<=" || a.op === "<") && nb >= na) contradiction = true;
+}
+}
+}
+if(contradiction) warnings.push("条件の矛盾");
+return warnings;
+}
+function buildBranchFlow(w){
+const nodes = Array.isArray(w.nodes)? w.nodes: [];
+const byId = new Map(nodes.map(n => [n.id, n]));
+const children = parentId => nodes.filter(n => n.parentId === parentId);
+const items = [];
+const scenes = [];
+const walk = (parentId, chapterPath, seen) => {
+children(parentId).forEach(n => {
+if(seen.has(n.id)) return;
+const nextSeen = new Set(seen); nextSeen.add(n.id);
+if(n.type === "chapter"){
+const path = [...chapterPath, n];
+items.push({ type:"chapter", chapter:n, path});
+walk(n.id, path, nextSeen);
+} else {
+const item = { type:"scene", scene:n, path:chapterPath, index:scenes.length};
+items.push(item);
+scenes.push(item);
+}
+});
+};
+walk(null, [], new Set());
+// 正規化済みデータでは起きないが、親が壊れたシーンも落とさず末尾へ出す
+const placed = new Set(scenes.map(x => x.scene.id));
+nodes.filter(n => n.type!== "chapter" &&!placed.has(n.id)).forEach(n => {
+const item = { type:"scene", scene:n, path:[], index:scenes.length};
+items.push(item); scenes.push(item);
+});
+
+const sceneIndex = new Map(scenes.map(x => [x.scene.id, x.index]));
+const choices = Array.isArray(w.choices)? w.choices: [];
+const incoming = new Map(scenes.map(x => [x.scene.id, []]));
+choices.forEach(c => {
+const target = byId.get(c.targetId);
+if(target && target.type!== "chapter" && incoming.has(target.id)) incoming.get(target.id).push(c);
+});
+
+// 到達可能性はツリー順の先頭シーンを開始点とし、選択肢の飛び先だけを辿る
+const reachable = new Set();
+if(scenes.length){
+reachable.add(scenes[0].scene.id);
+const queue = [scenes[0].scene.id];
+while(queue.length){
+const id = queue.shift();
+choices.filter(c => c.sceneId === id).forEach(c => {
+const target = byId.get(c.targetId);
+if(target && target.type!== "chapter" &&!reachable.has(target.id)){
+reachable.add(target.id); queue.push(target.id);
+}
+});
+}
+}
+
+const choiceInfo = c => {
+const sourceIndex = sceneIndex.has(c.sceneId)? sceneIndex.get(c.sceneId): -1;
+const next = sourceIndex >= 0 && scenes[sourceIndex + 1]? scenes[sourceIndex + 1].scene: null;
+const target = byId.get(c.targetId);
+const validTarget = target && target.type!== "chapter"? target: null;
+const targetIndex = validTarget && sceneIndex.has(validTarget.id)? sceneIndex.get(validTarget.id): -1;
+let kind = "missing";
+if(validTarget) kind = next && validTarget.id === next.id? "main": "branch";
+let direction = "";
+if(validTarget){
+if(targetIndex < sourceIndex) direction = "戻る";
+else if(targetIndex === sourceIndex) direction = "同じシーン";
+else if(kind === "branch") direction = "先へ";
+if((incoming.get(validTarget.id) || []).length > 1) direction = direction? direction + "・合流": "合流";
+}
+return {
+choice:c, target:validTarget, targetIndex, sourceIndex, kind, direction,
+warnings:branchChoiceWarnings(w, c)
+};
+};
+
+scenes.forEach(item => {
+item.next = scenes[item.index + 1]? scenes[item.index + 1].scene: null;
+item.choices = choices.filter(c => c.sceneId === item.scene.id).map(choiceInfo);
+item.branchChoices = item.choices.filter(x => x.kind!== "main");
+item.hasMainChoice = item.choices.some(x => x.kind === "main");
+item.incoming = incoming.get(item.scene.id) || [];
+item.reachable = reachable.has(item.scene.id);
+item.warningCount = item.choices.reduce((a, x) => a + x.warnings.length, 0);
+item.todoCount = String(item.scene.body || "").split("\n")
+.filter(line => /^\/\//.test(line)).length;
+});
+const orphanChoices = choices
+.filter(c =>!sceneIndex.has(c.sceneId))
+.map(choiceInfo);
+return { items, scenes, sceneIndex, reachable, orphanChoices};
+}
+/* BRANCH_FLOW_MODEL_END */
+function reachableScenes(w){
+return buildBranchFlow(w).reachable;
+}
+let branchSelectedId = null;
+let branchWorkId = null;
+function branchHue(id){
+let h = 0;
+String(id || "").split("").forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) % 360;});
+return h;
+}
+function branchSceneText(scene){
+const memos = parseMemos(scene.body);
+const bg = memos.find(m => m.cat === "背景");
+const bgm = memos.find(m => m.cat === "BGM");
+const text = stripMemos(scene.body).split("\n").map(s => s.trim()).filter(Boolean).join("\n");
+return {
+background: bg? bg.text: "",
+bgm: bgm? bgm.text: "",
+excerpt: text.slice(0, 180),
+shortExcerpt: text.replace(/\n/g, " ").slice(0, 92)
+};
+}
+function branchBadges(item){
+const badges = [];
+if(item.scene.id === S.currentNodeId) badges.push(`<span class="badge accent">編集中</span>`);
+if(!item.reachable) badges.push(`<span class="badge err">到達不能</span>`);
+if(item.warningCount) badges.push(`<span class="badge err">警告 ${item.warningCount}</span>`);
+if(item.todoCount) badges.push(`<span class="badge warn">要確認/TODO ${item.todoCount}</span>`);
+if(item.incoming.length > 1) badges.push(`<span class="badge">合流 ${item.incoming.length}</span>`);
+return badges.length? `<div class="flowBadges">${badges.join("")}</div>`: "";
+}
+function branchNodeHtml(item){
+const s = item.scene;
+const info = branchSceneText(s);
+const selected = s.id === branchSelectedId;
+return `<button type="button" class="flowNode ${selected? "selected": ""} ${s.id === S.currentNodeId? "current": ""} ${item.reachable? "": "unreach"}"
+data-flow-node="${esc(s.id)}" data-flow-row="${item.index}" data-flow-col="0"
+aria-pressed="${selected? "true": "false"}" title="${esc(s.title)}（ダブルクリック／Enterで開く）">
+<span class="flowVisual" style="--flowHue:${branchHue(s.id)}">
+<span class="flowVisualText">${esc(info.background || (item.reachable? "背景メモなし": "未到達シーン"))}${info.bgm? `<br>♪ ${esc(info.bgm)}`: ""}</span>
+</span>
+<span class="flowNodeBody">
+<span class="flowNodeTitle">${esc(s.title)}</span>
+${info.shortExcerpt? `<span class="flowExcerpt">${esc(info.shortExcerpt)}</span>`: ""}
+${branchBadges(item)}
+</span>
+</button>`;
+}
+function branchRefHtml(info, row, col){
+const c = info.choice;
+const meta = [
+info.direction,
+c.cond? "条件: " + c.cond: "",
+c.effect? "増減: " + c.effect: "",
+info.warnings.length? "⚠ " + info.warnings.join("／"): ""
+].filter(Boolean).join("　");
+if(info.kind === "missing"){
+return `<button type="button" class="flowMissing" data-flow-missing="${esc(c.id)}" data-flow-row="${row}" data-flow-col="${col}"
+title="飛び先が未設定、または削除されています">
+<span class="flowRefChoice">選択肢「${esc(c.text || "（無題）")}」</span>
+<span class="flowRefTarget">→ 飛び先なし</span>
+${meta? `<span class="flowRefMeta">${esc(meta)}</span>`: ""}
+</button>`;
+}
+return `<button type="button" class="flowRef ${info.warnings.length? "bad": ""}"
+data-flow-node="${esc(info.target.id)}" data-flow-row="${row}" data-flow-col="${col}"
+aria-pressed="${info.target.id === branchSelectedId? "true": "false"}"
+title="飛び先「${esc(info.target.title)}」をプレビュー（ダブルクリック／Enterで開く）">
+<span class="flowRefChoice">選択肢「${esc(c.text || "（無題）")}」</span>
+<span class="flowRefTarget">→ ${esc(info.target.title)}</span>
+${meta? `<span class="flowRefMeta">${esc(meta)}</span>`: ""}
+</button>`;
+}
+function branchFlowHtml(model, compact){
+if(!model.scenes.length){
+return `<div class="flowViewport ${compact? "compact": ""}"><p class="muted" style="padding:14px">シーンがまだありません。ツリーからシーンを追加してください。</p></div>`;
+}
+const parts = [];
+model.items.forEach(item => {
+if(item.type === "chapter"){
+const parentPath = item.path.slice(0, -1).map(x => x.title).join(" › ");
+parts.push(`<div class="flowChapter">
+<div class="flowChapterLabel">${esc(item.chapter.title)}${parentPath? `<span class="flowChapterSub">${esc(parentPath)}</span>`: ""}</div>
+<div class="flowChapterRule"></div>
+</div>`);
+return;
+}
+const chapterLabel = item.path.length? item.path[item.path.length - 1].title: "章なし";
+const classes = [
+item.index === 0? "firstScene": "",
+item.index === model.scenes.length - 1? "lastScene": "",
+item.next &&!item.hasMainChoice? "noNextChoice": ""
+].filter(Boolean).join(" ");
+parts.push(`<div class="flowRow ${classes}">
+<div class="flowRowChapter">${esc(chapterLabel)}</div>
+<div class="flowMain">${branchNodeHtml(item)}</div>
+<div class="flowBranches">${item.branchChoices.map((info, i) => branchRefHtml(info, item.index, i + 1)).join("")}</div>
+</div>`);
+});
+if(model.orphanChoices.length){
+parts.push(`<div class="flowOrphans">
+<div class="small" style="color:var(--err);font-weight:700;margin-bottom:8px">所属シーンのない選択肢</div>
+<div class="flowBranches">${model.orphanChoices.map((info, i) =>
+branchRefHtml(info, model.scenes.length, i + 1)).join("")}</div>
+</div>`);
+}
+return `<div class="flowViewport ${compact? "compact": ""}" data-flow-viewport>
+<div class="flowCanvas" role="group" aria-label="シーンの分岐フローチャート">${parts.join("")}</div>
+</div>
+<p class="flowLegend">本線はツリー順。右のカードは次シーン以外への選択肢（分岐・合流・後方ジャンプ）で、クリックすると飛び先へツリー・プレビュー・エディタが連動して移動します。黒く沈んだノードは到達不能、赤い破線は警告です。</p>`;
+}
+function branchPreviewHtml(model){
+const item = model.scenes.find(x => x.scene.id === branchSelectedId) || model.scenes[0];
+if(!item){
+return `<div class="flowPreview"><div class="flowPreviewBody"><p class="muted">プレビューするシーンがありません。</p></div></div>`;
+}
+const s = item.scene;
+const info = branchSceneText(s);
+const path = item.path.map(x => x.title).join(" › ") || "章なし（ルート直下）";
+const choices = item.choices.length? item.choices.map(info2 => {
+const c = info2.choice;
+const targetHtml = info2.target
+? `<button type="button" class="small" data-preview-target="${esc(info2.target.id)}">→ ${esc(info2.target.title)}</button>`
+: `<span class="badge err">飛び先なし</span>`;
+return `<div class="flowChoice ${info2.warnings.length? "bad": ""}">
+<div class="flowChoiceText">「${esc(c.text || "（無題の選択肢）")}」</div>
+<div class="flowChoiceMeta">
+${c.cond? `表示条件: ${esc(c.cond)}<br>`: ""}
+${c.effect? `フラグ増減: ${esc(c.effect)}<br>`: ""}
+${info2.kind === "main"? "本線（次のシーン）": info2.direction? esc(info2.direction): ""}
+${info2.warnings.length? `<br><span style="color:var(--err)">⚠ ${esc(info2.warnings.join("／"))}</span>`: ""}
+</div>
+${targetHtml}
+</div>`;
+}).join(""): `<p class="muted small">このシーンに選択肢はありません。${item.next? "次のシーンへ進む選択肢も未設定です。": ""}</p>`;
+const incoming = item.incoming.length
+? item.incoming.map(c => {
+const src = nodeById(work(), c.sceneId);
+return src && src.type !== "chapter"? `<button type="button" class="small" data-preview-target="${esc(src.id)}">${esc(src.title)}「${esc(c.text)}」</button>`: "";
+}).filter(Boolean).join(" ")
+: `<span class="muted small">なし${item.index === 0? "（開始シーン）": ""}</span>`;
+return `<div class="flowPreview">
+<div class="flowPreviewVisual ${item.reachable? "": "unreach"}" style="--flowHue:${branchHue(s.id)}">
+<span class="flowPreviewTag">このシーン</span>
+<span class="flowPreviewBg">${esc(info.background || "背景メモなし")}${info.bgm? `<br>♪ ${esc(info.bgm)}`: ""}</span>
+</div>
+<div class="flowPreviewNote">Note.</div>
+<div class="flowPreviewBody">
+<div class="flowPreviewTitle">${esc(s.title)}</div>
+<div class="flowPreviewPath">${esc(path)} ／ ${charCount(s.body).toLocaleString()}字 ／ ${item.reachable? "到達可能": "到達不能"}</div>
+${branchBadges(item)}
+<div class="flowPreviewExcerpt">${esc(info.excerpt || "（本文はまだありません）")}</div>
+<h3>選択肢と飛び先</h3>
+<div class="flowChoiceList">${choices}</div>
+<h3>入ってくる選択肢</h3>
+<div>${incoming}</div>
+<div class="flowPreviewActions">
+<button type="button" class="primary" data-open-scene="${esc(s.id)}">エディタで開く</button>
+<span class="small muted">ツリー／フローチャート／プレビュー／エディタは連動しています</span>
+</div>
+</div>
+</div>`;
+}
+function ensureBranchSelection(model){
+  // 三者連動: フローチャート／プレビューの選択は常にエディタの現在シーンと一致させる
+  branchWorkId = work().id;
+  branchSelectedId = model.scenes.some(x => x.scene.id === S.currentNodeId)
+    ? S.currentNodeId
+    : (model.scenes[0] ? model.scenes[0].scene.id : null);
+}
+function syncSceneViews(id, opts){
+  if(!id) return;
+  opts = opts || {};
+  // ツリー: 折りたたみは selectNode 側で展開済み。見える位置までスクロール
+  const row = $("tree") ? $("tree").querySelector(`[data-node="${CSS.escape(id)}"]`) : null;
+  if(row) row.scrollIntoView({ block:"nearest", inline:"nearest" });
+  // フローチャート: 広い表示中はそちら、右ペインの分岐タブ表示中はそちらをスクロール
+  const wrapId = opts.flowWrapId ||
+    (document.body.classList.contains("showBranchWide") ? "branchWideWrap"
+      : (typeof currentTab !== "undefined" && currentTab === "branch" ? "branchWrap" : null));
+  if(!wrapId || !$(wrapId)) return;
+  const el = $(wrapId).querySelector(`[data-flow-node="${CSS.escape(id)}"][data-flow-col="0"]`);
+  if(el){
+    if(opts.scrollFlow !== false) el.scrollIntoView({ block:"nearest", inline:"nearest" });
+    if(opts.focusFlow) el.focus({ preventScroll:true });
+  }
+}
+function openBranchScene(id){
+  document.body.classList.remove("showBranchWide");
+  document.body.classList.remove("mPanel");
+  selectNode(id);
+}
+function selectBranchScene(id, container, opts){
+  opts = opts || {};
+  // ノード選択＝そのシーンを開く。ツリー・プレビュー・エディタが同時に切り替わる
+  selectNode(id, undefined, {
+    keepMobilePanel:true,
+    flowWrapId: container && container.id ? container.id : undefined,
+    focusFlow: !!opts.focus,
+    scrollFlow: opts.scroll !== false
+  });
+}
+function bindBranchFlow(wrap, preview){
+if(!wrap) return;
+wrap.querySelectorAll("[data-flow-node]").forEach(el => {
+el.addEventListener("click", () => selectBranchScene(el.dataset.flowNode, wrap));
+el.addEventListener("dblclick", () => openBranchScene(el.dataset.flowNode));
+el.addEventListener("keydown", e => {
+if(e.key === "Enter"){
+e.preventDefault();
+openBranchScene(el.dataset.flowNode);
+}
+});
+});
+wrap.querySelectorAll("[data-flow-missing]").forEach(el => {
+el.addEventListener("click", () => toast("飛び先が未設定、または削除されています。問題パネルでも確認できます"));
+});
+const viewport = wrap.querySelector("[data-flow-viewport]");
+if(viewport){
+viewport.addEventListener("keydown", e => {
+if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) return;
+const current = e.target.closest("[data-flow-row]");
+if(!current) return;
+e.preventDefault();
+const row = Number(current.dataset.flowRow), col = Number(current.dataset.flowCol);
+const all = [...viewport.querySelectorAll("[data-flow-row]")].map(el => ({
+el, row:Number(el.dataset.flowRow), col:Number(el.dataset.flowCol)
+}));
+let candidates = [];
+if(e.key === "ArrowLeft") candidates = all.filter(x => x.row === row && x.col < col)
+.sort((a,b) => b.col - a.col);
+if(e.key === "ArrowRight") candidates = all.filter(x => x.row === row && x.col > col)
+.sort((a,b) => a.col - b.col);
+if(e.key === "ArrowUp") candidates = all.filter(x => x.row < row)
+.sort((a,b) => (b.row - a.row) || Math.abs(a.col - col) - Math.abs(b.col - col));
+if(e.key === "ArrowDown") candidates = all.filter(x => x.row > row)
+.sort((a,b) => (a.row - b.row) || Math.abs(a.col - col) - Math.abs(b.col - col));
+const next = candidates[0];
+if(!next) return;
+if(next.el.dataset.flowNode) selectBranchScene(next.el.dataset.flowNode, wrap, { focus:true});
+else {
+next.el.scrollIntoView({ block:"center", inline:"nearest"});
+next.el.focus({ preventScroll:true});
+}
+});
+}
+if(preview){
+preview.querySelectorAll("[data-preview-target]").forEach(el =>
+el.addEventListener("click", () => selectBranchScene(el.dataset.previewTarget, wrap, { focus:true })));
+preview.querySelectorAll("[data-open-scene]").forEach(el =>
+el.addEventListener("click", () => openBranchScene(el.dataset.openScene)));
+}
+}
+function renderBranch(){
+const w = work();
+const model = buildBranchFlow(w);
+ensureBranchSelection(model);
+const active = document.activeElement;
+const activeFlow = active && active.closest? active.closest("[data-flow-row]"): null;
+const activeWrap = activeFlow && activeFlow.closest("#branchWideWrap")? "wide"
+: activeFlow && activeFlow.closest("#branchWrap")? "inline": null;
+const activeKey = activeFlow
+? (activeFlow.dataset.flowNode || activeFlow.dataset.flowMissing || "") + ":" +
+activeFlow.dataset.flowRow + ":" + activeFlow.dataset.flowCol
+: null;
+const scrollOf = id => {
+const vp = $(id)? $(id).querySelector("[data-flow-viewport]"): null;
+return vp? [vp.scrollTop, vp.scrollLeft]: null;
+};
+const inlineScroll = scrollOf("branchWrap");
+const wideScroll = scrollOf("branchWideWrap");
+
+$("branchWrap").innerHTML = branchFlowHtml(model, true);
+$("branchPreview").innerHTML = branchPreviewHtml(model);
+bindBranchFlow($("branchWrap"), $("branchPreview"));
+
+if(document.body.classList.contains("showBranchWide")){
+$("branchWideWork").textContent = w.title;
+$("branchWideWrap").innerHTML = branchFlowHtml(model, false);
+$("branchWidePreview").innerHTML = branchPreviewHtml(model);
+bindBranchFlow($("branchWideWrap"), $("branchWidePreview"));
+}
+const restoreScroll = (id, pos) => {
+if(!pos ||!$(id)) return;
+const vp = $(id).querySelector("[data-flow-viewport]");
+if(vp){ vp.scrollTop = pos[0]; vp.scrollLeft = pos[1];}
+};
+restoreScroll("branchWrap", inlineScroll);
+restoreScroll("branchWideWrap", wideScroll);
+if(activeWrap && activeKey){
+const root = activeWrap === "wide"? $("branchWideWrap"): $("branchWrap");
+const el = [...root.querySelectorAll("[data-flow-row]")].find(x =>
+((x.dataset.flowNode || x.dataset.flowMissing || "") + ":" + x.dataset.flowRow + ":" + x.dataset.flowCol) === activeKey);
+if(el) el.focus({ preventScroll:true});
+}
+}
+function openBranchWide(){
+if(!isGame()) setMode("game");
+document.body.classList.remove("showDash");
+document.body.classList.remove("showSettings");
+document.body.classList.add("showBranchWide");
+renderBranch();
+const selected = $("branchWideWrap").querySelector(
+`[data-flow-node="${CSS.escape(branchSelectedId || "")}"][data-flow-col="0"]`);
+if(selected) selected.scrollIntoView({ block:"center", inline:"nearest"});
+}
+function closeBranchWide(){
+document.body.classList.remove("showBranchWide");
+}
+
+/* ================= チェック（問題パネル） ================= */
+function parseExprs(str){
+  // "好感度>=3, 鍵入手==true" -> [{name, op, val}]
+  return String(str || "").split(/[,、]/).map(s => s.trim()).filter(Boolean).map(s => {
+    const m = s.match(/^(.+?)(>=|<=|==|!=|\+=|-=|=|>|<)(.+)$/);
+    return m ? { name:m[1].trim(), op:m[2], val:m[3].trim(), raw:s } : { name:s, op:"", val:"", raw:s };
+  });
+}
+function collectProblems(){
+  const w = work();
+  const probs = [];
+  // 要確認 / TODO メモ（両モード共通）
+  w.nodes.filter(n => n.type !== "chapter").forEach(n => {
+    parseMemos(n.body).forEach(memo => {
+      if(memo.cat === "要確認" || memo.cat === "TODO"){
+        const lines = n.body.split("\n").slice(0, memo.line);
+        const pos = lines.join("\n").length + (lines.length ? 1 : 0);
+        probs.push({ level:"warn", kind:memo.cat + "メモ", where:n.title,
+          msg:memo.text || "（本文なし）", nodeId:n.id, pos });
+      }
+    });
+  });
+  if(isGame()){
+    const flagNames = new Set(w.flags.map(f => f.name));
+    const reach = reachableScenes(w);
+    w.nodes.filter(n => n.type !== "chapter").forEach(n => {
+      if(!reach.has(n.id)){
+        probs.push({ level:"err", kind:"到達不能シーン", where:n.title,
+          msg:"どの選択肢からも到達できません", nodeId:n.id, tab:"branch" });
+      }
+    });
+    const nameCount = {};
+    w.flags.forEach(f => { nameCount[f.name] = (nameCount[f.name] || 0) + 1; });
+    w.flags.forEach(f => {
+      if(!f.name.trim()){
+        probs.push({ level:"err", kind:"フラグ名なし", where:"フラグ一覧",
+          msg:"名前が空のフラグがあります", nodeId:S.currentNodeId, tab:"flags" });
+      } else if(nameCount[f.name] > 1){
+        probs.push({ level:"err", kind:"フラグ名の重複", where:"フラグ一覧",
+          msg:"「" + f.name + "」が複数登録されています", nodeId:S.currentNodeId, tab:"flags" });
+      }
+    });
+    w.choices.forEach(c => {
+      const scene = nodeById(w, c.sceneId);
+      const where = (scene ? scene.title : "（所属シーンなし）") + " › 「" + c.text + "」";
+      if(!scene || scene.type === "chapter"){
+        probs.push({ level:"err", kind:"所属シーンなし", where,
+          msg:"選択肢の所属シーンが存在しません", nodeId:S.currentNodeId, tab:"branch" });
+      }
+      if(!c.targetId || !nodeById(w, c.targetId)){
+        probs.push({ level:"err", kind:"飛び先なし", where,
+          msg:c.targetId ? "飛び先シーンが削除されています" : "選択肢の飛び先シーンが未設定です",
+          nodeId:scene ? c.sceneId : S.currentNodeId, tab:"branch" });
+      }
+      [...parseExprs(c.cond), ...parseExprs(c.effect)].forEach(e => {
+        if(e.name && !flagNames.has(e.name)){
+          probs.push({ level:"err", kind:"未定義フラグ", where,
+            msg:"「" + e.name + "」はフラグ一覧にありません", nodeId:c.sceneId, tab:"flags" });
+        }
+      });
+      // 条件矛盾の簡易判定: 同一フラグへの両立しない条件
+      const conds = parseExprs(c.cond);
+      for(let i = 0; i < conds.length; i++){
+        for(let j = i + 1; j < conds.length; j++){
+          const a = conds[i], b = conds[j];
+          if(a.name !== b.name) continue;
+          const na = parseFloat(a.val), nb = parseFloat(b.val);
+          let bad = false;
+          if(a.op === "==" && b.op === "==" && a.val !== b.val) bad = true;
+          if(!isNaN(na) && !isNaN(nb)){
+            if((a.op === ">=" || a.op === ">") && (b.op === "<=" || b.op === "<") && na >= nb) bad = true;
+            if((b.op === ">=" || b.op === ">") && (a.op === "<=" || a.op === "<") && nb >= na) bad = true;
+          }
+          if(bad){
+            probs.push({ level:"err", kind:"条件の矛盾", where,
+              msg:"「" + a.raw + "」と「" + b.raw + "」は両立しません", nodeId:c.sceneId, tab:"branch" });
+          }
+        }
+      }
+    });
+  }
+  return probs;
+}
+function renderProblems(){
+  const probs = collectProblems();
+  const badge = $("probCount");
+  badge.style.display = probs.length ? "" : "none";
+  badge.textContent = probs.length;
+  $("problemList").innerHTML = probs.length ? probs.map((p, i) => `
+    <div class="card problem ${p.level}" data-prob="${i}">
+      <div class="row"><span class="kind">${esc(p.kind)}</span><span class="small muted">${esc(p.where)}</span></div>
+      <div class="row small">${esc(p.msg)}</div>
+    </div>`).join("")
+    : `<p class="muted">問題は見つかりませんでした。</p>`;
+  $("problemList").querySelectorAll("[data-prob]").forEach(el =>
+    el.addEventListener("click", () => {
+      const p = probs[Number(el.dataset.prob)];
+      if(p.nodeId) selectNode(p.nodeId, typeof p.pos === "number" ? p.pos : undefined);
+      if(p.tab) switchTab(p.tab);
+      if(p.tab && typeof p.pos !== "number"){
+        document.body.classList.add("mPanel");
+        document.querySelectorAll("#mobileNav button").forEach(b =>
+          b.classList.toggle("on", b.dataset.mview === "panel"));
+      } else {
+        document.body.classList.remove("mPanel");
+      }
+    }));
+}
+
+/* ================= メモ挿入パレット ================= */
+function visibleTemplates(){
+  return S.templates.filter(t => isGame() || !GAME_CATS.includes(t.cat));
+}
+function renderMemoList(){
+  const q = $("memoSearch").value.trim();
+  const list = visibleTemplates().filter(t => !q || t.name.includes(q) || t.cat.includes(q));
+  $("memoList").innerHTML = list.map(t => `
+    <div class="paletteItem" data-tpl="${esc(t.id)}">
+      <span class="badge" style="color:var(--memo);border-color:var(--memo)">${esc(t.cat)}</span>
+      <span>${esc(t.name)}</span>
+      <span class="sub">//【${esc(t.cat)}】${esc(t.body.replace("$0","▏"))}</span>
+      <button class="small danger" data-del-tpl="${esc(t.id)}">削除</button>
+    </div>`).join("") || `<p class="muted small">テンプレートなし${isGame() ? "" : "（ゲーム用カテゴリは小説用モードでは隠れています）"}</p>`;
+  $("memoList").querySelectorAll("[data-tpl]").forEach(el =>
+    el.addEventListener("click", ev => {
+      if(ev.target.closest("[data-del-tpl]")) return;
+      const t = S.templates.find(x => x.id === el.dataset.tpl);
+      if(t) insertMemo(t);
+    }));
+  $("memoList").querySelectorAll("[data-del-tpl]").forEach(el =>
+    el.addEventListener("click", () => {
+      const t = S.templates.find(x => x.id === el.dataset.delTpl);
+      if(t && !confirm("テンプレート「" + t.name + "」を削除しますか？")) return;
+      S.templates = S.templates.filter(x => x.id !== el.dataset.delTpl);
+      renderMemoList(); persist();
+    }));
+}
+function insertMemo(t){
+  const ta = $("body"), n = curNode();
+  if(!n){ toast("開いている話／シーンがありません"); return; }
+  if(document.body.classList.contains("reading")) toggleRead();
+  const start = ta.selectionStart;
+  const before = ta.value.slice(0, start);
+  const needNlBefore = before.length && !before.endsWith("\n");
+  const raw = "//【" + t.cat + "】" + t.body;
+  const cursorInRaw = raw.indexOf("$0");
+  const line = raw.replace("$0", "");
+  const insert = (needNlBefore ? "\n" : "") + line + "\n";
+  ta.setRangeText(insert, start, start, "end"); // 選択範囲の本文は消さない
+  const pos = start + (needNlBefore ? 1 : 0) + (cursorInRaw >= 0 ? cursorInRaw : line.length);
+  ta.focus(); ta.setSelectionRange(pos, pos);
+  onBodyInput();
+  $("memoOverlay").classList.remove("open");
+  toast("メモを挿入しました（文字数・投稿用コピーから除外）");
+}
+
+/* ================= 検索・置換 ================= */
+function buildSearchRe(){
+  const q = $("searchQ").value;
+  if(!q) return null;
+  try {
+    return new RegExp($("searchRegex").checked ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+  } catch(e){ toast("正規表現が不正です: " + e.message); return null; }
+}
+function doSearch(){
+  const re = buildSearchRe(); if(!re) return;
+  const w = work();
+  let total = 0; const hits = [];
+  w.nodes.filter(n => n.type !== "chapter").forEach(n => {
+    const ms = [...n.body.matchAll(re)];
+    if(ms.length){
+      total += ms.length;
+      hits.push({ node:n, count:ms.length, first:ms[0].index,
+        snippet:n.body.slice(Math.max(0, ms[0].index - 20), ms[0].index + 40).replace(/\n/g, " ") });
+    }
+  });
+  $("searchResult").textContent = "作品全体で " + total + " 件（" + hits.length + " 話／シーン）";
+  $("searchHits").innerHTML = hits.map(h => `
+    <div class="card problem" data-hit="${esc(h.node.id)}" data-pos="${h.first}">
+      <div class="row"><b>${esc(h.node.title)}</b><span class="badge">${h.count}件</span></div>
+      <div class="row small muted">…${esc(h.snippet)}…</div>
+    </div>`).join("");
+  $("searchHits").querySelectorAll("[data-hit]").forEach(el =>
+    el.addEventListener("click", () => selectNode(el.dataset.hit, Number(el.dataset.pos))));
+}
+function replaceInBody(body, re, rep, isRegex){
+  // 通常検索では置換文字列中の $ を特殊記号として扱わない
+  return isRegex ? body.replace(re, rep) : body.replace(re, () => rep);
+}
+function doReplace(){
+  const re = buildSearchRe(); if(!re) return;
+  const rep = $("replaceQ").value;
+  const isRegex = $("searchRegex").checked;
+  const w = work();
+  // メモ行にかかる置換はメモ形式を壊す可能性があるため確認する
+  let memoHits = 0;
+  w.nodes.filter(n => n.type !== "chapter").forEach(n => {
+    n.body.split("\n").forEach(line => {
+      if(MEMO_RE.test(line)) memoHits += (line.match(re) || []).length;
+    });
+  });
+  let hitTotal = 0;
+  w.nodes.filter(n => n.type !== "chapter").forEach(n => {
+    hitTotal += (n.body.match(re) || []).length;
+  });
+  if(!hitTotal){ $("searchResult").textContent = "置換対象がありません"; return; }
+  const warn = memoHits
+    ? "\nうちメモ行に " + memoHits + " 件含まれ、メモ形式（//【カテゴリ】…）が壊れる可能性があります。" : "";
+  if(!confirm(hitTotal + " 件を置換しますか？（この操作は元に戻せません）" + warn)) return;
+  let total = 0;
+  w.nodes.filter(n => n.type !== "chapter").forEach(n => {
+    const ms = n.body.match(re);
+    if(ms){ total += ms.length; n.body = replaceInBody(n.body, re, rep, isRegex); n.updated = nowISO(); }
+  });
+  w.updated = nowISO();
+  renderEditor(true); renderTree(); renderOutline(); renderProblems(); renderBranch();
+  $("searchResult").textContent = total + " 件を置換しました";
+  persist(); toast(total + " 件を置換しました");
+}
+
+/* ================= コマンドパレット ================= */
+let currentTab = "outline";
+function switchTab(tab){
+  currentTab = tab;
+  document.querySelectorAll("#panelTabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("[data-panel]").forEach(p => p.style.display = p.dataset.panel === tab ? "" : "none");
+  if(tab === "problems") renderProblems();
+  if(tab === "branch"){ renderBranch(); renderChoices(); syncSceneViews(S.currentNodeId, {}); }
+  if(tab === "flags") renderFlags();
+  if(tab === "outline") renderOutline();
+}
+const COMMANDS = [
+  { label:"モード切り替え（小説用／ゲームシナリオ用）", sub:"編集機能のオン／オフのみ", run:() => setMode(isGame() ? "novel" : "game") },
+  { label:"メモを挿入…", sub:"コメントアウトされた演出メモ", run:() => openMemo() },
+  { label:"作品全体を検索・置換", sub:"正規表現対応", run:() => { switchTab("search"); document.body.classList.add("mPanel"); $("searchQ").focus(); } },
+  { label:"問題パネルを開く", sub:"未定義フラグ・到達不能・要確認/TODOメモ", run:() => { switchTab("problems"); document.body.classList.add("mPanel"); } },
+  { label:"分岐フローチャートを開く", sub:"縦型・章ラベル・プレビュー付き", run:() => { if(!isGame()) setMode("game"); switchTab("branch"); document.body.classList.add("mPanel"); openBranchWide(); } },
+  { label:"フラグ一覧を開く", sub:"ゲームシナリオ用", run:() => { if(!isGame()) setMode("game"); switchTab("flags"); document.body.classList.add("mPanel"); } },
+  { label:"アウトラインを開く", sub:"章／話／シーン／選択肢", run:() => { switchTab("outline"); document.body.classList.add("mPanel"); } },
+  { label:"読む／書く切り替え", sub:"メモ表示・縦書きは読む画面で", run:() => toggleRead() },
+  { label:"本文をコピー（メモ除外）", sub:"投稿用", run:() => copyBody() },
+  { label:"ダッシュボード／作品一覧", sub:"続きを書く・カレンダー", run:() => { renderDashboard(); document.body.classList.add("showDash"); } },
+  { label:"設定を開く", sub:"アピアランス・保存先・辞書・出力・バックアップ", run:() => openSettings("appearance") },
+  { label:"保存先を選ぶ（一時ファイル）", sub:"Chrome系のみ", run:() => openSettings("save") },
+  { label:"プロジェクトファイルを書き出す", sub:"JSON（拡張子は仮）", run:() => exportProject() },
+  { label:"作品ZIPを書き出す", sub:"txt＋メタ情報", run:() => openSettings("output") },
+  { label:"新しい話／シーンを追加", sub:"ツリーに追加", run:() => addNode(isGame() ? "scene" : "episode") }
+];
+let paletteSel = 0;
+function renderPalette(){
+  const q = $("paletteInput").value.trim();
+  const list = COMMANDS.filter(c => !q || c.label.includes(q) || c.sub.includes(q));
+  paletteSel = Math.min(paletteSel, Math.max(0, list.length - 1));
+  $("paletteList").innerHTML = list.map((c, i) => `
+    <div class="paletteItem ${i === paletteSel ? "sel" : ""}" data-cmd="${COMMANDS.indexOf(c)}">
+      <span>${esc(c.label)}</span><span class="sub">${esc(c.sub)}</span>
+    </div>`).join("") || `<p class="muted small">該当するコマンドなし</p>`;
+  $("paletteList").querySelectorAll("[data-cmd]").forEach(el =>
+    el.addEventListener("click", () => runCommand(Number(el.dataset.cmd))));
+  return list;
+}
+function runCommand(i){
+  $("paletteOverlay").classList.remove("open");
+  document.body.classList.remove("showDash");
+  document.body.classList.remove("showSettings");
+  COMMANDS[i].run();
+}
+function openPalette(){
+  $("paletteOverlay").classList.add("open");
+  $("paletteInput").value = ""; paletteSel = 0; renderPalette();
+  setTimeout(() => $("paletteInput").focus(), 30);
+}
+function openMemo(){
+  $("memoOverlay").classList.add("open");
+  $("memoForm").style.display = "none"; $("memoList").style.display = "";
+  renderMemoList();
+  setTimeout(() => $("memoSearch").focus(), 30);
+}
+
+/* ================= 読む／コピー ================= */
+function toggleRead(){
+  const on = document.body.classList.toggle("reading");
+  $("toggleRead").textContent = on ? "書く" : "読む";
+  $("readTools").style.display = on ? "inline-flex" : "none";
+  renderPreview();
+  if(!on) requestAnimationFrame(() => syncGutter(true));
+}
+async function copyText(text, msg){
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch(err){}
+    ta.remove();
+    toast(ok ? msg : "コピーできませんでした。手動で選択してコピーしてください");
+  }
+}
+function copyBody(){
+  const n = curNode(); if(!n) return;
+  copyText(stripMemos(n.body).replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "").replace(/\n+$/, ""), "本文をコピーしました（メモ除外）");
+}
+
+/* ================= ペイン表示 ================= */
+function applyPanes(){
+  if(!S.panes) S.panes = { tree:true, right:true };
+  document.body.classList.toggle("noTree", !S.panes.tree);
+  document.body.classList.toggle("noRight", !S.panes.right);
+  const bt = $("toggleTreePane"), br = $("toggleRightPane");
+  if(bt){ bt.textContent = S.panes.tree ? "◀ ツリー" : "ツリー ▶"; bt.setAttribute("aria-pressed", String(S.panes.tree)); }
+  if(br){ br.textContent = S.panes.right ? "パネル ▶" : "◀ パネル"; br.setAttribute("aria-pressed", String(S.panes.right)); }
+  requestAnimationFrame(() => syncGutter(true));
+}
+
+/* ================= アピアランス ================= */
+function applyAppearance(){
+  const a = S.appearance, r = document.documentElement;
+  if(!["dark","light","auto"].includes(a.theme)) a.theme = "auto"; // 不正値は既定のブラウザ準拠へ寄せる
+  const effective = a.theme === "auto"
+    ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : a.theme;
+  r.dataset.theme = effective;
+  r.dataset.themeSetting = a.theme;
+  r.style.colorScheme = effective;
+  const bt = $("btnTheme");
+  if(bt){
+    const names = { auto:"ブラウザ準拠", light:"ライト", dark:"ダーク" };
+    const next = { auto:"ライト", light:"ダーク", dark:"ブラウザ準拠" };
+    bt.textContent = a.theme === "auto" ? "◐" : a.theme === "light" ? "☀" : "☾";
+    bt.title = "テーマ: " + names[a.theme] + (a.theme === "auto" ? "（現在" + (effective === "dark" ? "ダーク" : "ライト") + "）" : "") + "。クリックで" + next[a.theme];
+    bt.setAttribute("aria-label", bt.title);
+  }
+  const td = $("thDark"), tl = $("thLight"), ta = $("thAuto");
+  if(td){ td.classList.toggle("on", a.theme === "dark"); td.setAttribute("aria-pressed", String(a.theme === "dark")); }
+  if(tl){ tl.classList.toggle("on", a.theme === "light"); tl.setAttribute("aria-pressed", String(a.theme === "light")); }
+  if(ta){ ta.classList.toggle("on", a.theme === "auto"); ta.setAttribute("aria-pressed", String(a.theme === "auto"));
+    ta.textContent = "ブラウザ準拠（現在: " + (effective === "dark" ? "ダーク" : "ライト") + "）"; }
+  r.style.setProperty("--edfont", a.fontFamily === "gothic"
+    ? '"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,system-ui,sans-serif'
+    : '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif');
+  r.style.setProperty("--fs", a.fontSize + "px");
+  r.style.setProperty("--lh", a.lineHeight);
+  r.style.setProperty("--ls", a.letterSpacing + "em");
+  r.style.setProperty("--edw", (a.width * a.fontSize) + "px"); // 表示幅emは本文文字サイズ基準
+  syncGutter(true);
+}
+
+/* ================= 設定 ================= */
+const SET_CATS = [
+  ["appearance","アピアランス"],["save","保存先"],["dict","メモテンプレート辞書"],
+  ["branch","分岐"],["output","出力"],["backup","バックアップ"],["shortcuts","ショートカット"]
+];
+let setCat = "appearance";
+function openSettings(cat){
+  document.body.classList.remove("showDash");
+  document.body.classList.add("showSettings");
+  if(cat) setCat = cat;
+  renderSettings();
+}
+function setItem(label, desc, control){
+  return `<div class="setItem"><div class="lab">${label}</div><div class="desc">${desc}</div>${control}</div>`;
+}
+function renderSettings(){
+  $("setCats").innerHTML = SET_CATS.map(([id,label]) =>
+    `<button data-cat="${id}" class="${id===setCat?"on":""}">${label}</button>`).join("") +
+    `<button data-cat="__close">← エディタへ戻る</button>`;
+  $("setCats").querySelectorAll("[data-cat]").forEach(b =>
+    b.addEventListener("click", () => {
+      if(b.dataset.cat === "__close"){ document.body.classList.remove("showSettings"); return; }
+      setCat = b.dataset.cat; renderSettings();
+    }));
+  const a = S.appearance, w = work();
+  let html = "";
+  if(setCat === "appearance"){
+    html = `<h2>アピアランス</h2>` +
+      setItem("テーマ", "ダーク／ライト／ブラウザ準拠。ブラウザ準拠はOS／ブラウザの配色設定（prefers-color-scheme）に追従し、変更にもリアルタイムで追従します。既定はブラウザ準拠です。",
+        `<div class="seg"><button id="thDark" class="${a.theme==="dark"?"on":""}" aria-pressed="${a.theme==="dark"}">ダーク</button>
+         <button id="thLight" class="${a.theme==="light"?"on":""}" aria-pressed="${a.theme==="light"}">ライト</button>
+         <button id="thAuto" class="${a.theme==="auto"?"on":""}" aria-pressed="${a.theme==="auto"}">ブラウザ準拠（現在: ${document.documentElement.dataset.theme==="dark"?"ダーク":"ライト"}）</button></div>`) +
+      setItem("本文フォント", "システムフォントの明朝／ゴシックから選びます。Webフォントは読み込みません。読むプレビューと分岐プレビューにも効きます。",
+        `<div class="seg"><button id="ffMincho" class="${a.fontFamily!=="gothic"?"on":""}" aria-pressed="${a.fontFamily!=="gothic"}">明朝</button>
+         <button id="ffGothic" class="${a.fontFamily==="gothic"?"on":""}" aria-pressed="${a.fontFamily==="gothic"}">ゴシック</button></div>`) +
+      setItem("文字サイズ", "本文の文字サイズ（px）。スマホビューや縦書きの見え方にも効きます。",
+        `<input type="range" id="apFs" min="13" max="22" step="1" value="${a.fontSize}"> <b id="apFsV">${a.fontSize}px</b>`) +
+      setItem("行間", "本文の行の高さ。読みやすさと1画面の行数のバランスで決めます。",
+        `<input type="range" id="apLh" min="1.5" max="2.4" step="0.1" value="${a.lineHeight}"> <b id="apLhV">${a.lineHeight}</b>`) +
+      setItem("字間", "文字同士の間隔（em）。",
+        `<input type="range" id="apLs" min="0" max="0.12" step="0.01" value="${a.letterSpacing}"> <b id="apLsV">${a.letterSpacing}em</b>`) +
+      setItem("表示幅", "本文カラムの最大幅（em）。既定は64emです。ツリー／右パネルはエディタ上部のトグルで折りたたんで、本文を全幅近くまで広げられます。スマホでは画面幅いっぱいになります。",
+        `<input type="range" id="apW" min="32" max="90" step="1" value="${a.width}"> <b id="apWV">${a.width}em</b>`);
+  } else if(setCat === "save"){
+    const supported = "showDirectoryPicker" in window;
+    html = `<h2>保存先</h2>` +
+      setItem("自動保存（一時ファイル）",
+        "ユーザーが決めた保存先へ、作品ごとの一時ファイルを間引いて書き出します。一時ファイルは復旧用で、プロジェクトファイル書き出しや作品ZIP書き出しとは別です。Drive接続は任意で、このモックでは接続しません。保存先にDriveやiCloud等の同期フォルダを選べば、接続なしでも受け渡せます。",
+        supported ? `
+          <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="primary" id="pickDir">保存先フォルダを選ぶ</button>
+            <button id="writeTemp" ${dirHandle ? "" : "disabled"}>今すぐ一時ファイルを書く</button>
+            <span class="small muted" id="dirInfo">${dirHandle ? "保存先: " + esc(dirHandle.name) : "保存先は未選択です"}</span>
+          </div>
+          <p class="small muted">許可状態: <b id="permInfo">${dirHandle ? tempPermState + "（このセッション）" : "未許可"}</b> ／
+          最終一時ファイル書き出し: <b>${lastTempWrite ? fmtDate(lastTempWrite) : "まだ書いていません"}</b></p>
+          <p class="small muted">許可が切れた場合はその状態を表示し、許可し直すまで編集内容を失わない形にします。モックでは保存先ハンドルを再読み込み後まで保持しないため、開き直したら選び直しが必要です（実機確認は未了）。</p>`
+        : `
+          <div class="card">
+            <p><span class="badge err">対象外の環境</span></p>
+            <p class="small">このブラウザでは、保存先フォルダを選んで書き戻す仕組みが使えません。本エディタはChrome系前提で、Safari／Firefox／iOS上のブラウザは対象外とし、代替方式は作りません。</p>
+            <p class="small"><b>Braveの場合</b>は初期状態で無効なため、次の手順で有効化できます。</p>
+            <ol class="small" style="line-height:1.9">
+              <li>アドレスバーに <code>brave://flags/#file-system-access-api</code> と入力して開く</li>
+              <li>「File System Access API」を <b>Enabled</b> にする</li>
+              <li>Braveを再起動して、このページを開き直す</li>
+            </ol>
+            <p class="small muted">iOS上のBraveは中身がWebKitのため、この手順でも使えません。</p>
+          </div>`) +
+      setItem("端末内データ（モック用）",
+        "このモックは感触確認のため localStorage にサンプルデータを保存しています。本実装の保存方式ではありません。",
+        `<button id="resetMock">サンプルデータを初期状態に戻す</button>`);
+  } else if(setCat === "dict"){
+    html = `<h2>メモテンプレート辞書</h2>
+      <p class="small muted">エンジン用コマンドは入れません。挿入されるのは「//【カテゴリ】本文」のコメント行で、文字数・投稿用コピーから除外されます。ゲーム用カテゴリ（背景・立ち絵・表情・BGM・SE・演出）は小説用モードでは隠れます。</p>
+      <div id="dictList"></div>
+      <button class="primary" id="dictAdd">＋テンプレートを登録</button>`;
+  } else if(setCat === "branch"){
+    const probs = collectProblems().filter(p => p.level === "err");
+    html = `<h2>分岐</h2>` +
+      setItem("分岐チェック", "未定義フラグ、到達不能シーン、飛び先なし、条件の矛盾を問題パネルに一覧します。小説用モードでは分岐まわりは隠れますが、データは消えません。",
+        `<p class="small">現在の作品「${esc(w.title)}」: フラグ ${w.flags.length} 件／選択肢 ${w.choices.length} 件／
+         ${isGame() ? "エラー " + probs.length + " 件" : "小説用モードのためチェック停止中"}</p>
+         <button id="goProblems">問題パネルを開く</button>`) +
+      setItem("分岐フローチャートの表示方式", "本線はツリー順の縦型フローチャートで、章ラベルと区切り線を表示します。次シーン以外への選択肢は右側の参照カードとして出し、合流・後方ジャンプ・飛び先なしもそのまま見せます。ノードを選ぶとプレビュー、ダブルクリック／Enterでシーンを開きます。", "");
+  } else if(setCat === "output"){
+    html = `<h2>出力</h2>` +
+      setItem("プロジェクトファイル書き出し",
+        "1ファイルで書き出して読み込めば編集の続きができる形です。作品構造・本文・設定・メモテンプレート辞書・フラグ／分岐定義・投稿状態を含みます。拡張子は .stpf です。",
+        `<div style="display:flex;gap:8px;flex-wrap:wrap">
+           <button class="primary" id="expProject">プロジェクトファイルを書き出す（仮拡張子）</button>
+           <button id="impProject">プロジェクトファイルを読み込む</button>
+         </div>`) +
+      setItem("作品ZIP書き出し",
+        "フォルダ階層と話／シーンごとのプレーンテキスト＋メタ情報をまとめます。エディタがなくても中身が読める形です。外部ライブラリなしで無圧縮ZIPを生成します。",
+        `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+           <label>メモの扱い
+             <select id="zipMemoMode">
+               <option value="keep">コメントとして残す</option>
+               <option value="strip">除去する</option>
+               <option value="list">除去して演出リストを別に出す</option>
+             </select></label>
+           <button class="primary" id="expZip">作品ZIPを書き出す</button>
+         </div>
+         <p class="small muted">最終書き出し: ${w.lastExport ? fmtDate(w.lastExport) : "未書き出し"}（一時ファイルだけでは保存先削除や端末故障で失われるため、明示的な書き出しを用意します）</p>`) +
+      setItem("エンジン向け成型について",
+        "主要ノベルエンジンへそのまま入れて完成する形の成型は目指しません。本文の流し込みと演出メモ・分岐／フラグ定義の引き渡しまでが本エディタの範囲で、スクリプトを組む作業はVS Code側です。", "");
+  } else if(setCat === "backup"){
+    html = `<h2>バックアップ</h2>` +
+      setItem("一時ファイルからの復旧",
+        "起動時に一時ファイルが正式な保存より新しい場合は復旧できる形にします。自動で戻すか確認するかは未決定です。",
+        `<button id="showRecovery">復旧ダイアログを表示（モック）</button>`) +
+      setItem("世代バックアップ",
+        "Drive接続時は本番データ＋話ごとに3バージョン前までの保持を希望、という旧仕様メモの内容です。Drive接続は任意で、モックでは接続しません。未接続時はプロジェクトファイル／ZIPの書き出しで代替します。", "");
+  } else if(setCat === "shortcuts"){
+    html = `<h2>ショートカット</h2>
+      <p class="small muted">有効／無効の切り替えとキー付け替えができます。付け替えは「変更」を押してからキーを押してください（Ctrl／Shift付きで記録します）。</p>` +
+      S.shortcuts.map(s => `
+        <div class="setItem"><div class="lab">${esc(s.label)}
+          <span class="badge ${s.enabled ? "ok" : ""}">${esc(s.key)}</span>
+          <label class="small"><input type="checkbox" data-sc-toggle="${esc(s.id)}" ${s.enabled ? "checked" : ""}> 有効</label>
+          <button class="small" data-sc-rebind="${esc(s.id)}">変更</button>
+        </div></div>`).join("");
+  }
+  $("setInner").innerHTML = html;
+  bindSettings();
+}
+let rebindHandler = null;
+function bindSettings(){
+  const a = S.appearance;
+  const on = (id, ev, fn) => { const el = $(id); if(el) el.addEventListener(ev, fn); };
+  on("thDark","click",() => { a.theme = "dark"; applyAppearance(); renderSettings(); persist(); });
+  on("thLight","click",() => { a.theme = "light"; applyAppearance(); renderSettings(); persist(); });
+  on("thAuto","click",() => { a.theme = "auto"; applyAppearance(); renderSettings(); persist(); });
+  on("ffMincho","click",() => { a.fontFamily = "mincho"; applyAppearance(); renderSettings(); persist(); });
+  on("ffGothic","click",() => { a.fontFamily = "gothic"; applyAppearance(); renderSettings(); persist(); });
+  const range = (id, vid, key, fmt) => on(id,"input",e => {
+    a[key] = parseFloat(e.target.value); $(vid).textContent = fmt(a[key]); applyAppearance(); persist();
+  });
+  range("apFs","apFsV","fontSize",v => v + "px");
+  range("apLh","apLhV","lineHeight",v => v);
+  range("apLs","apLsV","letterSpacing",v => v + "em");
+  range("apW","apWV","width",v => v + "em");
+  on("pickDir","click",pickDirectory);
+  on("writeTemp","click",() => writeTempFile(true));
+  on("resetMock","click",() => {
+    if(confirm("サンプルデータを初期状態に戻しますか？（モック内の編集は消えます）")){
+      localStorage.removeItem(LS_KEY); S = sampleState();
+      applyAppearance(); applyPanes();
+      setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderDashboard(); renderSettings();
+      toast("初期状態に戻しました");
+    }
+  });
+  on("dictAdd","click",() => { document.body.classList.remove("showSettings"); openMemo(); showMemoForm(); });
+  const dict = $("dictList");
+  if(dict){
+    dict.innerHTML = S.templates.map(t => `
+      <div class="card"><div class="row">
+        <span class="badge" style="color:var(--memo);border-color:var(--memo)">${esc(t.cat)}</span>
+        <b>${esc(t.name)}</b><span class="small muted" style="flex:1">//【${esc(t.cat)}】${esc(t.body.replace("$0","▏"))}</span>
+        <button class="small danger" data-dict-del="${esc(t.id)}">削除</button>
+      </div></div>`).join("");
+    dict.querySelectorAll("[data-dict-del]").forEach(b => b.addEventListener("click", () => {
+      const t = S.templates.find(x => x.id === b.dataset.dictDel);
+      if(t && !confirm("テンプレート「" + t.name + "」を削除しますか？")) return;
+      S.templates = S.templates.filter(x => x.id !== b.dataset.dictDel);
+      renderSettings(); persist();
+    }));
+  }
+  on("goProblems","click",() => {
+    document.body.classList.remove("showSettings");
+    switchTab("problems"); document.body.classList.add("mPanel");
+  });
+  on("expProject","click",exportProject);
+  on("impProject","click",() => $("importFile").click());
+  on("expZip","click",() => exportZip($("zipMemoMode").value));
+  on("showRecovery","click",() => {
+    $("recTempInfo").textContent = "一時ファイル: " + (lastTempWrite ? fmtDate(lastTempWrite) : "（モック）本日 16:20");
+    $("recMainInfo").textContent = "正式な保存: " + fmtDate(work().lastExport || work().updated);
+    $("recoveryOverlay").classList.add("open");
+  });
+  document.querySelectorAll("[data-sc-toggle]").forEach(cb => cb.addEventListener("change", () => {
+    const s = S.shortcuts.find(x => x.id === cb.dataset.scToggle);
+    s.enabled = cb.checked; persist(); renderSettings();
+  }));
+  document.querySelectorAll("[data-sc-rebind]").forEach(b => b.addEventListener("click", () => {
+    if(rebindHandler) document.removeEventListener("keydown", rebindHandler, true);
+    b.textContent = "キーを押してください…（Escで取消）";
+    rebindHandler = e => {
+      e.preventDefault(); e.stopPropagation();
+      if(["Control","Shift","Alt","Meta"].includes(e.key)) return;
+      document.removeEventListener("keydown", rebindHandler, true);
+      rebindHandler = null;
+      if(e.key === "Escape"){ renderSettings(); return; }
+      const combo = keyCombo(e);
+      const s = S.shortcuts.find(x => x.id === b.dataset.scRebind);
+      const conflict = S.shortcuts.find(x => x.id !== s.id && x.enabled && x.key === combo);
+      if(conflict){
+        renderSettings();
+        toast("「" + conflict.label + "」と競合するため変更しませんでした");
+        return;
+      }
+      s.key = combo;
+      persist(); renderSettings(); toast("ショートカットを変更しました: " + s.key);
+    };
+    document.addEventListener("keydown", rebindHandler, true);
+  }));
+}
+function showMemoForm(){
+  $("memoList").style.display = "none";
+  $("memoForm").style.display = "";
+  $("tplName").value = ""; $("tplBody").value = "$0";
+  // 小説用モードではゲーム用カテゴリを選べないようにする
+  [...$("tplCat").options].forEach(o => { o.disabled = !isGame() && GAME_CATS.includes(o.value); });
+  if(!isGame() && GAME_CATS.includes($("tplCat").value)) $("tplCat").value = "要確認";
+  setTimeout(() => $("tplName").focus(), 30);
+}
+
+/* ================= 保存先（一時ファイル） ================= */
+let tempPermState = "未許可"; // 未許可 / 許可済み / 許可切れ
+function renderSaveState(){
+  const el = $("saveState");
+  if(dirHandle) el.textContent = "保存先: " + dirHandle.name +
+    (tempPermState === "許可切れ" ? "（許可切れ・設定から許可し直してください）"
+      : lastTempWrite ? "／一時ファイル " + fmtDate(lastTempWrite) : "");
+  else if("showDirectoryPicker" in window) el.textContent = "保存先: 未選択（モック保存中）";
+  else el.textContent = "保存先: 対象外の環境（モック保存中）";
+}
+async function pickDirectory(){
+  try {
+    dirHandle = await window.showDirectoryPicker({ mode:"readwrite" });
+    toast("保存先を設定しました: " + dirHandle.name);
+    await writeTempFile(true);
+    renderSettings(); renderSaveState();
+  } catch(e){
+    if(e.name !== "AbortError") toast("保存先を選べませんでした: " + e.message);
+  }
+}
+let tempTimer = null;
+function scheduleTempWrite(){
+  if(!dirHandle) return;
+  clearTimeout(tempTimer);
+  tempTimer = setTimeout(() => writeTempFile(false), 1500); // 間引き
+}
+let tempWriting = false, tempWritePending = false, tempPermToastShown = false;
+async function writeTempFile(announce){
+  if(!dirHandle){ if(announce) toast("保存先が未選択です"); return; }
+  if(tempWriting){ tempWritePending = true; return; }
+  tempWriting = true;
+  try {
+    if(dirHandle.queryPermission){
+      const perm = await dirHandle.queryPermission({ mode:"readwrite" });
+      if(perm !== "granted"){
+        // 自動書き出しでは許可ダイアログを出さない（ユーザー操作時のみ要求する）
+        if(!announce){
+          tempPermState = "許可切れ";
+          renderSaveState();
+          if(!tempPermToastShown){ tempPermToastShown = true;
+            toast("保存先の許可が切れています。設定＞保存先から許可し直してください（編集内容は端末内に残っています）"); }
+          return;
+        }
+        const req = await dirHandle.requestPermission({ mode:"readwrite" });
+        if(req !== "granted"){
+          tempPermState = "許可切れ"; renderSaveState();
+          toast("保存先への許可がありません。許可し直してください");
+          return;
+        }
+      }
+    }
+    tempPermState = "許可済み"; tempPermToastShown = false;
+    // 作品ごとの一時ファイル（仕様どおり）。設定・辞書は各ファイルに同梱する
+    for(const w of S.works){
+      const fh = await dirHandle.getFileHandle("autosave-" + w.id + ".json", { create:true });
+      const ws = await fh.createWritable();
+      await ws.write(JSON.stringify({
+        kind:"temp-autosave-mock", savedAt:nowISO(), workId:w.id,
+        state:{ mode:S.mode, currentWorkId:S.currentWorkId, currentNodeId:S.currentNodeId,
+          selectedNodeId:S.selectedNodeId, selectedNodeIds:S.selectedNodeIds,
+          appearance:S.appearance, panes:S.panes,
+          shortcuts:S.shortcuts, templates:S.templates, works:[w], activity:S.activity }
+      }, null, 2));
+      await ws.close();
+    }
+    lastTempWrite = nowISO();
+    renderSaveState();
+    if(announce) toast("一時ファイルを書き出しました（作品ごと）");
+  } catch(e){
+    if(announce) toast("一時ファイルを書けませんでした: " + e.message);
+  } finally {
+    tempWriting = false;
+    if(tempWritePending){ tempWritePending = false; scheduleTempWrite(); }
+  }
+}
+
+/* ================= 書き出し／読み込み ================= */
+function safeFileName(s, fallback){
+  const cleaned = String(s || "").replace(/[\\/:*?"<>|]/g, "_")
+    .replace(/^\.+/, "").replace(/\s+$/, "").slice(0, 80);
+  return cleaned || fallback;
+}
+function download(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function exportProject(){
+  const data = { kind:"novel-game-editor-project-mock", version:1, exportedAt:nowISO(), state:S };
+  download(new Blob([JSON.stringify(data, null, 2)], { type:"application/json" }),
+    safeFileName(work().title, "project") + ".stpf");
+  work().lastExport = nowISO(); persist(); renderDashboard();
+  toast("プロジェクトファイルを書き出しました（拡張子は仮）");
+}
+function importProject(file){
+  file.text().then(text => {
+    const data = JSON.parse(text);
+    const raw = (data && typeof data === "object" && data.state) ? data.state : data;
+    // 先に正規化して検証し、通った場合だけ現在の状態を置き換える
+    const st = normalizeState(JSON.parse(JSON.stringify(raw)));
+    if(!confirm("プロジェクトファイルを読み込むと、現在のモック内の編集は置き換わります。続けますか？")) return;
+    S = st;
+    treeAnchorId = S.selectedNodeId;
+    setTreeSelectMode(false);
+    applyAppearance(); applyPanes();
+    setMode(S.mode || "novel", { silent:true });
+    renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+    document.body.classList.remove("showSettings");
+    persist(); toast("プロジェクトファイルを読み込みました");
+  }).catch(e => toast("読み込めませんでした: " + e.message));
+}
+/* 無圧縮ZIP（STORE）を自前生成 */
+const CRC_TABLE = (() => {
+  const t = new Int32Array(256);
+  for(let n = 0; n < 256; n++){
+    let c = n;
+    for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c;
+  }
+  return t;
+})();
+function crc32(bytes){
+  let c = 0xFFFFFFFF;
+  for(let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files){ // files: [{name, text}]
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  const u16 = v => [v & 255, (v >> 8) & 255];
+  const u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = enc.encode(f.text);
+    const crc = crc32(data);
+    const local = new Uint8Array([
+      ...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), // UTF-8フラグ, STORE
+      ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length),
+      ...u16(name.length), ...u16(0), ...name
+    ]);
+    chunks.push(local, data);
+    central.push(new Uint8Array([
+      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0),
+      ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length),
+      ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(offset), ...name
+    ]));
+    offset += local.length + data.length;
+  });
+  const centralSize = central.reduce((a,c) => a + c.length, 0);
+  const end = new Uint8Array([
+    ...u32(0x06054b50), ...u16(0), ...u16(0),
+    ...u16(files.length), ...u16(files.length),
+    ...u32(centralSize), ...u32(offset), ...u16(0)
+  ]);
+  return new Blob([...chunks, ...central, end], { type:"application/zip" });
+}
+function exportZip(memoMode){
+  const w = work();
+  const files = [];
+  const memoList = [];
+  const safe = s => safeFileName(s, "無題");
+  let idx = 0;
+  const walkZip = (parentId, folder) => {
+    childrenOf(w, parentId).forEach(n => {
+    const put = (node, folder) => {
+      idx++;
+      let body = node.body;
+      if(memoMode !== "keep") body = stripMemos(body);
+      if(memoMode === "list"){
+        parseMemos(node.body).forEach(m =>
+          memoList.push(node.title + "（" + (m.line+1) + "行目）【" + m.cat + "】" + m.text));
+      }
+      files.push({ name: folder + String(idx).padStart(3,"0") + "_" + safe(node.title) + ".txt",
+        text: node.title + "\n\n" + body + "\n" });
+    };
+    if(n.type === "chapter") walkZip(n.id, folder + safe(n.title) + "/");
+    else put(n, folder);
+    });
+  };
+  walkZip(null, "");
+  if(memoMode === "list"){
+    files.push({ name:"演出リスト.txt", text:"演出メモ一覧（" + w.title + "）\n\n" + memoList.join("\n") + "\n" });
+  }
+  const meta = {
+    title:w.title, kind:w.kind, status:w.status, exportedAt:nowISO(), memoMode,
+    flags:w.flags, choices:w.choices,
+    nodes:w.nodes.map(n => ({ id:n.id, type:n.type, parentId:n.parentId, title:n.title, postStatus:n.postStatus, chars:charCount(n.body) }))
+  };
+  files.push({ name:"meta.json", text: JSON.stringify(meta, null, 2) });
+  download(makeZip(files), safeFileName(w.title, "work") + ".zip");
+  w.lastExport = nowISO(); persist(); renderDashboard();
+  toast("作品ZIPを書き出しました（メモ: " + ({keep:"残す",strip:"除去",list:"演出リスト別出し"})[memoMode] + "）");
+}
+
+/* ================= 入力・イベント ================= */
+function onBodyInput(){
+  const n = curNode(); if(!n) return;
+  n.body = $("body").value;
+  n.updated = nowISO(); work().updated = nowISO();
+  touchActivity(n.title);
+  updateCounts(); syncGutter(true);
+  if(document.body.classList.contains("reading")) renderPreview();
+  renderProblems();
+  clearTimeout(onBodyInput._t);
+  onBodyInput._t = setTimeout(() => { renderTree(); renderOutline(); renderBranch(); }, 600);
+  persist();
+}
+function keyCombo(e){
+  const parts = [];
+  if(e.ctrlKey || e.metaKey) parts.push("Ctrl");
+  if(e.shiftKey) parts.push("Shift");
+  if(e.altKey) parts.push("Alt");
+  parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  return parts.join("+");
+}
+function shortcutEnabled(id){
+  const s = S.shortcuts.find(x => x.id === id);
+  return s && s.enabled ? s.key : null;
+}
+function init(){
+  applyAppearance(); applyPanes(); initTreeDnD();
+  setMode(S.mode || "novel", { silent:true });
+  renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags();
+  renderBranch(); renderProblems(); renderDashboard(); renderSaveState();
+  switchTab("outline");
+
+  $("modeNovel").addEventListener("click", () => setMode("novel"));
+  $("modeGame").addEventListener("click", () => setMode("game"));
+  $("newNovelWork").addEventListener("click", () => createWork("novel"));
+  $("newGameWork").addEventListener("click", () => createWork("game"));
+  $("btnDash").addEventListener("click", () => { renderDashboard(); document.body.classList.toggle("showDash"); document.body.classList.remove("showSettings"); });
+  $("btnSettings").addEventListener("click", () => {
+    if(document.body.classList.contains("showSettings")) document.body.classList.remove("showSettings");
+    else openSettings(setCat);
+  });
+  $("btnTheme").addEventListener("click", () => {
+    const order = ["auto","light","dark"];
+    S.appearance.theme = order[(order.indexOf(S.appearance.theme) + 1) % order.length];
+    applyAppearance(); persist();
+  });
+  $("btnPalette").addEventListener("click", openPalette);
+  $("btnMemo").addEventListener("click", openMemo);
+  $("treeFilter").addEventListener("input", renderTree);
+  $("toggleTreePane").addEventListener("click", () => { S.panes.tree = !S.panes.tree; applyPanes(); persist(); });
+  $("toggleRightPane").addEventListener("click", () => { S.panes.right = !S.panes.right; applyPanes(); persist(); });
+  $("treeSelectMode").addEventListener("click", () => {
+    setTreeSelectMode(!treeSelectMode);
+    if(treeSelectMode && !treeSelectionIds().length && S.currentNodeId)
+      setTreeSelection([S.currentNodeId], S.currentNodeId);
+    renderTree();
+  });
+  $("treeSelClear").addEventListener("click", clearTreeSelection);
+  $("addChapter").addEventListener("click", () => addNode("chapter"));
+  $("addNode").addEventListener("click", () => addNode(isGame() ? "scene" : "episode"));
+  $("dupNode").addEventListener("click", duplicateSelected);
+  $("upNode").addEventListener("click", () => moveNode(-1));
+  $("downNode").addEventListener("click", () => moveNode(1));
+  $("delNode").addEventListener("click", deleteSelected);
+  $("body").addEventListener("input", onBodyInput);
+  $("body").addEventListener("scroll", () => syncGutter(false));
+  window.addEventListener("resize", () => syncGutter(true));
+  $("nodeTitle").addEventListener("input", e => {
+    const n = curNode(); if(!n) return;
+    n.title = e.target.value; n.updated = nowISO();
+    renderTree(); renderOutline(); renderBranch(); persist();
+  });
+  $("postStatus").addEventListener("change", e => {
+    const n = curNode(); if(!n) return;
+    n.postStatus = e.target.value; renderTree(); renderOutline(); persist();
+  });
+  $("copyTitle").addEventListener("click", () => { const n = curNode(); if(n) copyText(n.title, "タイトルをコピーしました"); });
+  $("copyBody").addEventListener("click", copyBody);
+  $("toggleRead").addEventListener("click", toggleRead);
+  $("toggleMemoView").addEventListener("click", e => {
+    showMemosInPreview = !showMemosInPreview;
+    e.target.textContent = "メモ表示: " + (showMemosInPreview ? "ON" : "OFF");
+    renderPreview();
+  });
+  $("toggleVertical").addEventListener("click", e => {
+    const on = $("preview").classList.toggle("vertical");
+    e.target.textContent = on ? "横書き" : "縦書き";
+  });
+  document.querySelectorAll("#panelTabs button").forEach(b =>
+    b.addEventListener("click", () => switchTab(b.dataset.tab)));
+  $("addFlag").addEventListener("click", () => {
+    work().flags.push({ id:uid(), name:"新しいフラグ", type:"真偽", init:"false", note:"" });
+    renderFlags(); renderProblems(); persist();
+  });
+  $("addChoice").addEventListener("click", () => {
+    const n = curNode(); if(!n) return;
+    work().choices.push({ id:uid(), sceneId:n.id, text:"新しい選択肢", cond:"", effect:"", targetId:"" });
+    renderChoices(); renderProblems(); renderBranch(); renderOutline(); persist();
+  });
+  $("expandBranch").addEventListener("click", openBranchWide);
+  $("closeBranchWide").addEventListener("click", closeBranchWide);
+  $("doSearch").addEventListener("click", doSearch);
+  $("doReplace").addEventListener("click", doReplace);
+  $("searchQ").addEventListener("keydown", e => { if(e.key === "Enter") doSearch(); });
+
+  // パレット
+  $("paletteInput").addEventListener("input", () => { paletteSel = 0; renderPalette(); });
+  $("paletteInput").addEventListener("keydown", e => {
+    const list = renderPalette();
+    if(e.key === "ArrowDown"){ e.preventDefault(); paletteSel = Math.min(paletteSel + 1, list.length - 1); renderPalette(); }
+    else if(e.key === "ArrowUp"){ e.preventDefault(); paletteSel = Math.max(paletteSel - 1, 0); renderPalette(); }
+    else if(e.key === "Enter" && list[paletteSel]) runCommand(COMMANDS.indexOf(list[paletteSel]));
+  });
+  $("paletteOverlay").addEventListener("click", e => { if(e.target === e.currentTarget) e.currentTarget.classList.remove("open"); });
+  $("memoOverlay").addEventListener("click", e => { if(e.target === e.currentTarget) e.currentTarget.classList.remove("open"); });
+  $("memoClose").addEventListener("click", () => $("memoOverlay").classList.remove("open"));
+  $("memoSearch").addEventListener("input", renderMemoList);
+  $("memoSearch").addEventListener("keydown", e => {
+    if(e.key !== "Enter") return;
+    const q = $("memoSearch").value.trim();
+    const t = visibleTemplates().find(x => !q || x.name.includes(q) || x.cat.includes(q));
+    if(t) insertMemo(t);
+  });
+  $("memoNew").addEventListener("click", showMemoForm);
+  $("tplCancel").addEventListener("click", openMemo);
+  $("tplSave").addEventListener("click", () => {
+    const name = $("tplName").value.trim();
+    if(!name){ toast("名前を入れてください"); return; }
+    S.templates.push({ id:uid(), name, cat:$("tplCat").value, body:$("tplBody").value || "$0" });
+    persist(); openMemo(); toast("テンプレートを登録しました");
+  });
+  $("recDiscard").addEventListener("click", () => { $("recoveryOverlay").classList.remove("open"); toast("一時ファイルを破棄しました（モック）"); });
+  $("recRestore").addEventListener("click", () => { $("recoveryOverlay").classList.remove("open"); toast("一時ファイルから復旧しました（モック）"); });
+  $("importFile").addEventListener("change", e => {
+    if(e.target.files[0]) importProject(e.target.files[0]);
+    e.target.value = "";
+  });
+  document.querySelectorAll("#mobileNav button").forEach(b =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#mobileNav button").forEach(x => x.classList.toggle("on", x === b));
+      document.body.classList.toggle("mTree", b.dataset.mview === "tree");
+      document.body.classList.toggle("mPanel", b.dataset.mview === "panel");
+      if(b.dataset.mview === "dash"){ renderDashboard(); document.body.classList.add("showDash"); }
+      else document.body.classList.remove("showDash");
+      if(b.dataset.mview === "panel" && currentTab === "branch"){
+        renderBranch(); syncSceneViews(S.currentNodeId, {});
+      }
+      if(b.dataset.mview === "tree") syncSceneViews(S.currentNodeId, { scrollFlow:false });
+    }));
+
+  document.addEventListener("keydown", e => {
+    if(e.key === "Escape"){
+      const hadOverlay = document.querySelector(".overlay.open") ||
+        document.body.classList.contains("showDash") ||
+        document.body.classList.contains("showSettings") ||
+        document.body.classList.contains("showBranchWide");
+      document.querySelectorAll(".overlay.open").forEach(o => o.classList.remove("open"));
+      document.body.classList.remove("showDash");
+      document.body.classList.remove("showSettings");
+      document.body.classList.remove("showBranchWide");
+      if(!hadOverlay && (treeSelectMode || treeSelectionIds().length > 1))
+        clearTreeSelection();
+      return;
+    }
+    const combo = keyCombo(e);
+    // 修飾キーなしの単独キーは、入力欄でのタイプを邪魔しない
+    const t = e.target;
+    const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+      t.tagName === "SELECT" || t.isContentEditable);
+    // Ctrl+A: ツリー表示中を全選択（本文・入力欄編集中は奪わない）
+    if(combo === "Ctrl+A" && !typing &&
+       !document.querySelector(".overlay.open") &&
+       !document.body.classList.contains("showDash") &&
+       !document.body.classList.contains("showSettings") &&
+       !document.body.classList.contains("showBranchWide")){
+      e.preventDefault();
+      const primary = treeVisibleIds.includes(S.currentNodeId)
+        ? S.currentNodeId : treeVisibleIds[0];
+      treeAnchorId = treeVisibleIds[0] || null;
+      setTreeSelection(treeVisibleIds.slice(), primary);
+      renderTree(); persist();
+      return;
+    }
+    if(typing && !e.ctrlKey && !e.metaKey && !e.altKey) return;
+    const hit = id => shortcutEnabled(id) === combo;
+    if(hit("palette") || (shortcutEnabled("palette") && combo === "Ctrl+K")){
+      e.preventDefault(); openPalette();
+    }
+    else if(hit("memo")){ e.preventDefault(); openMemo(); }
+    else if(hit("search")){ e.preventDefault(); switchTab("search"); document.body.classList.add("mPanel"); $("searchQ").focus(); }
+    else if(hit("mode")){ e.preventDefault(); setMode(isGame() ? "novel" : "game"); }
+    else if(hit("read")){ e.preventDefault(); toggleRead(); }
+  });
+
+  // 閉じる直前・非表示時に保存を確定する（デバウンス待ちで失わない）
+  window.addEventListener("beforeunload", flushPersist);
+  document.addEventListener("visibilitychange", () => {
+    if(document.visibilityState === "hidden") flushPersist();
+  });
+  // ブラウザ準拠テーマ: OS／ブラウザ側の配色変更へリアルタイム追従
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const onSchemeChange = () => { if(S.appearance.theme === "auto") applyAppearance(); };
+  if(mq.addEventListener) mq.addEventListener("change", onSchemeChange);
+  else if(mq.addListener) mq.addListener(onSchemeChange);
+  // 複数タブ: 他タブの保存を反映する（古いタブの上書きで消さないための最低限）
+  window.addEventListener("storage", e => {
+    if(e.key !== LS_KEY || !e.newValue) return;
+    try {
+      const st = normalizeState(JSON.parse(e.newValue));
+      const ta = $("body");
+      const sel = [ta.selectionStart, ta.selectionEnd], stTop = ta.scrollTop;
+      const hadFocus = document.activeElement === ta;
+      S = st;
+      treeAnchorId = S.selectedNodeId;
+      applyAppearance(); applyPanes();
+      setMode(S.mode || "novel", { silent:true });
+      renderTree(); renderEditor(true); renderOutline(); renderChoices();
+      renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+      if(document.body.classList.contains("showSettings")) renderSettings();
+      if(hadFocus){ ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = stTop; }
+      toast("別のタブの変更を反映しました");
+    } catch(err){ /* 壊れた値は無視 */ }
+  });
+}
+document.addEventListener("DOMContentLoaded", init);
+
+</script>
+</body>
+</html>
