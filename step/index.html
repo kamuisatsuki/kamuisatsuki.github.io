@@ -35,6 +35,7 @@
 -->
 <style>
 :root{
+--banner-h:0px;
 --fs:16px; --lh:1.9; --ls:0.02em; --edw:1024px;
 --edfont:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
 --radius:10px;
@@ -66,6 +67,7 @@ background:var(--bg3); border:1px solid var(--border); border-radius:8px;
 padding:6px 10px; cursor:pointer; white-space:nowrap;
 }
 button:hover{border-color:var(--accent)}
+button:disabled{opacity:.35;cursor:default}
 button.primary{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700}
 html[data-theme="dark"] button.primary{color:#0b1522}
 button.small{padding:2px 7px;font-size:12px;border-radius:6px}
@@ -88,6 +90,13 @@ padding-top:env(safe-area-inset-top);
 header .title{font-weight:800;letter-spacing:.02em}
 header .title span{color:var(--muted);font-weight:400;font-size:12px}
 header .spacer{flex:1}
+.exportWrap{position:relative;flex:none}
+#exportMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:240px;
+background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:6px;
+box-shadow:0 10px 28px rgba(0,0,0,.35);display:none}
+#exportMenu.open{display:block}
+#exportMenu button{display:block;width:100%;text-align:left;background:transparent;border-color:transparent;padding:9px 10px}
+#exportMenu button:hover{background:var(--bg3)}
 .seg{display:flex;width:fit-content;max-width:100%;border:1px solid var(--border);border-radius:999px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:transparent;padding:6px 14px}
 .seg button.on{background:var(--accent);color:#fff;font-weight:700}
@@ -95,7 +104,7 @@ html[data-theme="dark"] .seg button.on{color:#0b1522}
 #saveState{font-size:12px;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ===== レイアウト ===== */
-#layout{display:grid;grid-template-columns:240px minmax(0,1fr) 300px;height:calc(100dvh - 52px)}
+#layout{display:grid;grid-template-columns:240px minmax(0,1fr) 300px;height:calc(100dvh - 52px - var(--banner-h))}
 body.noTree #layout{grid-template-columns:0 minmax(0,1fr) 300px}
 body.noRight #layout{grid-template-columns:240px minmax(0,1fr) 0}
 body.noTree.noRight #layout{grid-template-columns:0 minmax(0,1fr) 0}
@@ -210,8 +219,8 @@ linear-gradient(180deg,var(--bg2),var(--bg));
 scrollbar-gutter:stable;
 }
 .flowViewport.compact{max-height:54dvh}
-.flowCanvas{min-width:780px;padding:18px 22px 34px 8px}
-.flowViewport.compact .flowCanvas{min-width:452px;padding:12px 14px 24px 4px}
+.flowCanvas{position:relative;min-width:860px;padding:18px 96px 34px 8px}
+.flowViewport.compact .flowCanvas{min-width:520px;padding:12px 72px 24px 4px}
 .flowChapter,.flowRow{display:grid;grid-template-columns:168px 232px minmax(240px,1fr);column-gap:30px;align-items:start}
 .flowViewport.compact .flowChapter,.flowViewport.compact .flowRow{grid-template-columns:56px 150px minmax(168px,1fr);column-gap:22px}
 .flowChapter{min-height:42px;margin-top:10px}
@@ -235,10 +244,12 @@ content:"";position:absolute;left:50%;top:-7px;bottom:-7px;border-left:1px solid
 }
 .flowRow.firstScene .flowMain::before{top:50%}
 .flowRow.lastScene .flowMain::before{bottom:50%}
-.flowRow.noNextChoice .flowMain::after{
-content:"次シーンへの選択肢なし";position:absolute;left:calc(50% + 8px);bottom:-5px;
-font-size:10px;color:var(--warn);white-space:nowrap;background:var(--bg);padding:0 4px;z-index:2;
+.flowRow.autoNext .flowMain::after{
+content:"自動で次へ ↓";position:absolute;left:calc(50% + 8px);bottom:-5px;
+font-size:10px;color:var(--accent);white-space:nowrap;background:var(--bg);padding:0 4px;z-index:2;
 }
+.flowRow.endScene .flowMain::before{bottom:50%}
+.badge.end{color:var(--text);border-color:var(--text);font-weight:700}
 .flowNode,.flowRef,.flowMissing{
 display:block;width:100%;text-align:left;white-space:normal;padding:0;overflow:hidden;
 background:var(--bg2);border:1px solid var(--border);border-radius:7px;color:var(--text);
@@ -302,6 +313,11 @@ content:"";position:absolute;left:-13px;top:33px;width:12px;border-top:1px solid
 .flowRefMeta{display:block;font-size:11px;color:var(--muted);line-height:1.5;margin-top:3px;overflow-wrap:anywhere}
 .flowRef.bad,.flowMissing{border-color:var(--err);border-style:dashed}
 .flowMissing{background:var(--input);color:var(--err);cursor:default}
+.flowLinks{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:visible}
+.flowChapter,.flowRow,.flowOrphans{position:relative;z-index:1}
+.flowRef.merge{border-color:var(--accent2)}
+.flowRef .flowMergeLine{display:block;color:var(--accent2);font-weight:700;font-size:11px;margin-top:3px;overflow-wrap:anywhere}
+.badge.merge{color:var(--accent2);border-color:var(--accent2)}
 .flowOrphans{margin:18px 0 0 198px;border-top:1px dashed var(--err);padding-top:10px}
 .flowViewport.compact .flowOrphans{margin-left:78px}
 .flowPreview{border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);overflow:hidden;margin-top:10px}
@@ -331,7 +347,7 @@ html[data-theme="dark"] .flowPreviewNote{color:#0b1522}
 .flowChoice button{margin-top:5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .flowPreviewActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 #branchWide{
-position:fixed;inset:52px 0 0 0;z-index:30;background:var(--bg);display:none;flex-direction:column;
+position:fixed;inset:calc(52px + var(--banner-h)) 0 0 0;z-index:30;background:var(--bg);display:none;flex-direction:column;
 }
 body.showBranchWide #branchWide{display:flex}
 .branchWideHead{
@@ -347,7 +363,7 @@ background:var(--bg2);border-bottom:1px solid var(--border);
 .branchWidePreviewWrap .flowPreviewVisual{min-height:190px}
 
 /* ===== ダッシュボード ===== */
-#dashboard{position:fixed;inset:52px 0 0 0;background:var(--bg);overflow:auto;z-index:20;display:none;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#dashboard{position:fixed;inset:calc(52px + var(--banner-h)) 0 0 0;background:var(--bg);overflow:auto;z-index:20;display:none;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 body.showDash #dashboard{display:block}
 .dashGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;max-width:1100px;margin:0 auto}
 .workCard{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--panel);cursor:pointer}
@@ -363,12 +379,12 @@ body.showDash #dashboard{display:block}
 .calGrid div .hit{color:var(--accent2);display:block;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ===== 設定 ===== */
-#settings{position:fixed;inset:52px 0 0 0;background:var(--bg);z-index:20;display:none}
-body.showSettings #settings{display:grid;grid-template-columns:200px 1fr}
+#settings{position:fixed;top:calc(52px + var(--banner-h));right:0;bottom:0;width:min(580px,94vw);background:var(--bg);z-index:25;display:none;border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.28)}
+body.showSettings #settings{display:grid;grid-template-columns:156px 1fr}
 #setCats{border-right:1px solid var(--border);padding:12px;background:var(--panel);overflow:auto}
 #setCats button{display:block;width:100%;text-align:left;margin-bottom:4px;background:transparent;border-color:transparent}
 #setCats button.on{background:var(--sel);font-weight:700}
-#setDetail{overflow:auto;padding:18px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#setDetail{overflow:auto;padding:14px 16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 #setDetail .inner{max-width:720px}
 .setItem{padding:12px 0;border-bottom:1px solid var(--border)}
 .setItem .lab{font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -388,6 +404,7 @@ body.showSettings #settings{display:grid;grid-template-columns:200px 1fr}
 #paletteInput,#memoSearch{flex:1;font-size:16px}
 .formGrid{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
 #toast{
+pointer-events:none;
 position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);
 background:var(--bg3);border:1px solid var(--accent);border-radius:999px;padding:8px 16px;z-index:60;
 display:none;max-width:92vw;text-align:center;
@@ -403,8 +420,9 @@ header .title{display:none}
 header button{padding:5px 6px;font-size:12px}
 header .title span{display:none}
 #saveState{display:none}
-@media (max-width:480px){header{gap:3px}header button{padding:5px 4px;font-size:11px}}
-#layout{grid-template-columns:1fr;height:calc(100dvh - 52px - 56px - env(safe-area-inset-bottom))}
+@media (max-width:560px){#btnMemo{display:none}}
+@media (max-width:480px){header{gap:3px;padding:0 4px}header button{padding:5px 4px;font-size:11px}header .seg button{padding:5px 6px}.modeFull{display:none}.modeShort{display:inline}}
+#layout{grid-template-columns:1fr;height:calc(100dvh - 52px - var(--banner-h) - 56px - env(safe-area-inset-bottom))}
 #treePane,#rightPane{display:none;border:0}
 body.mTree #treePane,body.mPanel #rightPane{display:flex}
 body.mTree #center,body.mPanel #center{display:none}
@@ -414,7 +432,7 @@ padding-bottom:env(safe-area-inset-bottom);background:var(--bg2);border-top:1px 
 }
 #mobileNav button{border:0;border-radius:0;background:transparent;font-size:12px}
 #mobileNav button.on{color:var(--accent);font-weight:800}
-body.showSettings #settings{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+body.showSettings #settings{grid-template-columns:1fr;grid-template-rows:auto 1fr;top:auto;left:0;right:0;width:auto;height:54dvh;bottom:calc(56px + env(safe-area-inset-bottom));border-left:0;border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.28)}
 #setCats{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px}
 #setCats button{width:auto;flex:none}
 #gutter{width:38px}
@@ -422,7 +440,7 @@ body.showSettings #settings{grid-template-columns:1fr;grid-template-rows:auto 1f
 #toggleTreePane,#toggleRightPane{display:none}
 body.noTree #layout,body.noRight #layout,body.noTree.noRight #layout{grid-template-columns:1fr}
 body.noTree #treePane,body.noRight #rightPane{visibility:visible}
-#branchWide{inset:52px 0 calc(56px + env(safe-area-inset-bottom)) 0}
+#branchWide{inset:calc(52px + var(--banner-h)) 0 calc(56px + env(safe-area-inset-bottom)) 0}
 .branchWideHead{padding:8px 10px}
 .branchWideBody{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(150px,38dvh)}
 .branchWideFlowWrap{padding:8px}
@@ -431,34 +449,54 @@ border-left:0;border-top:1px solid var(--border);padding:8px;
 box-shadow:0 -8px 24px rgba(0,0,0,.18);
 }
 .branchWidePreviewWrap .flowPreviewVisual{min-height:74px}
-.flowCanvas{min-width:620px;padding:14px 16px 28px 4px}
+.flowCanvas{min-width:620px;padding:14px 84px 28px 4px}
 .flowChapter,.flowRow{grid-template-columns:82px 184px minmax(196px,1fr);column-gap:24px}
 .flowChapterRule::before{left:92px}
 .flowBranches::before{left:-24px;width:24px}
 .flowOrphans{margin-left:106px}
 }
+/* 読み取り専用タブ：編集系は見た目も無効化（実ガードは canEdit()） */
+body.readOnlyTab .editOnly,body.bootBlocked .editOnly{opacity:.35;pointer-events:none}
+#readonlyBanner{background:#7a2e1d;color:#fff;padding:8px 14px;font-size:13px;text-align:center;line-height:1.5}
+#readonlyBanner.warn{background:#7a5510}
+.flowRef.inactive,.flowMissing.inactive{opacity:.42;filter:grayscale(.7)}
+.flowChoice.inactive{opacity:.5}
+.card.inactiveChoice{opacity:.55}
+#setDetail .seg{flex-wrap:wrap;border-radius:14px}
+.modeShort{display:none}
+body.readOnlyTab #flagList input,body.readOnlyTab #flagList select,
+body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.6}
 </style>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.2'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.3'});</script>
 </head>
 <body>
 <header>
 <div class="title">STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
 <button id="btnDash" title="ダッシュボード／作品一覧">作品一覧</button>
 <div class="seg" role="group" aria-label="モード切り替え">
-<button id="modeNovel">小説用</button>
-<button id="modeGame">ゲームシナリオ用</button>
+<button id="modeNovel" data-editonly="1">小説用</button>
+<button id="modeGame" data-editonly="1" aria-label="ゲームシナリオ用"><span class="modeFull">ゲームシナリオ用</span><span class="modeShort">ゲーム用</span></button>
 </div>
 <div class="spacer"></div>
 <span id="saveState"></span>
 <button id="btnPalette" title="コマンドパレット（Ctrl+Shift+P / Ctrl+K）">⌘ パレット</button>
-<button id="btnMemo" title="演出メモを挿入">メモ挿入</button>
-<button id="btnTheme" title="テーマ切り替え">◐</button>
+<button id="btnMemo" data-editonly="1" title="演出メモを挿入">メモ挿入</button>
+<span class="exportWrap">
+<button id="btnExport" aria-haspopup="menu" aria-expanded="false" title="プロジェクトファイル／作品ZIPの書き出しと読み込み">書き出し ▾</button>
+<span id="exportMenu" role="menu">
+<button id="menuExpProject" role="menuitem">保存（Ctrl+S）プロジェクトファイル .stpf</button>
+<button id="menuExpZip" role="menuitem">作品ZIPを書き出す</button>
+<button id="menuImpProject" data-editonly="1" role="menuitem">プロジェクトファイルを読み込む</button>
+</span>
+</span>
+<button id="btnTheme" data-editonly="1" title="テーマ切り替え">◐</button>
 <button id="btnSettings">設定</button>
 </header>
 
+<div id="readonlyBanner" style="display:none" role="alert">別のタブで編集中のため、このタブは読み取り専用です。編集するタブを閉じると、このタブで編集できるようになります。</div>
 <div id="layout">
 <!-- ツリー -->
 <aside id="treePane">
@@ -466,15 +504,15 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <div class="row"><h2 id="workTitle"></h2><span id="workKind" class="badge"></span></div>
 <input type="search" id="treeFilter" placeholder="ツリーを絞り込み">
 <div class="row">
-<button class="small" id="addChapter">＋章</button>
-<button class="small" id="addNode">＋話／シーン</button>
+<button class="small" id="addChapter" data-editonly="1">＋章</button>
+<button class="small" id="addNode" data-editonly="1">＋話／シーン</button>
 </div>
 <div class="row" id="treeOps">
 <button class="small" id="treeSelectMode" aria-pressed="false" title="複数選択モード（スマホは長押しでも開始）">選択</button>
-<button class="small" id="dupNode">複製</button>
-<button class="small" id="upNode">↑</button>
-<button class="small" id="downNode">↓</button>
-<button class="small danger" id="delNode">削除</button>
+<button class="small" id="dupNode" data-editonly="1">複製</button>
+<button class="small" id="upNode" data-editonly="1">↑</button>
+<button class="small" id="downNode" data-editonly="1">↓</button>
+<button class="small danger" id="delNode" data-editonly="1">削除</button>
 </div>
 <div id="treeSelBar"><span id="treeSelInfo" class="grow"></span><button class="small" id="treeSelClear">解除</button></div>
 </div>
@@ -491,6 +529,10 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <select id="postStatus" aria-label="投稿状態">
 <option>下書き</option><option>予約済み</option><option>公開済み</option>
 </select>
+<button class="small" id="btnUndo" data-editonly="1" title="アンドゥ（Ctrl+Z）" aria-label="アンドゥ" disabled>↩</button>
+<button class="small" id="btnRedo" data-editonly="1" title="リドゥ（Ctrl+Shift+Z / Ctrl+Y）" aria-label="リドゥ" disabled>↪</button>
+<button class="small" id="btnIndent" data-editonly="1" title="字下げ（Tab）会話文・空行・メモ行は除く">字下げ</button>
+<button class="small" id="btnOutdent" data-editonly="1" title="字下げ解除（Shift+Tab）">字下げ解除</button>
 <button class="small" id="copyTitle">タイトルをコピー</button>
 <button class="small" id="copyBody">本文をコピー</button>
 <button class="small" id="toggleRead">読む</button>
@@ -535,7 +577,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <div class="row">
 <label><input type="checkbox" id="searchRegex"> 正規表現</label>
 <button class="small" id="doSearch">検索</button>
-<button class="small" id="doReplace">すべて置換</button>
+<button class="small" id="doReplace" data-editonly="1">すべて置換</button>
 </div>
 <div class="row small muted" id="searchResult">未検索</div>
 </div>
@@ -551,13 +593,13 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <div id="branchPreview"></div>
 <h3>選択肢（現在のシーン）</h3>
 <div id="choiceList"></div>
-<button class="small" id="addChoice">＋選択肢を追加</button>
+<button class="small" id="addChoice" data-editonly="1">＋選択肢を追加</button>
 <p class="small muted">表示条件・フラグ増減は「フラグ名 演算子 値」形式（例: 好感度&gt;=3、鍵入手==true）。複数はカンマ区切り。飛び先なし・未定義フラグ・条件矛盾は問題パネルに出ます。</p>
 </section>
 <section data-panel="flags" style="display:none">
 <h3 style="margin-top:0">フラグ一覧</h3>
 <div id="flagList"></div>
-<button class="small" id="addFlag">＋フラグを追加</button>
+<button class="small" id="addFlag" data-editonly="1">＋フラグを追加</button>
 </section>
 <section data-panel="problems" style="display:none">
 <div id="problemList"></div>
@@ -577,14 +619,14 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <div id="dashboard">
 <div id="continueCard"></div>
 <div style="max-width:1100px;margin:0 auto 12px;display:flex;gap:8px;flex-wrap:wrap">
-<button id="newNovelWork">＋新しい小説</button>
-<button id="newGameWork">＋新しいゲームシナリオ</button>
+<button id="newNovelWork" data-editonly="1">＋新しい小説</button>
+<button id="newGameWork" data-editonly="1">＋新しいゲームシナリオ</button>
 </div>
 <div class="dashGrid" id="workCards"></div>
 <div class="cal">
 <h2 id="calTitle"></h2>
 <div class="calGrid" id="calGrid"></div>
-<p class="small muted">その日触った話／シーンの簡易カレンダー（サンプル＋今日の編集）。</p>
+<p class="small muted">その日触った話／シーンの簡易カレンダー（実際に編集した記録のみ）。</p>
 </div>
 </div>
 
@@ -649,21 +691,53 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 </div>
 </div>
 
-<!-- 復旧ダイアログ（モック） -->
+<!-- 一時ファイルからの復旧（未対応の案内） -->
 <div class="overlay" id="recoveryOverlay">
 <div class="sheet">
-<div class="head"><b>一時ファイルからの復旧</b></div>
+<div class="head"><b>一時ファイルからの復旧は未対応です</b></div>
 <div class="body">
-<p>保存先に、正式な保存より新しい一時ファイルが見つかりました（モック表示）。</p>
+<p>現在のテスト版では、一時ファイルからの自動復旧には対応していません。一時ファイル（保存先フォルダの autosave-*.json）は自動保存の控えで、ここから直接戻すことはできません。</p>
 <div class="card">
 <div class="row"><span class="badge accent">一時ファイル</span><span id="recTempInfo">—</span></div>
 <div class="row"><span class="badge">正式な保存</span><span id="recMainInfo">—</span></div>
 </div>
-<p class="small muted">自動で戻すか確認するかは未決定のため、モックでは選択肢の見た目だけ用意しています。</p>
+<p class="small muted">手元にプロジェクトファイル（.stpf）がある場合は、それを読み込んで復元してください。大切な作品は Ctrl+S でプロジェクトファイルを書き出しておくのが確実です。</p>
 </div>
 <div class="foot">
-<button id="recDiscard">一時ファイルを破棄</button>
-<button class="primary" id="recRestore">一時ファイルから復旧</button>
+<button id="recDiscard">閉じる</button>
+<button class="primary" id="recRestore">プロジェクトファイルを読み込む</button>
+</div>
+</div>
+</div>
+
+<!-- プロジェクト読み込みの選択 -->
+<div class="overlay" id="importOverlay">
+<div class="sheet">
+<div class="head"><b>プロジェクトファイルの読み込み</b></div>
+<div class="body">
+<p id="importInfo"></p>
+<p class="small muted">「新しい作品として追加」は今の作品を残したまま取り込みます。「すべて置き換え」は手元の<b>全作品と設定</b>がファイルの内容に置き換わります（置き換える前に現在の状態を端末内へ自動退避します）。</p>
+</div>
+<div class="foot">
+<button id="impCancel">キャンセル</button>
+<button id="impReplace" class="danger">すべて置き換え</button>
+<button id="impAdd" class="primary">新しい作品として追加</button>
+</div>
+</div>
+</div>
+
+<!-- 起動時の退避失敗：元データを上書きせず、生JSONのダウンロードを促す -->
+<div class="overlay" id="brokenOverlay">
+<div class="sheet">
+<div class="head"><b>保存データを読み込めませんでした</b></div>
+<div class="body">
+<p>端末内の保存データが壊れている（または形式が合わない）ため読み込めず、退避用コピーも容量不足等で作れませんでした。</p>
+<p class="small">元データを黙って上書きしないため、<b>保存を止めた状態</b>でサンプルを表示しています。まず生のJSONをダウンロードして退避してください。ダウンロードしただけでは元データは上書きされません。</p>
+<p class="small muted">「サンプルで開始」を押すと、その時点で元データがサンプルに置き換わります。</p>
+</div>
+<div class="foot">
+<button id="brokenStart">サンプルで開始（元データを上書き）</button>
+<button class="primary" id="brokenDownload">生のJSONをダウンロード</button>
 </div>
 </div>
 </div>
@@ -746,6 +820,9 @@ function sampleState(){
         ],
         nodes:[
           { id:"g-ch1", type:"chapter", parentId:null, title:"序章", body:"", postStatus:"下書き", updated:ago(30) },
+          { id:"g-s0", type:"scene", parentId:"g-ch1", title:"到着",
+            body:"//【背景】駅・ホーム・夕方\n　電車を降りると、潮の匂いがした。選択肢のない直線シーンで、自動で次のシーンへ進む。",
+            postStatus:"下書き", updated:ago(8) },
           { id:"g-s1", type:"scene", parentId:"g-ch1", title:"駅前・夕方",
             body:"//【背景】駅前ロータリー・夕方\n//【BGM】夕凪のテーマ（ピアノ）\n　改札を出ると、海の匂いがした。\n//【立ち絵・表情】ヒロイン・制服・困り顔\n「あの……この辺に、古い倉庫ってありますか」",
             postStatus:"下書き", updated:ago(8) },
@@ -755,7 +832,7 @@ function sampleState(){
           { id:"g-s3", type:"scene", parentId:"g-ch1", title:"様子を見た後",
             body:"　声をかけそびれたまま、彼女は商店街の方へ歩いていった。\n//【演出】ここで画面を少し暗くして時間経過",
             postStatus:"下書き", updated:ago(10) },
-          { id:"g-s4", type:"scene", parentId:"g-ch1", title:"倉庫の前",
+          { id:"g-s4", type:"scene", parentId:"g-ch1", title:"倉庫の前", end:true,
             body:"//【背景】倉庫・外観・夕日\n　錆びたシャッターの前で、二人とも黙り込んだ。",
             postStatus:"下書き", updated:ago(11) },
           { id:"g-s5", type:"scene", parentId:"g-ch1", title:"（未接続）回想シーン",
@@ -770,11 +847,94 @@ function sampleState(){
 
 /* ================= 状態 ================= */
 const LS_KEY = "novel-game-editor-mock-v1"; // モック用保存（本実装の保存方式ではない）
-let S;
+let S, bootBrokenKey = null;
+let readOnlyTab = false; // 別タブが編集ロック保持中は読み取り専用
+let bootPersistBlocked = false; // 退避失敗時は明示操作まで元キーを上書きしない
+let bootBrokenRaw = null;
+let multiTabWarning = false; // Web Locksなし環境で別タブ検知時
+let lockReloadFailed = false; // ロック引き継ぎ時に最新データを読めなかった
+let storagePendingRaw = null; // 入力中に捨てた他タブ変更（フォーカスが外れたら取り込む）
+// ハードコード済みで付け替え先にできないキー
+const RESERVED_SHORTCUTS = new Set(["Ctrl+S","Ctrl+Z","Ctrl+Shift+Z","Ctrl+Y","Ctrl+A","Ctrl+K","Tab","Shift+Tab","Escape"]);
+/* BACKUP_LOGIC_START */
+// 退避（:backup: / :broken:）は各最新2件まで。増え続けて容量を食わないよう整理する。
+// excludeKeys（復元元など）は整理で消さない。キーには連番＋乱数を足し同ミリ秒衝突を避ける。
+let backupSeq = 0;
+function backupKeys(kind){
+  const prefix = LS_KEY + ":" + kind + ":";
+  const out = [];
+  for(let i = 0; i < localStorage.length; i++){
+    const k = localStorage.key(i);
+    if(k && k.startsWith(prefix)) out.push(k);
+  }
+  return out.sort((a,b) => (parseInt(b.slice(prefix.length),10)||0) - (parseInt(a.slice(prefix.length),10)||0));
+}
+function pruneBackups(kind, keep, excludeKeys){
+  const prot = new Set([].concat(excludeKeys || []).filter(Boolean));
+  let kept = 0;
+  backupKeys(kind).forEach(k => {
+    if(prot.has(k)){ kept++; return; }
+    if(kept < (keep == null ? 2 : keep)){ kept++; return; }
+    try { localStorage.removeItem(k); } catch(e){}
+  });
+}
+function stashBackup(kind, raw, opts){
+  const excludeKey = opts && opts.excludeKey;
+  const key = LS_KEY + ":" + kind + ":" + Date.now() + "-" + (++backupSeq) + "-" +
+    Math.random().toString(36).slice(2, 8);
+  try {
+    localStorage.setItem(key, raw);
+  } catch(e){
+    // 容量不足のときだけ古い退避を整理して1回再試行する（復元元は消さない。
+    // 容量以外の失敗で退避を消してしまわないよう、エラー種別を確認する）
+    const quota = e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
+    if(!quota) return null;
+    try {
+      pruneBackups(kind, 0, excludeKey);
+      pruneBackups(kind === "backup" ? "broken" : "backup", 1, excludeKey);
+      localStorage.setItem(key, raw);
+    } catch(e2){ return null; }
+  }
+  pruneBackups(kind, 2, [key, excludeKey]);
+  return key;
+}
+function listBackups(){
+  return ["backup","broken"].flatMap(kind => backupKeys(kind).map(key => {
+    let size = 0;
+    try { size = (localStorage.getItem(key) || "").length; } catch(e){}
+    return { key, kind, at: parseInt(key.split(":").pop(),10) || 0, size };
+  })).sort((a,b) => b.at - a.at);
+}
+/* BACKUP_LOGIC_END */
+// 状態を変える操作の共通ガード。閲覧・検索・コピー・書き出しは通す
+function canEdit(){
+  if(bootPersistBlocked){
+    toast("保存データの退避が済むまで編集できません（ダイアログから生JSONをダウンロードしてください）", 6000);
+    const ov = document.getElementById("brokenOverlay");
+    if(ov) ov.classList.add("open");
+    return false;
+  }
+  if(readOnlyTab){
+    toast("別のタブで編集中のため、このタブでは変更できません");
+    return false;
+  }
+  return true;
+}
 try {
   const raw = localStorage.getItem(LS_KEY);
   S = normalizeState(raw ? JSON.parse(raw) : sampleState());
-} catch(e){ S = normalizeState(sampleState()); }
+  try { pruneBackups("backup", 2); pruneBackups("broken", 2); } catch(e){}
+} catch(e){
+  // 読み込み失敗で元データを黙って消さない：生文字列を別キーへ退避してからサンプルを使う。
+  // 退避自体に失敗したら保存を止め、生JSONのダウンロードを促す（上書きしない）
+  let raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch(err){}
+  if(raw){
+    bootBrokenKey = stashBackup("broken", raw);
+    if(!bootBrokenKey){ bootPersistBlocked = true; bootBrokenRaw = raw; }
+  }
+  S = normalizeState(sampleState());
+}
 /* 保存データ／インポートの正規化。壊れた・古い・細工されたデータでも落ちない形にする。
    不正な場合は例外を投げ、呼び出し側でサンプルに戻す／読み込みを中止する。 */
 function normalizeState(st){
@@ -810,7 +970,7 @@ function normalizeState(st){
   st.shortcuts = defShortcuts.map(d => {
     const g = given.find(x => x && x.id === d.id) || {};
     return { id:d.id, label:d.label,
-      key: typeof g.key === "string" && g.key ? g.key : d.key,
+      key: (typeof g.key === "string" && g.key && !RESERVED_SHORTCUTS.has(g.key)) ? g.key : d.key,
       enabled: g.enabled !== false };
   });
   // テンプレート（空配列は「全部消した」として尊重する）
@@ -851,6 +1011,7 @@ function normalizeState(st){
           title: str(n.title, "無題"),
           body: str(n.body),
           postStatus: ["下書き","予約済み","公開済み"].includes(n.postStatus) ? n.postStatus : "下書き",
+          end: n.end === true, // 「ここで終了」。旧データ（なし）は自動遷移が既定
           updated: validDate(n.updated) || nowISO()
         };
       });
@@ -920,15 +1081,21 @@ function normalizeState(st){
 }
 function migrateState(st){ return normalizeState(st); }
 
-let saveTimer = null, dirHandle = null, lastTempWrite = null, persistErrorShown = false;
+let saveTimer = null, dirHandle = null, lastTempWrite = null, persistFailed = false, persistErrorAt = 0;
 function flushPersist(){
-  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+  if(readOnlyTab || bootPersistBlocked) return; // 読み取り専用タブは保存しない（編集タブのデータを上書きしない）
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); persistFailed = false; }
   catch(e){
-    if(!persistErrorShown){ persistErrorShown = true;
-      toast("端末内保存に失敗しました（容量不足の可能性）。プロジェクト書き出しで退避してください"); }
+    persistFailed = true;
+    if(Date.now() - persistErrorAt > 30000){ // 1回きりにせず一定間隔で再警告
+      persistErrorAt = Date.now();
+      toast("端末内保存に失敗しました（容量不足の可能性）。プロジェクト保存（Ctrl+S）で退避してください", 6000);
+    }
+    renderSaveState();
   }
 }
 function persist(){
+  if(readOnlyTab || bootPersistBlocked){ clearTimeout(saveTimer); return; } // 読み取り専用・退避失敗時はタイマー自体を仕掛けない
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     flushPersist();
@@ -943,9 +1110,161 @@ const nodeById = (w,id) => w.nodes.find(n => n.id === id);
 const curNode = () => nodeById(work(), S.currentNodeId);
 const isGame = () => S.mode === "game";
 let toastTimer = null;
-function toast(msg){
+function toast(msg, ms){
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms || 2600);
+}
+
+
+/* ================= アンドゥ／リドゥ・字下げ ================= */
+/* HIST-LOGIC-START（Nodeテストで抽出する純粋ロジック。DOMに触らない） */
+const HIST_CAP = 100;
+function histCreate(body, start, end){
+  return { undo:[], redo:[], current:{ body:body || "", start:start || 0, end:end || 0 },
+           group:null, coalesceUntil:0 };
+}
+function histRecord(h, before, after, group, now){
+  if(!h || !before || !after) return false;
+  if(after.body === before.body){ h.current = after; return false; }
+  now = (typeof now === "number") ? now : Date.now();
+  const coalesce = group && h.group === group && now <= h.coalesceUntil &&
+    h.current.body === before.body && h.current.end === before.start;
+  if(!coalesce){
+    h.undo.push(before);
+    if(h.undo.length > HIST_CAP) h.undo.shift();
+  }
+  h.redo = [];
+  h.current = after;
+  h.group = group || null;
+  h.coalesceUntil = group ? now + 1000 : 0;
+  return true;
+}
+function histUndo(h){
+  if(!h || !h.undo.length) return null;
+  h.redo.push(h.current);
+  h.current = h.undo.pop();
+  h.group = null; h.coalesceUntil = 0;
+  return h.current;
+}
+function histRedo(h){
+  if(!h || !h.redo.length) return null;
+  h.undo.push(h.current);
+  h.current = h.redo.pop();
+  h.group = null; h.coalesceUntil = 0;
+  return h.current;
+}
+function isIndentTarget(line){
+  if(/^\s*$/.test(line)) return false;                 // 空行
+  if(line.startsWith("//")) return false;              // メモ行
+  if(/^　*「/.test(line)) return false;                  // 会話文（字下げ済み含む）
+  return true;
+}
+function transformIndent(body, start, end, dir){
+  const lines = String(body).split("\n");
+  const offsets = [];
+  let off = 0;
+  lines.forEach(l => { offsets.push(off); off += l.length + 1; });
+  let first = 0, last = lines.length - 1;
+  lines.forEach((l, i) => {
+    if(offsets[i] <= start) first = i;
+    if(offsets[i] < end || (start === end && offsets[i] <= end)) last = i;
+  });
+  if(start === end) last = first;
+  const deltas = new Map(); // 行番号 -> 増減
+  for(let i = first; i <= last; i++){
+    if(dir > 0){
+      if(isIndentTarget(lines[i])){ lines[i] = "　" + lines[i]; deltas.set(i, 1); }
+    } else {
+      // 字下げ解除は会話文でも外せるようにする（メモ行・空行は除く）
+      if(lines[i].startsWith("　") && !lines[i].startsWith("//")){
+        lines[i] = lines[i].slice(1); deltas.set(i, -1);
+      }
+    }
+  }
+  if(!deltas.size) return { body:String(body), start, end, changed:false };
+  const mapPos = (pos, isEnd) => {
+    let total = 0;
+    deltas.forEach((d, i) => {
+      const o = offsets[i];
+      if(o < pos) total += d;
+      else if(o === pos && d > 0 && (!isEnd || start === end)) total += d;
+    });
+    return Math.max(0, pos + total);
+  };
+  return { body:lines.join("\n"), start:mapPos(start, false), end:mapPos(end, true), changed:true };
+}
+/* HIST-LOGIC-END */
+
+// 履歴はメモリ上のみ。ノード（話／シーン）ごとに持ち、別ノードの本文が混ざらないようにする
+const histMap = new Map();
+function histKey(workId, nodeId){ return workId + "/" + nodeId; }
+function histFor(node, workId){
+  if(!node) return null;
+  const k = histKey(workId || work().id, node.id);
+  let h = histMap.get(k);
+  if(!h){ h = histCreate(node.body, 0, 0); histMap.set(k, h); }
+  return h;
+}
+function histForget(ids, workId){
+  const wid = workId || work().id;
+  (ids || []).forEach(id => histMap.delete(histKey(wid, id)));
+}
+function histResetAll(){ histMap.clear(); histPendingPre = null; updateHistButtons(); }
+function histBreakCoalesce(node){
+  const h = node && histMap.get(histKey(work().id, node.id));
+  if(h){ h.group = null; h.coalesceUntil = 0; }
+}
+function snapOf(ta){ return { body:ta.value, start:ta.selectionStart, end:ta.selectionEnd }; }
+function updateHistButtons(){
+  const n = curNode();
+  const h = n ? histMap.get(histKey(work().id, n.id)) : null;
+  const reading = document.body.classList.contains("reading");
+  const bu = $("btnUndo"), br = $("btnRedo"), bi = $("btnIndent"), bo = $("btnOutdent");
+  if(bu) bu.disabled = readOnlyTab || bootPersistBlocked || !n || !h || !h.undo.length;
+  if(br) br.disabled = readOnlyTab || bootPersistBlocked || !n || !h || !h.redo.length;
+  if(bi) bi.disabled = readOnlyTab || bootPersistBlocked || !n || reading;
+  if(bo) bo.disabled = readOnlyTab || bootPersistBlocked || !n || reading;
+}
+function applyHistorySnap(snap){
+  const n = curNode(), ta = $("body");
+  if(!n || !snap) return;
+  n.body = snap.body;
+  n.updated = nowISO(); work().updated = nowISO();
+  ta.value = snap.body;
+  const st = Math.min(snap.start, snap.body.length);
+  const en = Math.min(snap.end, snap.body.length);
+  if(!document.body.classList.contains("reading")){
+    ta.focus(); ta.setSelectionRange(st, en);
+  }
+  updateCounts(); syncGutter(true); renderPreview();
+  renderTree(); renderOutline(); renderBranch(); renderProblems();
+  updateHistButtons();
+  persist();
+}
+function doUndo(){
+  if(!canEdit()) return;
+  const n = curNode(); if(!n) return;
+  const snap = histUndo(histFor(n));
+  if(snap) applyHistorySnap(snap); else updateHistButtons();
+}
+function doRedo(){
+  if(!canEdit()) return;
+  const n = curNode(); if(!n) return;
+  const snap = histRedo(histFor(n));
+  if(snap) applyHistorySnap(snap); else updateHistButtons();
+}
+function doIndent(dir){
+  if(!canEdit()) return;
+  const n = curNode(), ta = $("body");
+  if(!n || document.body.classList.contains("reading")) return;
+  const before = snapOf(ta);
+  const r = transformIndent(ta.value, ta.selectionStart, ta.selectionEnd, dir);
+  if(!r.changed){ toast(dir > 0 ? "字下げできる行がありません（会話文・空行・メモ行は除きます）" : "外せる字下げがありません"); return; }
+  ta.value = r.body;
+  ta.focus(); ta.setSelectionRange(r.start, r.end);
+  histRecord(histFor(n), before, { body:r.body, start:r.start, end:r.end }, null);
+  onBodyInput(null, { skipHistory:true });
+  updateHistButtons();
 }
 
 /* ================= メモ（コメント行） ================= */
@@ -1096,7 +1415,7 @@ function renderTree(){
     const kidsVisible = visible && !(collapsed.has(n.id) && !q);
     const checked = selSet.has(n.id);
     return `<div class="treeNode">
-      <div class="treeRow ${isCh ? "chapter" : ""} ${n.id === S.currentNodeId ? "current" : ""} ${checked ? "multiSelected" : ""} ${n.id === S.selectedNodeId ? "selected" : ""}" data-node="${esc(n.id)}" role="treeitem" aria-selected="${checked}" ${filtering ? "" : 'draggable="true"'} title="${esc(n.title)}">
+      <div class="treeRow ${isCh ? "chapter" : ""} ${n.id === S.currentNodeId ? "current" : ""} ${checked ? "multiSelected" : ""} ${n.id === S.selectedNodeId ? "selected" : ""}" data-node="${esc(n.id)}" role="treeitem" aria-selected="${checked}" ${filtering || readOnlyTab || bootPersistBlocked ? "" : 'draggable="true"'} title="${esc(n.title)}">
         <span class="dragHandle ${filtering ? "disabled" : ""}" data-drag-handle="${esc(n.id)}" title="${filtering ? "絞り込み中はドラッグできません" : "ドラッグで移動（選択中はまとめて移動）"}">⠿</span>
         <span class="treeCheck" aria-hidden="true">${checked ? "☑" : "☐"}</span>
         <span class="tw" data-tw="${esc(n.id)}">${isCh ? (collapsed.has(n.id) ? "▸" : "▾") : "・"}</span>
@@ -1275,6 +1594,7 @@ function moveTreeNode(w, dragId, targetId, pos){
 /* TREE_MOVE_LOGIC_END */
 
 function applyTreeMove(dragIds, targetId, pos){
+  if(!canEdit()) return false;
   const w = work();
   if($("treeFilter").value.trim()){ toast("絞り込み中はドラッグできません"); return false; }
   if(!moveTreeNodes(w, dragIds, targetId, pos)){
@@ -1300,6 +1620,7 @@ function dragLabel(){
     : title;
 }
 function beginTreeDrag(grabbedId){
+  if(!canEdit()) return false;
   // 選択中のどれを掴んでも選択全体、未選択を掴んだらそれ単体（選択も切り替える）
   const ids = treeSelectionIds();
   if(ids.includes(grabbedId)){
@@ -1364,6 +1685,7 @@ function initTreeDnD(){
   const tree = $("tree");
   // --- PC: HTML5 drag events（行全体） ---
   tree.addEventListener("dragstart", e => {
+    if(readOnlyTab || bootPersistBlocked){ e.preventDefault(); return; }
     const row = e.target.closest("[data-node]");
     if(!row || $("treeFilter").value.trim()){ e.preventDefault(); return; }
     beginTreeDrag(row.dataset.node);
@@ -1488,6 +1810,7 @@ function initTreeDnD(){
 }
 
 function selectNode(id, cursorPos, opts){
+  histBreakCoalesce(curNode());
   const w = work();
   const n = nodeById(w, id);
   if(!n || n.type === "chapter") return;
@@ -1522,6 +1845,7 @@ function selectNode(id, cursorPos, opts){
 }
 function siblings(n){ return work().nodes.filter(x => x.parentId === n.parentId); }
 function moveNode(dir){
+  if(!canEdit()) return;
   const w = work();
   if($("treeFilter").value.trim()){ toast("絞り込み中は上下移動できません"); return; }
   const roots = treeMoveRoots(w, treeSelectionIds());
@@ -1552,6 +1876,7 @@ function moveNode(dir){
   }
 }
 function addNode(type){
+  if(!canEdit()) return;
   const w = work();
   const sel = selectedNode();
   let parentId = null, at = w.nodes.length;
@@ -1595,6 +1920,7 @@ function addNode(type){
   persist(); toast("追加しました");
 }
 function duplicateSelected(){
+  if(!canEdit()) return;
   const w = work();
   const roots = treeMoveRoots(w, treeSelectionIds());
   if(!roots.length) return;
@@ -1639,6 +1965,7 @@ function duplicateSelected(){
   toast(roots.length > 1 ? roots.length + "件を複製しました" : "複製しました");
 }
 function deleteSelected(){
+  if(!canEdit()) return;
   const w = work();
   const ids = treeSelectionIds();
   const roots = treeMoveRoots(w, ids);
@@ -1656,6 +1983,7 @@ function deleteSelected(){
   }
   if(!confirm(label + "を削除しますか？")) return;
   const removedAt = Math.min(...[...removed].map(id => w.nodes.findIndex(x => x.id === id)));
+  histForget([...removed]);
   w.nodes = w.nodes.filter(x => !removed.has(x.id));
   w.choices = w.choices.filter(c => !removed.has(c.sceneId));
   // 削除されたシーンへの飛び先は残し、問題パネルで「飛び先なし」として検出する
@@ -1683,7 +2011,10 @@ function renderEditor(keepCursor){
   const noNode = !n;
   ta.disabled = noNode;
   $("nodeTitle").disabled = noNode;
-  $("postStatus").disabled = noNode;
+  $("postStatus").disabled = noNode || readOnlyTab || bootPersistBlocked;
+  ta.readOnly = readOnlyTab || bootPersistBlocked;
+  $("nodeTitle").readOnly = readOnlyTab || bootPersistBlocked;
+  document.body.classList.toggle("bootBlocked", bootPersistBlocked);
   ta.placeholder = noNode ? "ツリーから話／シーンを選ぶか、新しく追加してください" : "";
   if(!n){
     $("nodeTitle").value = ""; ta.value = ""; $("crumb").textContent = w.title;
@@ -1697,7 +2028,7 @@ function renderEditor(keepCursor){
     $("postStatus").value = n.postStatus || "下書き";
   }
   if(sel){ ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
-  updateCounts(); syncGutter(true); renderPreview();
+  updateCounts(); syncGutter(true); renderPreview(); updateHistButtons();
 }
 function updateCounts(){
   const n = curNode();
@@ -1749,6 +2080,7 @@ function renderPreview(){
 
 /* ================= モード切り替え ================= */
 function setMode(mode, opts){
+  if(!(opts && opts.silent) && !canEdit()) return;
   const ta = $("body");
   const sel = [ta.selectionStart, ta.selectionEnd], st = ta.scrollTop;
   const hadFocus = document.activeElement === ta;
@@ -1857,6 +2189,7 @@ function openWork(id){
   persist();
 }
 function createWork(kind){
+  if(!canEdit()) return;
   const w = {
     id: uid(), title: kind === "game" ? "新しいゲームシナリオ" : "新しい小説",
     kind, mode: kind, status: kind === "game" ? "制作中" : "連載中",
@@ -1874,10 +2207,12 @@ function createWork(kind){
   toast("作品を作成しました");
 }
 function deleteWork(id){
+  if(!canEdit()) return;
   if(S.works.length <= 1){ toast("最後の作品は削除できません"); return; }
   const w = S.works.find(x => x.id === id);
   if(!w) return;
-  if(!confirm("作品「" + w.title + "」を削除しますか？（モック内のデータが消えます）")) return;
+  if(!confirm("作品「" + w.title + "」を削除しますか？（この作品のデータが消えます）")) return;
+  histForget(w.nodes.map(n => n.id), w.id);
   S.works = S.works.filter(x => x.id !== id);
   if(S.currentWorkId === id){
     S.currentWorkId = S.works[0].id;
@@ -1899,15 +2234,9 @@ function renderCalendar(){
   const first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate();
   let html = ["日","月","火","水","木","金","土"].map(x => `<div style="aspect-ratio:auto;text-align:center">${x}</div>`).join("");
   for(let i = 0; i < first.getDay(); i++) html += "<div></div>";
-  // サンプルの活動（今月の数日）
-  const sample = {};
-  [2,5,9].forEach(off => {
-    const dd = d.getDate() - off;
-    if(dd >= 1) sample[dd] = off === 2 ? ["第2話　曇り空の約束"] : off === 5 ? ["第3話　プラネタリウム作り"] : ["駅前・夕方"];
-  });
   for(let day = 1; day <= days; day++){
     const key = y + "-" + (m+1) + "-" + day;
-    const hits = (S.activity && S.activity[key]) || sample[day] || [];
+    const hits = (S.activity && S.activity[key]) || []; // 実編集の記録のみ（サンプル活動は混ぜない）
     html += `<div class="${day === d.getDate() ? "today" : ""}">${day}${hits.map(h => `<span class="hit">${esc(h)}</span>`).join("")}</div>`;
   }
   $("calGrid").innerHTML = html;
@@ -1936,8 +2265,9 @@ function renderFlags(){
     card.querySelectorAll("[data-f]").forEach(inp => {
       let oldName = f.name;
       inp.addEventListener("focus", () => { oldName = f.name; });
-      inp.addEventListener("input", () => { f[inp.dataset.f] = inp.value; w.updated = nowISO(); renderProblems(); renderBranch(); persist(); });
+      inp.addEventListener("input", () => { if(!canEdit()){ renderFlags(); return; } f[inp.dataset.f] = inp.value; w.updated = nowISO(); renderProblems(); renderBranch(); persist(); });
       if(inp.dataset.f === "name") inp.addEventListener("change", () => {
+        if(readOnlyTab || bootPersistBlocked) return;
         // フラグ名変更を選択肢の条件・増減へ伝播する
         if(oldName && f.name && oldName !== f.name){
           const escRe = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1952,7 +2282,10 @@ function renderFlags(){
         oldName = f.name;
       });
     });
+    if(readOnlyTab || bootPersistBlocked)
+      card.querySelectorAll("input,select,button").forEach(el => el.disabled = true);
     card.querySelector("[data-del-flag]").addEventListener("click", () => {
+      if(!canEdit()) return;
       if(!confirm("フラグ「" + f.name + "」を削除しますか？（参照している選択肢は未定義フラグとして検出されます）")) return;
       w.flags = w.flags.filter(x => x.id !== f.id);
       renderFlags(); renderProblems(); renderBranch(); persist();
@@ -1963,8 +2296,19 @@ function renderChoices(){
   const w = work(), n = curNode();
   const scenes = w.nodes.filter(x => x.type !== "chapter");
   const list = n ? w.choices.filter(c => c.sceneId === n.id) : [];
-  $("choiceList").innerHTML = list.map(c => `
-    <div class="card" data-choice="${esc(c.id)}">
+  const flowCard = n ? (() => {
+    const model = buildBranchFlow(w);
+    const item = model.scenes.find(x => x.scene.id === n.id);
+    const status = !item ? "" : item.isEnd ? "■ ここで終了（次へ進まない）" + (list.length ? "。このシーンの選択肢は無効です" : "")
+      : item.autoNext ? "選択肢なし：自動で次「" + item.next.title + "」へ進む"
+      : list.length ? "選択肢の飛び先へ進む（自動遷移しない）"
+      : "最後のシーン（自然な終端）";
+    return `<div class="card"><div class="row"><span class="badge ${n.end ? "end" : "accent"}">進行</span>
+      <span class="small" style="flex:1">${esc(status)}</span>
+      <button class="small editOnly" data-toggle-end ${readOnlyTab ? "disabled" : ""}>${n.end ? "終了指定を外す" : "ここで終了にする"}</button></div></div>`;
+  })() : "";
+  $("choiceList").innerHTML = flowCard + (list.map(c => `
+    <div class="card ${n && n.end ? "inactiveChoice" : ""}" data-choice="${esc(c.id)}">
       <div class="row"><span class="badge accent">選択肢</span>
         <input type="text" data-c="text" value="${esc(c.text)}" aria-label="選択肢文">
         <button class="small danger" data-del-choice>削除</button></div>
@@ -1977,15 +2321,21 @@ function renderChoices(){
           <option value="">（飛び先なし）</option>
           ${scenes.map(s => `<option value="${esc(s.id)}" ${s.id===c.targetId?"selected":""}>${esc(s.title)}</option>`).join("")}
         </select></div>
-    </div>`).join("") || `<p class="muted small">このシーンに選択肢はありません</p>`;
+    </div>`).join("") || `<p class="muted small">このシーンに選択肢はありません</p>`);
+  const endBtn = $("choiceList").querySelector("[data-toggle-end]");
+  if(endBtn && n) endBtn.addEventListener("click", () => toggleSceneEnd(n.id));
   $("choiceList").querySelectorAll("[data-choice]").forEach(card => {
     const c = w.choices.find(x => x.id === card.dataset.choice);
     card.querySelectorAll("[data-c]").forEach(inp =>
       inp.addEventListener("input", () => {
+        if(!canEdit()){ renderChoices(); return; }
         c[inp.dataset.c] = inp.value; w.updated = nowISO();
         renderProblems(); renderBranch(); renderOutline(); persist();
       }));
+    if(readOnlyTab || bootPersistBlocked)
+      card.querySelectorAll("input,select,button").forEach(el => el.disabled = true);
     card.querySelector("[data-del-choice]").addEventListener("click", () => {
+      if(!canEdit()) return;
       if(!confirm("選択肢「" + c.text + "」を削除しますか？")) return;
       w.choices = w.choices.filter(x => x.id !== c.id);
       renderChoices(); renderProblems(); renderBranch(); renderOutline(); persist();
@@ -2051,28 +2401,44 @@ items.push(item); scenes.push(item);
 
 const sceneIndex = new Map(scenes.map(x => [x.scene.id, x.index]));
 const choices = Array.isArray(w.choices)? w.choices: [];
-const incoming = new Map(scenes.map(x => [x.scene.id, []]));
+const incomingAll = new Map(scenes.map(x => [x.scene.id, []]));
 choices.forEach(c => {
 const target = byId.get(c.targetId);
-if(target && target.type!== "chapter" && incoming.has(target.id)) incoming.get(target.id).push(c);
+if(target && target.type!== "chapter" && incomingAll.has(target.id)) incomingAll.get(target.id).push(c);
 });
 
-// 到達可能性はツリー順の先頭シーンを開始点とし、選択肢の飛び先だけを辿る
+// 到達可能性はツリー順の先頭シーンを開始点とする。
+// 選択肢のあるシーンは飛び先のみ。選択肢なし（終了指定なし）は次シーンへ自動遷移。終了シーンは進まない。
+const choicesByScene = new Map(scenes.map(x => [x.scene.id, []]));
+choices.forEach(c => { if(choicesByScene.has(c.sceneId)) choicesByScene.get(c.sceneId).push(c); });
 const reachable = new Set();
 if(scenes.length){
 reachable.add(scenes[0].scene.id);
 const queue = [scenes[0].scene.id];
 while(queue.length){
 const id = queue.shift();
-choices.filter(c => c.sceneId === id).forEach(c => {
-const target = byId.get(c.targetId);
-if(target && target.type!== "chapter" &&!reachable.has(target.id)){
-reachable.add(target.id); queue.push(target.id);
-}
+const idx = sceneIndex.get(id);
+const scene = scenes[idx].scene;
+const nextScene = scenes[idx + 1] ? scenes[idx + 1].scene : null;
+const sceneChoices = choicesByScene.get(id) || [];
+let targets = [];
+if(scene.end) targets = [];
+else if(!sceneChoices.length) targets = nextScene ? [nextScene] : [];
+else targets = sceneChoices.map(c => byId.get(c.targetId)).filter(t => t && t.type !== "chapter");
+targets.forEach(target => {
+if(!reachable.has(target.id)){ reachable.add(target.id); queue.push(target.id); }
 });
 }
 }
 
+// 合流カウントは有効な選択肢だけ：終了指定シーン発・到達不能シーン発・所属なし（孤児）は数えない
+const incoming = new Map(scenes.map(x => [x.scene.id, []]));
+choices.forEach(c => {
+const src = byId.get(c.sceneId);
+const target = byId.get(c.targetId);
+if(!src || src.type === "chapter" || src.end === true || !reachable.has(src.id)) return;
+if(target && target.type!== "chapter" && incoming.has(target.id)) incoming.get(target.id).push(c);
+});
 const choiceInfo = c => {
 const sourceIndex = sceneIndex.has(c.sceneId)? sceneIndex.get(c.sceneId): -1;
 const next = sourceIndex >= 0 && scenes[sourceIndex + 1]? scenes[sourceIndex + 1].scene: null;
@@ -2081,15 +2447,26 @@ const validTarget = target && target.type!== "chapter"? target: null;
 const targetIndex = validTarget && sceneIndex.has(validTarget.id)? sceneIndex.get(validTarget.id): -1;
 let kind = "missing";
 if(validTarget) kind = next && validTarget.id === next.id? "main": "branch";
+const source = byId.get(c.sceneId);
+const sourceValid = !!(source && source.type !== "chapter");
+const inactiveReason = !sourceValid ? "所属シーンがないため無効"
+: source.end === true ? "終了シーンの選択肢は無効"
+: !reachable.has(source.id) ? "到達不能シーンの選択肢は無効" : "";
+const inactive = !!inactiveReason;
 let direction = "";
-if(validTarget){
+if(validTarget && !inactive){
 if(targetIndex < sourceIndex) direction = "戻る";
 else if(targetIndex === sourceIndex) direction = "同じシーン";
 else if(kind === "branch") direction = "先へ";
 if((incoming.get(validTarget.id) || []).length > 1) direction = direction? direction + "・合流": "合流";
 }
+const targetItem = validTarget ? scenes[targetIndex] : null;
 return {
 choice:c, target:validTarget, targetIndex, sourceIndex, kind, direction,
+inactive, inactiveReason,
+isMerge: !!(!inactive && validTarget && (incoming.get(validTarget.id) || []).length > 1),
+isBack: !!(!inactive && validTarget && targetIndex <= sourceIndex),
+targetChapter: targetItem && targetItem.path.length ? targetItem.path[targetItem.path.length - 1].title : "",
 warnings:branchChoiceWarnings(w, c)
 };
 };
@@ -2099,7 +2476,13 @@ item.next = scenes[item.index + 1]? scenes[item.index + 1].scene: null;
 item.choices = choices.filter(c => c.sceneId === item.scene.id).map(choiceInfo);
 item.branchChoices = item.choices.filter(x => x.kind!== "main");
 item.hasMainChoice = item.choices.some(x => x.kind === "main");
+item.isEnd = item.scene.end === true;
+item.autoNext = !item.isEnd && !item.choices.length && !!item.next;
+const prevItem = scenes[item.index - 1];
+item.autoIncoming = !!(prevItem && prevItem.scene.end !== true &&
+  !choices.some(c => c.sceneId === prevItem.scene.id));
 item.incoming = incoming.get(item.scene.id) || [];
+item.incomingAll = incomingAll.get(item.scene.id) || [];
 item.reachable = reachable.has(item.scene.id);
 item.warningCount = item.choices.reduce((a, x) => a + x.warnings.length, 0);
 item.todoCount = String(item.scene.body || "").split("\n")
@@ -2139,7 +2522,9 @@ if(item.scene.id === S.currentNodeId) badges.push(`<span class="badge accent">�
 if(!item.reachable) badges.push(`<span class="badge err">到達不能</span>`);
 if(item.warningCount) badges.push(`<span class="badge err">警告 ${item.warningCount}</span>`);
 if(item.todoCount) badges.push(`<span class="badge warn">要確認/TODO ${item.todoCount}</span>`);
-if(item.incoming.length > 1) badges.push(`<span class="badge">合流 ${item.incoming.length}</span>`);
+if(item.incoming.length > 1) badges.push(`<span class="badge merge">◀ 合流元 ${item.incoming.length}件</span>`);
+if(item.isEnd) badges.push(`<span class="badge end">■ 終了</span>`);
+else if(item.autoNext) badges.push(`<span class="badge accent">自動で次へ</span>`);
 return badges.length? `<div class="flowBadges">${badges.join("")}</div>`: "";
 }
 function branchNodeHtml(item){
@@ -2147,7 +2532,7 @@ const s = item.scene;
 const info = branchSceneText(s);
 const selected = s.id === branchSelectedId;
 return `<button type="button" class="flowNode ${selected? "selected": ""} ${s.id === S.currentNodeId? "current": ""} ${item.reachable? "": "unreach"}"
-data-flow-node="${esc(s.id)}" data-flow-row="${item.index}" data-flow-col="0"
+data-flow-node="${esc(s.id)}" data-flow-scene="${esc(s.id)}" data-flow-row="${item.index}" data-flow-col="0"
 aria-pressed="${selected? "true": "false"}" title="${esc(s.title)}（ダブルクリック／Enterで開く）">
 <span class="flowVisual" style="--flowHue:${branchHue(s.id)}">
 <span class="flowVisualText">${esc(info.background || (item.reachable? "背景メモなし": "未到達シーン"))}${info.bgm? `<br>♪ ${esc(info.bgm)}`: ""}</span>
@@ -2162,25 +2547,30 @@ ${branchBadges(item)}
 function branchRefHtml(info, row, col){
 const c = info.choice;
 const meta = [
+info.inactiveReason || "",
 info.direction,
 c.cond? "条件: " + c.cond: "",
 c.effect? "増減: " + c.effect: "",
 info.warnings.length? "⚠ " + info.warnings.join("／"): ""
 ].filter(Boolean).join("　");
 if(info.kind === "missing"){
-return `<button type="button" class="flowMissing" data-flow-missing="${esc(c.id)}" data-flow-row="${row}" data-flow-col="${col}"
+return `<button type="button" class="flowMissing ${info.inactive? "inactive": ""}" data-flow-missing="${esc(c.id)}" data-flow-row="${row}" data-flow-col="${col}"
 title="飛び先が未設定、または削除されています">
 <span class="flowRefChoice">選択肢「${esc(c.text || "（無題）")}」</span>
 <span class="flowRefTarget">→ 飛び先なし</span>
 ${meta? `<span class="flowRefMeta">${esc(meta)}</span>`: ""}
 </button>`;
 }
-return `<button type="button" class="flowRef ${info.warnings.length? "bad": ""}"
-data-flow-node="${esc(info.target.id)}" data-flow-row="${row}" data-flow-col="${col}"
+const mergeLine = info.isMerge
+? `↩ 合流：${info.target.title}${info.targetChapter ? "（" + info.targetChapter + "）" : ""}`
+: info.isBack ? `↩ 戻る：${info.target.title}${info.targetChapter ? "（" + info.targetChapter + "）" : ""}` : "";
+return `<button type="button" class="flowRef ${info.warnings.length? "bad": ""} ${info.isMerge || info.isBack ? "merge" : ""} ${info.inactive? "inactive": ""}"
+data-flow-node="${esc(info.target.id)}" data-flow-target="${esc(info.target.id)}" data-flow-merge="${info.isMerge || info.isBack ? "1" : "0"}" data-flow-inactive="${info.inactive? "1": "0"}" data-flow-row="${row}" data-flow-col="${col}"
 aria-pressed="${info.target.id === branchSelectedId? "true": "false"}"
 title="飛び先「${esc(info.target.title)}」をプレビュー（ダブルクリック／Enterで開く）">
 <span class="flowRefChoice">選択肢「${esc(c.text || "（無題）")}」</span>
 <span class="flowRefTarget">→ ${esc(info.target.title)}</span>
+${mergeLine ? `<span class="flowMergeLine">${esc(mergeLine)}</span>` : ""}
 ${meta? `<span class="flowRefMeta">${esc(meta)}</span>`: ""}
 </button>`;
 }
@@ -2202,7 +2592,7 @@ const chapterLabel = item.path.length? item.path[item.path.length - 1].title: "�
 const classes = [
 item.index === 0? "firstScene": "",
 item.index === model.scenes.length - 1? "lastScene": "",
-item.next &&!item.hasMainChoice? "noNextChoice": ""
+item.autoNext? "autoNext": "", item.isEnd? "endScene": ""
 ].filter(Boolean).join(" ");
 parts.push(`<div class="flowRow ${classes}">
 <div class="flowRowChapter">${esc(chapterLabel)}</div>
@@ -2220,7 +2610,7 @@ branchRefHtml(info, model.scenes.length, i + 1)).join("")}</div>
 return `<div class="flowViewport ${compact? "compact": ""}" data-flow-viewport>
 <div class="flowCanvas" role="group" aria-label="シーンの分岐フローチャート">${parts.join("")}</div>
 </div>
-<p class="flowLegend">本線はツリー順。右のカードは次シーン以外への選択肢（分岐・合流・後方ジャンプ）で、クリックすると飛び先へツリー・プレビュー・エディタが連動して移動します。黒く沈んだノードは到達不能、赤い破線は警告です。</p>`;
+<p class="flowLegend">本線はツリー順。選択肢のないシーンは自動で次へ進み、「■ 終了」は次へ進みません。右のカードは次シーン以外への選択肢で、橙色の実線曲線が合流・後方ジャンプの戻り先、橙色の破線曲線が合流でない前方ジャンプの飛び先（本線ノード右端の矢印）を示します。カードをクリックすると飛び先へツリー・プレビュー・エディタが連動して移動します。黒く沈んだノードは到達不能、赤い破線は警告、薄く沈んだカードは無効な選択肢（終了・到達不能・所属なしのシーン発）です。</p>`;
 }
 function branchPreviewHtml(model){
 const item = model.scenes.find(x => x.scene.id === branchSelectedId) || model.scenes[0];
@@ -2235,21 +2625,24 @@ const c = info2.choice;
 const targetHtml = info2.target
 ? `<button type="button" class="small" data-preview-target="${esc(info2.target.id)}">→ ${esc(info2.target.title)}</button>`
 : `<span class="badge err">飛び先なし</span>`;
-return `<div class="flowChoice ${info2.warnings.length? "bad": ""}">
+return `<div class="flowChoice ${info2.warnings.length? "bad": ""} ${info2.inactive? "inactive": ""}">
 <div class="flowChoiceText">「${esc(c.text || "（無題の選択肢）")}」</div>
 <div class="flowChoiceMeta">
+${info2.inactiveReason? esc(info2.inactiveReason) + "<br>": ""}
 ${c.cond? `表示条件: ${esc(c.cond)}<br>`: ""}
 ${c.effect? `フラグ増減: ${esc(c.effect)}<br>`: ""}
-${info2.kind === "main"? "本線（次のシーン）": info2.direction? esc(info2.direction): ""}
+${info2.kind === "main" && !info2.inactive? "本線（次のシーン）": info2.direction? esc(info2.direction): ""}
 ${info2.warnings.length? `<br><span style="color:var(--err)">⚠ ${esc(info2.warnings.join("／"))}</span>`: ""}
 </div>
 ${targetHtml}
 </div>`;
-}).join(""): `<p class="muted small">このシーンに選択肢はありません。${item.next? "次のシーンへ進む選択肢も未設定です。": ""}</p>`;
-const incoming = item.incoming.length
-? item.incoming.map(c => {
+}).join(""): `<p class="muted small">このシーンに選択肢はありません。${item.isEnd? "■ ここで終了します。": item.autoNext? "自動で次「" + esc(item.next.title) + "」へ進みます。": "最後のシーンです。"}</p>`;
+const incoming = (item.incomingAll || item.incoming).length
+? (item.incomingAll || item.incoming).map(c => {
 const src = nodeById(work(), c.sceneId);
-return src && src.type !== "chapter"? `<button type="button" class="small" data-preview-target="${esc(src.id)}">${esc(src.title)}「${esc(c.text)}」</button>`: "";
+if(!src || src.type === "chapter") return "";
+const dead = src.end === true || !model.reachable.has(src.id);
+return `<button type="button" class="small" data-preview-target="${esc(src.id)}" ${dead? 'style="opacity:.5"': ""}>${esc(src.title)}「${esc(c.text)}」${dead? "（無効）": ""}</button>`;
 }).filter(Boolean).join(" ")
 : `<span class="muted small">なし${item.index === 0? "（開始シーン）": ""}</span>`;
 return `<div class="flowPreview">
@@ -2266,9 +2659,10 @@ ${branchBadges(item)}
 <h3>選択肢と飛び先</h3>
 <div class="flowChoiceList">${choices}</div>
 <h3>入ってくる選択肢</h3>
-<div>${incoming}</div>
+<div>${incoming}${item.autoIncoming ? ` <span class="small muted">＋前のシーンから自動遷移</span>` : ""}</div>
 <div class="flowPreviewActions">
 <button type="button" class="primary" data-open-scene="${esc(s.id)}">エディタで開く</button>
+<button type="button" class="editOnly" data-toggle-end="${esc(s.id)}" ${readOnlyTab ? "disabled" : ""}>${item.isEnd ? "終了指定を外す" : "ここで終了にする"}</button>
 <span class="small muted">ツリー／フローチャート／プレビュー／エディタは連動しています</span>
 </div>
 </div>
@@ -2362,8 +2756,59 @@ preview.querySelectorAll("[data-preview-target]").forEach(el =>
 el.addEventListener("click", () => selectBranchScene(el.dataset.previewTarget, wrap, { focus:true })));
 preview.querySelectorAll("[data-open-scene]").forEach(el =>
 el.addEventListener("click", () => openBranchScene(el.dataset.openScene)));
+preview.querySelectorAll("[data-toggle-end]").forEach(el =>
+el.addEventListener("click", () => toggleSceneEnd(el.dataset.toggleEnd)));
 }
 }
+function toggleSceneEnd(id){
+if(!canEdit()) return;
+const w = work(), n = nodeById(w, id);
+if(!n || n.type === "chapter") return;
+n.end = !n.end;
+w.updated = nowISO();
+persist(); renderChoices(); renderBranch(); renderProblems(); renderOutline();
+toast(n.end ? "「" + n.title + "」をここで終了にしました" : "「" + n.title + "」の終了指定を外しました");
+}
+function drawFlowLinks(wrap){
+if(!wrap) return;
+const canvas = wrap.querySelector(".flowCanvas");
+if(!canvas) return;
+canvas.querySelectorAll(".flowLinks").forEach(x => x.remove());
+const refs = [...canvas.querySelectorAll("[data-flow-target]")];
+if(!refs.length) return;
+const cRect = canvas.getBoundingClientRect();
+const pos = el => { const r = el.getBoundingClientRect();
+return { left:r.left - cRect.left, right:r.right - cRect.left,
+top:r.top - cRect.top, bottom:r.bottom - cRect.top,
+midY:r.top - cRect.top + r.height / 2 }; };
+const endCount = {};
+let paths = "";
+refs.forEach((ref, i) => {
+const node = canvas.querySelector(`[data-flow-scene="${CSS.escape(ref.dataset.flowTarget)}"]`);
+if(!node) return;
+const a = pos(ref), b = pos(node);
+const merge = ref.dataset.flowMerge === "1";
+const inactive = ref.dataset.flowInactive === "1";
+const lane = a.right + 34 + (i % 3) * 16;
+const slot = endCount[ref.dataset.flowTarget] = (endCount[ref.dataset.flowTarget] || 0) + 1;
+const endY = b.top + Math.min(b.bottom - b.top - 10, 16 + slot * 13);
+const endX = b.right + 4;
+paths += `<path d="M ${a.right} ${a.midY} C ${lane} ${a.midY}, ${lane} ${endY}, ${endX} ${endY}" fill="none" stroke="${inactive ? "var(--muted)" : "var(--accent2)"}" stroke-width="${merge ? 2 : 1.2}" ${inactive ? 'stroke-dasharray="2 5" opacity="0.35"' : merge ? "" : 'stroke-dasharray="4 4" opacity="0.55"'} marker-end="url(#flowArrow-${wrap.id})"/>`;
+});
+if(!paths) return;
+const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+svg.setAttribute("class", "flowLinks");
+svg.setAttribute("width", canvas.offsetWidth);
+svg.setAttribute("height", canvas.offsetHeight);
+svg.setAttribute("aria-hidden", "true");
+svg.innerHTML = `<defs><marker id="flowArrow-${wrap.id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent2)"/></marker></defs>` + paths;
+canvas.prepend(svg);
+}
+let flowLinkResizeTimer = null;
+window.addEventListener("resize", () => {
+clearTimeout(flowLinkResizeTimer);
+flowLinkResizeTimer = setTimeout(() => { drawFlowLinks($("branchWrap")); drawFlowLinks($("branchWideWrap")); }, 150);
+});
 function renderBranch(){
 const w = work();
 const model = buildBranchFlow(w);
@@ -2400,6 +2845,7 @@ if(vp){ vp.scrollTop = pos[0]; vp.scrollLeft = pos[1];}
 };
 restoreScroll("branchWrap", inlineScroll);
 restoreScroll("branchWideWrap", wideScroll);
+requestAnimationFrame(() => { drawFlowLinks($("branchWrap")); drawFlowLinks($("branchWideWrap")); });
 if(activeWrap && activeKey){
 const root = activeWrap === "wide"? $("branchWideWrap"): $("branchWrap");
 const el = [...root.querySelectorAll("[data-flow-row]")].find(x =>
@@ -2410,7 +2856,7 @@ if(el) el.focus({ preventScroll:true});
 function openBranchWide(){
 if(!isGame()) setMode("game");
 document.body.classList.remove("showDash");
-document.body.classList.remove("showSettings");
+closeSettings();
 document.body.classList.add("showBranchWide");
 renderBranch();
 const selected = $("branchWideWrap").querySelector(
@@ -2449,7 +2895,7 @@ function collectProblems(){
     w.nodes.filter(n => n.type !== "chapter").forEach(n => {
       if(!reach.has(n.id)){
         probs.push({ level:"err", kind:"到達不能シーン", where:n.title,
-          msg:"どの選択肢からも到達できません", nodeId:n.id, tab:"branch" });
+          msg:"どの選択肢・自動遷移からも到達できません", nodeId:n.id, tab:"branch" });
       }
     });
     const nameCount = {};
@@ -2466,6 +2912,11 @@ function collectProblems(){
     w.choices.forEach(c => {
       const scene = nodeById(w, c.sceneId);
       const where = (scene ? scene.title : "（所属シーンなし）") + " › 「" + c.text + "」";
+      if(scene && scene.type !== "chapter" && scene.end){
+        probs.push({ level:"warn", kind:"終了シーンの選択肢", where,
+          msg:"終了指定シーンの選択肢は無効です（飛び先へ進みません）。終了指定を外すか、選択肢を削除してください",
+          nodeId:scene.id, tab:"branch" });
+      }
       if(!scene || scene.type === "chapter"){
         probs.push({ level:"err", kind:"所属シーンなし", where,
           msg:"選択肢の所属シーンが存在しません", nodeId:S.currentNodeId, tab:"branch" });
@@ -2552,6 +3003,7 @@ function renderMemoList(){
     }));
   $("memoList").querySelectorAll("[data-del-tpl]").forEach(el =>
     el.addEventListener("click", () => {
+      if(!canEdit()) return;
       const t = S.templates.find(x => x.id === el.dataset.delTpl);
       if(t && !confirm("テンプレート「" + t.name + "」を削除しますか？")) return;
       S.templates = S.templates.filter(x => x.id !== el.dataset.delTpl);
@@ -2559,9 +3011,11 @@ function renderMemoList(){
     }));
 }
 function insertMemo(t){
+  if(!canEdit()) return;
   const ta = $("body"), n = curNode();
   if(!n){ toast("開いている話／シーンがありません"); return; }
   if(document.body.classList.contains("reading")) toggleRead();
+  const beforeSnap = snapOf(ta);
   const start = ta.selectionStart;
   const before = ta.value.slice(0, start);
   const needNlBefore = before.length && !before.endsWith("\n");
@@ -2572,7 +3026,9 @@ function insertMemo(t){
   ta.setRangeText(insert, start, start, "end"); // 選択範囲の本文は消さない
   const pos = start + (needNlBefore ? 1 : 0) + (cursorInRaw >= 0 ? cursorInRaw : line.length);
   ta.focus(); ta.setSelectionRange(pos, pos);
-  onBodyInput();
+  histRecord(histFor(n), beforeSnap, snapOf(ta), null);
+  onBodyInput(null, { skipHistory:true });
+  updateHistButtons();
   $("memoOverlay").classList.remove("open");
   toast("メモを挿入しました（文字数・投稿用コピーから除外）");
 }
@@ -2581,8 +3037,12 @@ function insertMemo(t){
 function buildSearchRe(){
   const q = $("searchQ").value;
   if(!q) return null;
+  if($("searchRegex").checked && q.length > 200 &&
+     !confirm("正規表現が長く、パターンによっては処理が固まる可能性があります（ReDoS対策は未実装）。続けますか？"))
+    return null;
   try {
-    return new RegExp($("searchRegex").checked ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+    // m フラグ：^ $ を行頭・行末に効かせる（行頭の字下げ検索など）
+    return new RegExp($("searchRegex").checked ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gm");
   } catch(e){ toast("正規表現が不正です: " + e.message); return null; }
 }
 function doSearch(){
@@ -2611,6 +3071,7 @@ function replaceInBody(body, re, rep, isRegex){
   return isRegex ? body.replace(re, rep) : body.replace(re, () => rep);
 }
 function doReplace(){
+  if(!canEdit()) return;
   const re = buildSearchRe(); if(!re) return;
   const rep = $("replaceQ").value;
   const isRegex = $("searchRegex").checked;
@@ -2629,14 +3090,28 @@ function doReplace(){
   if(!hitTotal){ $("searchResult").textContent = "置換対象がありません"; return; }
   const warn = memoHits
     ? "\nうちメモ行に " + memoHits + " 件含まれ、メモ形式（//【カテゴリ】…）が壊れる可能性があります。" : "";
-  if(!confirm(hitTotal + " 件を置換しますか？（この操作は元に戻せません）" + warn)) return;
+  if(!confirm(hitTotal + " 件を置換しますか？（各話／シーンでアンドゥできます）" + warn)) return;
   let total = 0;
+  const ta = $("body");
   w.nodes.filter(n => n.type !== "chapter").forEach(n => {
     const ms = n.body.match(re);
-    if(ms){ total += ms.length; n.body = replaceInBody(n.body, re, rep, isRegex); n.updated = nowISO(); }
+    if(ms){
+      total += ms.length;
+      const beforeBody = n.body;
+      const isCur = n.id === S.currentNodeId;
+      const before = isCur
+        ? { body:beforeBody, start:ta.selectionStart, end:ta.selectionEnd }
+        : { body:beforeBody, start:0, end:0 };
+      n.body = replaceInBody(n.body, re, rep, isRegex); n.updated = nowISO();
+      const after = isCur
+        ? { body:n.body, start:Math.min(before.start, n.body.length), end:Math.min(before.end, n.body.length) }
+        : { body:n.body, start:0, end:0 };
+      histRecord(histFor(n), before, after, null);
+    }
   });
   w.updated = nowISO();
   renderEditor(true); renderTree(); renderOutline(); renderProblems(); renderBranch();
+  updateHistButtons();
   $("searchResult").textContent = total + " 件を置換しました";
   persist(); toast(total + " 件を置換しました");
 }
@@ -2662,10 +3137,10 @@ const COMMANDS = [
   { label:"アウトラインを開く", sub:"章／話／シーン／選択肢", run:() => { switchTab("outline"); document.body.classList.add("mPanel"); } },
   { label:"読む／書く切り替え", sub:"メモ表示・縦書きは読む画面で", run:() => toggleRead() },
   { label:"本文をコピー（メモ除外）", sub:"投稿用", run:() => copyBody() },
-  { label:"ダッシュボード／作品一覧", sub:"続きを書く・カレンダー", run:() => { renderDashboard(); document.body.classList.add("showDash"); } },
+  { label:"ダッシュボード／作品一覧", sub:"続きを書く・カレンダー", run:() => { closeBranchWide(); renderDashboard(); document.body.classList.add("showDash"); } },
   { label:"設定を開く", sub:"アピアランス・保存先・辞書・出力・バックアップ", run:() => openSettings("appearance") },
   { label:"保存先を選ぶ（一時ファイル）", sub:"Chrome系のみ", run:() => openSettings("save") },
-  { label:"プロジェクトファイルを書き出す", sub:"JSON（拡張子は仮）", run:() => exportProject() },
+  { label:"保存（Ctrl+S）プロジェクトファイル .stpf", sub:"保存先フォルダへ上書き／未選択ならダウンロード", run:() => saveProject() },
   { label:"作品ZIPを書き出す", sub:"txt＋メタ情報", run:() => openSettings("output") },
   { label:"新しい話／シーンを追加", sub:"ツリーに追加", run:() => addNode(isGame() ? "scene" : "episode") }
 ];
@@ -2685,10 +3160,15 @@ function renderPalette(){
 function runCommand(i){
   $("paletteOverlay").classList.remove("open");
   document.body.classList.remove("showDash");
-  document.body.classList.remove("showSettings");
+  closeSettings();
   COMMANDS[i].run();
 }
+function closeExportMenu(){
+  const m = $("exportMenu"); if(m) m.classList.remove("open");
+  const b = $("btnExport"); if(b) b.setAttribute("aria-expanded", "false");
+}
 function openPalette(){
+  closeExportMenu();
   $("paletteOverlay").classList.add("open");
   $("paletteInput").value = ""; paletteSel = 0; renderPalette();
   setTimeout(() => $("paletteInput").focus(), 30);
@@ -2705,7 +3185,7 @@ function toggleRead(){
   const on = document.body.classList.toggle("reading");
   $("toggleRead").textContent = on ? "書く" : "読む";
   $("readTools").style.display = on ? "inline-flex" : "none";
-  renderPreview();
+  renderPreview(); updateHistButtons();
   if(!on) requestAnimationFrame(() => syncGutter(true));
 }
 async function copyText(text, msg){
@@ -2757,7 +3237,9 @@ function applyAppearance(){
   if(td){ td.classList.toggle("on", a.theme === "dark"); td.setAttribute("aria-pressed", String(a.theme === "dark")); }
   if(tl){ tl.classList.toggle("on", a.theme === "light"); tl.setAttribute("aria-pressed", String(a.theme === "light")); }
   if(ta){ ta.classList.toggle("on", a.theme === "auto"); ta.setAttribute("aria-pressed", String(a.theme === "auto"));
-    ta.textContent = "ブラウザ準拠（現在: " + (effective === "dark" ? "ダーク" : "ライト") + "）"; }
+    ta.textContent = "ブラウザ準拠"; }
+  const tc = $("thAutoCurrent");
+  if(tc) tc.textContent = "現在: " + (effective === "dark" ? "ダーク" : "ライト") + "（ブラウザ準拠のとき）";
   r.style.setProperty("--edfont", a.fontFamily === "gothic"
     ? '"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,system-ui,sans-serif'
     : '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif');
@@ -2774,7 +3256,15 @@ const SET_CATS = [
   ["branch","分岐"],["output","出力"],["backup","バックアップ"],["shortcuts","ショートカット"]
 ];
 let setCat = "appearance";
+function cancelRebind(){
+  if(rebindHandler){ document.removeEventListener("keydown", rebindHandler, true); rebindHandler = null; }
+}
+function closeSettings(){
+  cancelRebind();
+  document.body.classList.remove("showSettings");
+}
 function openSettings(cat){
+  closeBranchWide();
   document.body.classList.remove("showDash");
   document.body.classList.add("showSettings");
   if(cat) setCat = cat;
@@ -2784,12 +3274,13 @@ function setItem(label, desc, control){
   return `<div class="setItem"><div class="lab">${label}</div><div class="desc">${desc}</div>${control}</div>`;
 }
 function renderSettings(){
+  cancelRebind();
   $("setCats").innerHTML = SET_CATS.map(([id,label]) =>
     `<button data-cat="${id}" class="${id===setCat?"on":""}">${label}</button>`).join("") +
-    `<button data-cat="__close">← エディタへ戻る</button>`;
+    `<button data-cat="__close">✕ 設定を閉じる</button>`;
   $("setCats").querySelectorAll("[data-cat]").forEach(b =>
     b.addEventListener("click", () => {
-      if(b.dataset.cat === "__close"){ document.body.classList.remove("showSettings"); return; }
+      if(b.dataset.cat === "__close"){ closeSettings(); return; }
       setCat = b.dataset.cat; renderSettings();
     }));
   const a = S.appearance, w = work();
@@ -2799,7 +3290,8 @@ function renderSettings(){
       setItem("テーマ", "ダーク／ライト／ブラウザ準拠。ブラウザ準拠はOS／ブラウザの配色設定（prefers-color-scheme）に追従し、変更にもリアルタイムで追従します。既定はブラウザ準拠です。",
         `<div class="seg"><button id="thDark" class="${a.theme==="dark"?"on":""}" aria-pressed="${a.theme==="dark"}">ダーク</button>
          <button id="thLight" class="${a.theme==="light"?"on":""}" aria-pressed="${a.theme==="light"}">ライト</button>
-         <button id="thAuto" class="${a.theme==="auto"?"on":""}" aria-pressed="${a.theme==="auto"}">ブラウザ準拠（現在: ${document.documentElement.dataset.theme==="dark"?"ダーク":"ライト"}）</button></div>`) +
+         <button id="thAuto" class="${a.theme==="auto"?"on":""}" aria-pressed="${a.theme==="auto"}">ブラウザ準拠</button></div>
+         <span class="small muted" id="thAutoCurrent">現在: ${document.documentElement.dataset.theme==="dark"?"ダーク":"ライト"}（ブラウザ準拠のとき）</span>`) +
       setItem("本文フォント", "システムフォントの明朝／ゴシックから選びます。Webフォントは読み込みません。読むプレビューと分岐プレビューにも効きます。",
         `<div class="seg"><button id="ffMincho" class="${a.fontFamily!=="gothic"?"on":""}" aria-pressed="${a.fontFamily!=="gothic"}">明朝</button>
          <button id="ffGothic" class="${a.fontFamily==="gothic"?"on":""}" aria-pressed="${a.fontFamily==="gothic"}">ゴシック</button></div>`) +
@@ -2815,7 +3307,7 @@ function renderSettings(){
     const supported = "showDirectoryPicker" in window;
     html = `<h2>保存先</h2>` +
       setItem("自動保存（一時ファイル）",
-        "ユーザーが決めた保存先へ、作品ごとの一時ファイルを間引いて書き出します。一時ファイルは復旧用で、プロジェクトファイル書き出しや作品ZIP書き出しとは別です。Drive接続は任意で、このモックでは接続しません。保存先にDriveやiCloud等の同期フォルダを選べば、接続なしでも受け渡せます。",
+        "ユーザーが決めた保存先へ、作品ごとの一時ファイルを間引いて書き出します。一時ファイルは復旧用で、プロジェクトファイル書き出しや作品ZIP書き出しとは別です。Drive接続は任意で、このテスト版では接続しません。保存先にDriveやiCloud等の同期フォルダを選べば、接続なしでも受け渡せます。",
         supported ? `
           <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="primary" id="pickDir">保存先フォルダを選ぶ</button>
@@ -2824,7 +3316,7 @@ function renderSettings(){
           </div>
           <p class="small muted">許可状態: <b id="permInfo">${dirHandle ? tempPermState + "（このセッション）" : "未許可"}</b> ／
           最終一時ファイル書き出し: <b>${lastTempWrite ? fmtDate(lastTempWrite) : "まだ書いていません"}</b></p>
-          <p class="small muted">許可が切れた場合はその状態を表示し、許可し直すまで編集内容を失わない形にします。モックでは保存先ハンドルを再読み込み後まで保持しないため、開き直したら選び直しが必要です（実機確認は未了）。</p>`
+          <p class="small muted">許可が切れた場合はその状態を表示し、許可し直すまで編集内容を失わない形にします。保存先ハンドルは再読み込み後まで保持しないため、開き直したら選び直しが必要です。</p>`
         : `
           <div class="card">
             <p><span class="badge err">対象外の環境</span></p>
@@ -2837,8 +3329,8 @@ function renderSettings(){
             </ol>
             <p class="small muted">iOS上のBraveは中身がWebKitのため、この手順でも使えません。</p>
           </div>`) +
-      setItem("端末内データ（モック用）",
-        "このモックは感触確認のため localStorage にサンプルデータを保存しています。本実装の保存方式ではありません。",
+      setItem("端末内データ",
+        "このテスト版では端末内（localStorage）にデータを保存しています。大切な作品は Ctrl+S でプロジェクトファイルを書き出しておいてください。",
         `<button id="resetMock">サンプルデータを初期状態に戻す</button>`);
   } else if(setCat === "dict"){
     html = `<h2>メモテンプレート辞書</h2>
@@ -2848,7 +3340,7 @@ function renderSettings(){
   } else if(setCat === "branch"){
     const probs = collectProblems().filter(p => p.level === "err");
     html = `<h2>分岐</h2>` +
-      setItem("分岐チェック", "未定義フラグ、到達不能シーン、飛び先なし、条件の矛盾を問題パネルに一覧します。小説用モードでは分岐まわりは隠れますが、データは消えません。",
+      setItem("分岐チェック", "選択肢のないシーンは自動で次のシーンへ進み、「ここで終了」を指定したシーンは進みません。未定義フラグ、到達不能シーン、飛び先なし、条件の矛盾を問題パネルに一覧します。小説用モードでは分岐まわりは隠れますが、データは消えません。",
         `<p class="small">現在の作品「${esc(w.title)}」: フラグ ${w.flags.length} 件／選択肢 ${w.choices.length} 件／
          ${isGame() ? "エラー " + probs.length + " 件" : "小説用モードのためチェック停止中"}</p>
          <button id="goProblems">問題パネルを開く</button>`) +
@@ -2856,9 +3348,9 @@ function renderSettings(){
   } else if(setCat === "output"){
     html = `<h2>出力</h2>` +
       setItem("プロジェクトファイル書き出し",
-        "1ファイルで書き出して読み込めば編集の続きができる形です。作品構造・本文・設定・メモテンプレート辞書・フラグ／分岐定義・投稿状態を含みます。拡張子は .stpf です。",
+        "1ファイルで書き出して読み込めば編集の続きができる形です。作品構造・本文・設定・メモテンプレート辞書・フラグ／分岐定義・投稿状態を含みます。拡張子は .stpf で、Ctrl+Sの保存と同等です。保存先フォルダが選択済みならそこへ上書きし、未選択・対象外環境ではダウンロードになります。自動保存の一時ファイルとは別物です。",
         `<div style="display:flex;gap:8px;flex-wrap:wrap">
-           <button class="primary" id="expProject">プロジェクトファイルを書き出す（仮拡張子）</button>
+           <button class="primary" id="expProject">保存（Ctrl+S）プロジェクトファイル .stpf</button>
            <button id="impProject">プロジェクトファイルを読み込む</button>
          </div>`) +
       setItem("作品ZIP書き出し",
@@ -2878,10 +3370,13 @@ function renderSettings(){
   } else if(setCat === "backup"){
     html = `<h2>バックアップ</h2>` +
       setItem("一時ファイルからの復旧",
-        "起動時に一時ファイルが正式な保存より新しい場合は復旧できる形にします。自動で戻すか確認するかは未決定です。",
-        `<button id="showRecovery">復旧ダイアログを表示（モック）</button>`) +
+        "現在のテスト版では、一時ファイルからの自動復旧には対応していません。手元のプロジェクトファイル（.stpf）を読み込んで復元してください。",
+        `<button id="showRecovery">復旧について</button>`) +
       setItem("世代バックアップ",
-        "Drive接続時は本番データ＋話ごとに3バージョン前までの保持を希望、という旧仕様メモの内容です。Drive接続は任意で、モックでは接続しません。未接続時はプロジェクトファイル／ZIPの書き出しで代替します。", "");
+        "Drive接続には対応していません。プロジェクトファイル／ZIPの書き出しと、端末内の退避（各最新2件まで）で代替します。", "") +
+      setItem("退避から復元",
+        "プロジェクトの全置き換え前（置き換え前退避）と、起動時に読み込めなかったデータ（読み込み失敗退避）を端末内に各最新2件まで保持します。復元する前に現在の状態も退避します。",
+        `<div id="backupList"></div>`);
   } else if(setCat === "shortcuts"){
     html = `<h2>ショートカット</h2>
       <p class="small muted">有効／無効の切り替えとキー付け替えができます。付け替えは「変更」を押してからキーを押してください（Ctrl／Shift付きで記録します）。</p>` +
@@ -2899,29 +3394,30 @@ let rebindHandler = null;
 function bindSettings(){
   const a = S.appearance;
   const on = (id, ev, fn) => { const el = $(id); if(el) el.addEventListener(ev, fn); };
-  on("thDark","click",() => { a.theme = "dark"; applyAppearance(); renderSettings(); persist(); });
-  on("thLight","click",() => { a.theme = "light"; applyAppearance(); renderSettings(); persist(); });
-  on("thAuto","click",() => { a.theme = "auto"; applyAppearance(); renderSettings(); persist(); });
-  on("ffMincho","click",() => { a.fontFamily = "mincho"; applyAppearance(); renderSettings(); persist(); });
-  on("ffGothic","click",() => { a.fontFamily = "gothic"; applyAppearance(); renderSettings(); persist(); });
-  const range = (id, vid, key, fmt) => on(id,"input",e => {
+  const onEdit = (id, ev, fn) => on(id, ev, e => { if(canEdit()) fn(e); else renderSettings(); });
+  onEdit("thDark","click",() => { a.theme = "dark"; applyAppearance(); renderSettings(); persist(); });
+  onEdit("thLight","click",() => { a.theme = "light"; applyAppearance(); renderSettings(); persist(); });
+  onEdit("thAuto","click",() => { a.theme = "auto"; applyAppearance(); renderSettings(); persist(); });
+  onEdit("ffMincho","click",() => { a.fontFamily = "mincho"; applyAppearance(); renderSettings(); persist(); });
+  onEdit("ffGothic","click",() => { a.fontFamily = "gothic"; applyAppearance(); renderSettings(); persist(); });
+  const range = (id, vid, key, fmt) => onEdit(id,"input",e => {
     a[key] = parseFloat(e.target.value); $(vid).textContent = fmt(a[key]); applyAppearance(); persist();
   });
   range("apFs","apFsV","fontSize",v => v + "px");
   range("apLh","apLhV","lineHeight",v => v);
   range("apLs","apLsV","letterSpacing",v => v + "em");
   range("apW","apWV","width",v => v + "em");
-  on("pickDir","click",pickDirectory);
-  on("writeTemp","click",() => writeTempFile(true));
-  on("resetMock","click",() => {
-    if(confirm("サンプルデータを初期状態に戻しますか？（モック内の編集は消えます）")){
-      localStorage.removeItem(LS_KEY); S = sampleState();
+  onEdit("pickDir","click",pickDirectory);
+  onEdit("writeTemp","click",() => writeTempFile(true));
+  onEdit("resetMock","click",() => {
+    if(confirm("サンプルデータを初期状態に戻しますか？（すべての作品と設定が初期状態に戻り、現在の編集は消えます）")){
+      localStorage.removeItem(LS_KEY); S = sampleState(); histResetAll();
       applyAppearance(); applyPanes();
       setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderDashboard(); renderSettings();
       toast("初期状態に戻しました");
     }
   });
-  on("dictAdd","click",() => { document.body.classList.remove("showSettings"); openMemo(); showMemoForm(); });
+  onEdit("dictAdd","click",() => { closeSettings(); openMemo(); showMemoForm(); });
   const dict = $("dictList");
   if(dict){
     dict.innerHTML = S.templates.map(t => `
@@ -2931,29 +3427,74 @@ function bindSettings(){
         <button class="small danger" data-dict-del="${esc(t.id)}">削除</button>
       </div></div>`).join("");
     dict.querySelectorAll("[data-dict-del]").forEach(b => b.addEventListener("click", () => {
+      if(!canEdit()) return;
       const t = S.templates.find(x => x.id === b.dataset.dictDel);
       if(t && !confirm("テンプレート「" + t.name + "」を削除しますか？")) return;
       S.templates = S.templates.filter(x => x.id !== b.dataset.dictDel);
       renderSettings(); persist();
     }));
   }
-  on("goProblems","click",() => {
-    document.body.classList.remove("showSettings");
+  on("goProblems","click", () => {
+    closeSettings();
     switchTab("problems"); document.body.classList.add("mPanel");
   });
   on("expProject","click",exportProject);
-  on("impProject","click",() => $("importFile").click());
+  onEdit("impProject","click",() => $("importFile").click());
   on("expZip","click",() => exportZip($("zipMemoMode").value));
-  on("showRecovery","click",() => {
-    $("recTempInfo").textContent = "一時ファイル: " + (lastTempWrite ? fmtDate(lastTempWrite) : "（モック）本日 16:20");
-    $("recMainInfo").textContent = "正式な保存: " + fmtDate(work().lastExport || work().updated);
+  const bl = $("backupList");
+  if(bl){
+    const items = listBackups();
+    bl.innerHTML = items.length ? items.map(b => `
+      <div class="card"><div class="row">
+        <span class="badge ${b.kind === "broken" ? "err" : "accent"}">${b.kind === "broken" ? "読み込み失敗退避" : "置き換え前退避"}</span>
+        <span class="small" style="flex:1">${fmtDate(new Date(b.at).toISOString())}／${Math.max(1, Math.round(b.size/1024))}KB</span>
+        <button class="small" data-backup-dl="${esc(b.key)}">ダウンロード</button>
+        <button class="small editOnly" data-backup-restore="${esc(b.key)}">復元</button>
+        <button class="small danger editOnly" data-backup-del="${esc(b.key)}">削除</button>
+      </div></div>`).join("")
+      : `<p class="small muted">退避データはありません</p>`;
+    bl.querySelectorAll("[data-backup-dl]").forEach(btn => btn.addEventListener("click", () => {
+      const raw = localStorage.getItem(btn.dataset.backupDl);
+      if(raw != null) download(new Blob([raw], { type:"application/json" }),
+        "step-backup-" + btn.dataset.backupDl.split(":").pop() + ".json");
+    }));
+    bl.querySelectorAll("[data-backup-restore]").forEach(btn => btn.addEventListener("click", () => {
+      if(!canEdit()) return;
+      const raw = localStorage.getItem(btn.dataset.backupRestore);
+      if(raw == null){ toast("退避データが見つかりません"); renderSettings(); return; }
+      let st;
+      try { st = normalizeState(JSON.parse(raw)); }
+      catch(e){ toast("この退避データは復元できません（壊れている可能性があります）。ダウンロードして中身を確認してください", 6000); return; }
+      if(!confirm("退避データから復元しますか？（現在の状態は復元前に退避します）")) return;
+      const preKey = stashBackup("backup", JSON.stringify(S), { excludeKey: btn.dataset.backupRestore });
+      if(!preKey){
+        toast("現在の状態を退避できなかったため、復元を中止しました（容量不足の可能性）。プロジェクト保存（Ctrl+S）で退避してから試してください", 7000);
+        renderSettings();
+        return;
+      }
+      S = st;
+      applyImportedState(true);
+      toast("退避データから復元しました（復元前の状態も退避済み）");
+    }));
+    bl.querySelectorAll("[data-backup-del]").forEach(btn => btn.addEventListener("click", () => {
+      if(!canEdit()) return;
+      if(!confirm("この退避データを削除しますか？")) return;
+      try { localStorage.removeItem(btn.dataset.backupDel); } catch(e){}
+      renderSettings();
+    }));
+  }
+  on("showRecovery","click", () => {
+    $("recTempInfo").textContent = "一時ファイル: " + (lastTempWrite ? fmtDate(lastTempWrite) : "まだ書いていません");
+    $("recMainInfo").textContent = "正式な保存: " + (work().lastExport ? fmtDate(work().lastExport) : "プロジェクトファイル未書き出し");
     $("recoveryOverlay").classList.add("open");
   });
   document.querySelectorAll("[data-sc-toggle]").forEach(cb => cb.addEventListener("change", () => {
+    if(!canEdit()){ renderSettings(); return; }
     const s = S.shortcuts.find(x => x.id === cb.dataset.scToggle);
     s.enabled = cb.checked; persist(); renderSettings();
   }));
   document.querySelectorAll("[data-sc-rebind]").forEach(b => b.addEventListener("click", () => {
+    if(!canEdit()) return;
     if(rebindHandler) document.removeEventListener("keydown", rebindHandler, true);
     b.textContent = "キーを押してください…（Escで取消）";
     rebindHandler = e => {
@@ -2962,7 +3503,17 @@ function bindSettings(){
       document.removeEventListener("keydown", rebindHandler, true);
       rebindHandler = null;
       if(e.key === "Escape"){ renderSettings(); return; }
+      if(readOnlyTab || bootPersistBlocked){
+        renderSettings();
+        toast("このタブでは変更できないため、ショートカットを変更しませんでした");
+        return;
+      }
       const combo = keyCombo(e);
+      if(RESERVED_SHORTCUTS.has(combo)){ // ハードコード済みキーと競合するため付け替え先にできない
+        renderSettings();
+        toast(combo + " は既存の操作（保存・アンドゥ／リドゥ・全選択・パレット・字下げ等）に使われているため割り当てできません");
+        return;
+      }
       const s = S.shortcuts.find(x => x.id === b.dataset.scRebind);
       const conflict = S.shortcuts.find(x => x.id !== s.id && x.enabled && x.key === combo);
       if(conflict){
@@ -2990,11 +3541,14 @@ function showMemoForm(){
 let tempPermState = "未許可"; // 未許可 / 許可済み / 許可切れ
 function renderSaveState(){
   const el = $("saveState");
+  if(bootPersistBlocked){ el.textContent = "保存停止中（生JSONをダウンロードしてください）"; return; }
+  if(readOnlyTab){ el.textContent = "読み取り専用（別タブで編集中）"; return; }
+  if(persistFailed){ el.textContent = "保存失敗（容量不足の可能性）"; return; }
   if(dirHandle) el.textContent = "保存先: " + dirHandle.name +
     (tempPermState === "許可切れ" ? "（許可切れ・設定から許可し直してください）"
       : lastTempWrite ? "／一時ファイル " + fmtDate(lastTempWrite) : "");
-  else if("showDirectoryPicker" in window) el.textContent = "保存先: 未選択（モック保存中）";
-  else el.textContent = "保存先: 対象外の環境（モック保存中）";
+  else if("showDirectoryPicker" in window) el.textContent = "保存先: 未選択（端末内保存中）";
+  else el.textContent = "保存先: 対象外の環境（端末内保存中）";
 }
 async function pickDirectory(){
   try {
@@ -3013,7 +3567,32 @@ function scheduleTempWrite(){
   tempTimer = setTimeout(() => writeTempFile(false), 1500); // 間引き
 }
 let tempWriting = false, tempWritePending = false, tempPermToastShown = false;
+/* TEMP_GEN_LOGIC_START */
+// slots: [{gen, savedAt|null}] savedAtがnull（空き・読めない）を優先し、なければ最古
+function chooseTempGeneration(slots){
+  const empty = slots.find(x => !x.savedAt);
+  if(empty) return empty.gen;
+  return slots.slice().sort((a,b) => String(a.savedAt).localeCompare(String(b.savedAt)))[0].gen;
+}
+/* TEMP_GEN_LOGIC_END */
+async function pickTempGeneration(dir, workId){
+  const slots = [];
+  for(let gen = 1; gen <= 3; gen++){
+    let savedAt = null;
+    try {
+      const fh = await dir.getFileHandle("autosave-" + workId + "." + gen + ".json");
+      const file = await fh.getFile();
+      const data = JSON.parse(await file.text());
+      if(data && typeof data.savedAt === "string" && !isNaN(new Date(data.savedAt).getTime()))
+        savedAt = data.savedAt;
+      else savedAt = new Date(file.lastModified || 0).toISOString();
+    } catch(e){ savedAt = null; } // 無い／読めないスロットは空き扱い
+    slots.push({ gen, savedAt });
+  }
+  return chooseTempGeneration(slots);
+}
 async function writeTempFile(announce){
+  if(readOnlyTab || bootPersistBlocked){ if(announce) toast("このタブでは一時ファイルを書き出せません"); return; }
   if(!dirHandle){ if(announce) toast("保存先が未選択です"); return; }
   if(tempWriting){ tempWritePending = true; return; }
   tempWriting = true;
@@ -3038,22 +3617,24 @@ async function writeTempFile(announce){
       }
     }
     tempPermState = "許可済み"; tempPermToastShown = false;
-    // 作品ごとの一時ファイル（仕様どおり）。設定・辞書は各ファイルに同梱する
-    for(const w of S.works){
-      const fh = await dirHandle.getFileHandle("autosave-" + w.id + ".json", { create:true });
-      const ws = await fh.createWritable();
-      await ws.write(JSON.stringify({
-        kind:"temp-autosave-mock", savedAt:nowISO(), workId:w.id,
-        state:{ mode:S.mode, currentWorkId:S.currentWorkId, currentNodeId:S.currentNodeId,
-          selectedNodeId:S.selectedNodeId, selectedNodeIds:S.selectedNodeIds,
-          appearance:S.appearance, panes:S.panes,
-          shortcuts:S.shortcuts, templates:S.templates, works:[w], activity:S.activity }
-      }, null, 2));
-      await ws.close();
-    }
+    // 現在の作品のみ・3世代ローテーション。世代番号はメモリ上のカウンターに頼らず、
+    // 既存3ファイルの savedAt を読んで一番古い（なければ空き）スロットを上書きする
+    // （開き直した直後に最新世代を潰さないため）
+    const w = work();
+    const tempGen = await pickTempGeneration(dirHandle, w.id);
+    const fh = await dirHandle.getFileHandle("autosave-" + w.id + "." + tempGen + ".json", { create:true });
+    const ws = await fh.createWritable();
+    await ws.write(JSON.stringify({
+      kind:"temp-autosave-mock", savedAt:nowISO(), workId:w.id, generation:tempGen,
+      state:{ mode:S.mode, currentWorkId:S.currentWorkId, currentNodeId:S.currentNodeId,
+        selectedNodeId:S.selectedNodeId, selectedNodeIds:S.selectedNodeIds,
+        appearance:S.appearance, panes:S.panes,
+        shortcuts:S.shortcuts, templates:S.templates, works:[w], activity:S.activity }
+    }, null, 2));
+    await ws.close();
     lastTempWrite = nowISO();
     renderSaveState();
-    if(announce) toast("一時ファイルを書き出しました（作品ごと）");
+    if(announce) toast("一時ファイルを書き出しました（現在の作品・世代" + tempGen + "）");
   } catch(e){
     if(announce) toast("一時ファイルを書けませんでした: " + e.message);
   } finally {
@@ -3063,40 +3644,144 @@ async function writeTempFile(announce){
 }
 
 /* ================= 書き出し／読み込み ================= */
+/* SAFE_NAME_START */
 function safeFileName(s, fallback){
-  const cleaned = String(s || "").replace(/[\\/:*?"<>|]/g, "_")
-    .replace(/^\.+/, "").replace(/\s+$/, "").slice(0, 80);
+  let cleaned = String(s || "")
+    .replace(/[\u0000-\u001f\u007f]/g, "_")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .replace(/^[\s.]+/, "").replace(/[.\s]+$/, "").slice(0, 80).replace(/[.\s]+$/, "");
+  // Windows予約名（拡張子付き含む）は基底名に _ を足して回避する
+  if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i.test(cleaned))
+    cleaned = cleaned.replace(/^([^.]+)/, "$1_");
   return cleaned || fallback;
 }
+/* SAFE_NAME_END */
 function download(blob, name){
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-function exportProject(){
+// プロジェクトファイル（.stpf）はCtrl+Sの保存と同等。自動保存の一時ファイルとは別物
+async function saveProject(){
+  if(bootPersistBlocked){
+    toast("保存データを退避できていないため、Ctrl+S保存／プロジェクト書き出しは止めています。まず生のJSONをダウンロードしてください", 7000);
+    $("brokenOverlay").classList.add("open");
+    return;
+  }
+  // 読み取り専用タブでも書き出し（ダウンロード）は許可する。保存先フォルダへの
+  // 上書きと lastExport 更新・persist は編集タブだけが行う
+  const exportOnly = readOnlyTab;
+  if(!exportOnly) flushPersist();
   const data = { kind:"novel-game-editor-project-mock", version:1, exportedAt:nowISO(), state:S };
-  download(new Blob([JSON.stringify(data, null, 2)], { type:"application/json" }),
-    safeFileName(work().title, "project") + ".stpf");
-  work().lastExport = nowISO(); persist(); renderDashboard();
-  toast("プロジェクトファイルを書き出しました（拡張子は仮）");
+  const text = JSON.stringify(data, null, 2);
+  const name = safeFileName(work().title, "project") + ".stpf";
+  const done = () => { if(!exportOnly){ work().lastExport = nowISO(); persist(); renderDashboard(); } };
+  if(!exportOnly && dirHandle && dirHandle.getFileHandle){
+    try {
+      if(dirHandle.queryPermission){
+        let perm = await dirHandle.queryPermission({ mode:"readwrite" });
+        if(perm !== "granted") perm = await dirHandle.requestPermission({ mode:"readwrite" });
+        if(perm !== "granted") throw new Error("保存先フォルダへの許可が得られませんでした");
+      }
+      const fh = await dirHandle.getFileHandle(name, { create:true });
+      const ws = await fh.createWritable();
+      await ws.write(text);
+      await ws.close();
+      tempPermState = "許可済み"; renderSaveState();
+      done();
+      toast("保存しました: " + name + "（保存先: " + dirHandle.name + "）");
+      return;
+    } catch(e){
+      download(new Blob([text], { type:"application/json" }), name);
+      done();
+      toast("保存先へ書けなかったためダウンロードしました: " + name + "（" + e.message + "）");
+      return;
+    }
+  }
+  download(new Blob([text], { type:"application/json" }), name);
+  done();
+  if(exportOnly){ toast("読み取り専用のため、プロジェクトファイルをダウンロードしました: " + name); return; }
+  toast(("showDirectoryPicker" in window)
+    ? "保存先フォルダが未選択のためダウンロードしました: " + name + "（設定＞保存先で選ぶと上書き保存になります）"
+    : "この環境では保存先フォルダへ書けないためダウンロードしました: " + name);
 }
+function exportProject(){ saveProject(); }
+let pendingImport = null; // 正規化済みの読み込み候補
 function importProject(file){
+  if(!canEdit()) return;
   file.text().then(text => {
     const data = JSON.parse(text);
     const raw = (data && typeof data === "object" && data.state) ? data.state : data;
-    // 先に正規化して検証し、通った場合だけ現在の状態を置き換える
-    const st = normalizeState(JSON.parse(JSON.stringify(raw)));
-    if(!confirm("プロジェクトファイルを読み込むと、現在のモック内の編集は置き換わります。続けますか？")) return;
-    S = st;
-    treeAnchorId = S.selectedNodeId;
-    setTreeSelectMode(false);
-    applyAppearance(); applyPanes();
-    setMode(S.mode || "novel", { silent:true });
-    renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems(); renderDashboard();
-    document.body.classList.remove("showSettings");
-    persist(); toast("プロジェクトファイルを読み込みました");
+    // 先に正規化して検証し、通った場合だけ選択ダイアログを出す
+    pendingImport = normalizeState(JSON.parse(JSON.stringify(raw)));
+    const titles = pendingImport.works.map(w => "「" + w.title + "」").join("、");
+    $("importInfo").textContent = "ファイル内の作品 " + pendingImport.works.length + " 件：" + titles;
+    $("importOverlay").classList.add("open");
   }).catch(e => toast("読み込めませんでした: " + e.message));
+}
+function closeImport(){ pendingImport = null; $("importOverlay").classList.remove("open"); }
+function applyImportedState(resetHist){
+  if(resetHist !== false) histResetAll(); // 追加読み込みでは既存作品の履歴を保持する
+  treeAnchorId = S.selectedNodeId;
+  setTreeSelectMode(false);
+  applyAppearance(); applyPanes();
+  setMode(S.mode || "novel", { silent:true });
+  renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+  closeSettings();
+  persist();
+}
+function importAsAdd(){
+  if(!pendingImport || !canEdit()) return;
+  const st = pendingImport; closeImport();
+  // ID衝突を振り直す（作品・ノード・フラグ・選択肢の参照も付け替え）
+  const usedWork = new Set(S.works.map(w => w.id));
+  const usedNode = new Set(S.works.flatMap(w => w.nodes.map(n => n.id)));
+  st.works.forEach(w => {
+    if(usedWork.has(w.id)) w.id = uid();
+    usedWork.add(w.id);
+    const idMap = new Map();
+    w.nodes.forEach(n => {
+      if(usedNode.has(n.id)){ const nid = uid(); idMap.set(n.id, nid); n.id = nid; }
+      usedNode.add(n.id);
+    });
+    w.nodes.forEach(n => { if(n.parentId && idMap.has(n.parentId)) n.parentId = idMap.get(n.parentId); });
+    // フラグIDは作品内スコープで、正規化時に重複振り直し済み
+    const usedChoice = new Set();
+    w.choices.forEach(c => {
+      if(usedChoice.has(c.id)) c.id = uid();
+      usedChoice.add(c.id);
+      if(idMap.has(c.sceneId)) c.sceneId = idMap.get(c.sceneId);
+      if(idMap.has(c.targetId)) c.targetId = idMap.get(c.targetId);
+    });
+    S.works.push(w);
+  });
+  // 追加した先頭作品を開く
+  const added = st.works[0];
+  S.currentWorkId = added.id;
+  const first = added.nodes.find(n => n.type !== "chapter");
+  S.currentNodeId = first ? first.id : null;
+  S.selectedNodeId = S.currentNodeId;
+  S.selectedNodeIds = S.currentNodeId ? [S.currentNodeId] : [];
+  S.mode = added.mode || added.kind;
+  applyImportedState(false);
+  toast("新しい作品として追加しました（" + st.works.length + " 件）");
+}
+function importAsReplace(){
+  if(!pendingImport || !canEdit()) return;
+  const st = pendingImport;
+  // 置き換え前に現在の全状態を別キーへ自動退避。失敗したら事前に確認を挟む
+  const backupKey = stashBackup("backup", JSON.stringify(S));
+  if(!backupKey && !confirm("現在の状態を端末内に退避できませんでした（容量不足の可能性）。退避できないまま全作品を置き換えますか？\n置き換え前の状態は失われます。中止すれば「新しい作品として追加」も選べます。")){
+    toast("置き換えを中止しました");
+    return; // pendingImport は保持し、追加読み込みへ切り替えられるようにする
+  }
+  closeImport();
+  S = st;
+  applyImportedState();
+  toast(backupKey
+    ? "全作品を置き換えました（置き換え前の状態は端末内に退避済み）"
+    : "全作品を置き換えました（退避なし。必要ならCtrl+Sで保存してください）", 6000);
 }
 /* 無圧縮ZIP（STORE）を自前生成 */
 const CRC_TABLE = (() => {
@@ -3145,6 +3830,11 @@ function makeZip(files){ // files: [{name, text}]
   return new Blob([...chunks, ...central, end], { type:"application/zip" });
 }
 function exportZip(memoMode){
+  if(bootPersistBlocked){
+    toast("保存データを退避できていないため、作品ZIP書き出しは止めています。まず生のJSONをダウンロードしてください", 7000);
+    $("brokenOverlay").classList.add("open");
+    return;
+  }
   const w = work();
   const files = [];
   const memoList = [];
@@ -3174,25 +3864,41 @@ function exportZip(memoMode){
   const meta = {
     title:w.title, kind:w.kind, status:w.status, exportedAt:nowISO(), memoMode,
     flags:w.flags, choices:w.choices,
-    nodes:w.nodes.map(n => ({ id:n.id, type:n.type, parentId:n.parentId, title:n.title, postStatus:n.postStatus, chars:charCount(n.body) }))
+    nodes:w.nodes.map(n => ({ id:n.id, type:n.type, parentId:n.parentId, title:n.title, postStatus:n.postStatus, end:n.end === true, chars:charCount(n.body) }))
   };
   files.push({ name:"meta.json", text: JSON.stringify(meta, null, 2) });
   download(makeZip(files), safeFileName(w.title, "work") + ".zip");
-  w.lastExport = nowISO(); persist(); renderDashboard();
+  if(!readOnlyTab && !bootPersistBlocked){ w.lastExport = nowISO(); persist(); renderDashboard(); }
   toast("作品ZIPを書き出しました（メモ: " + ({keep:"残す",strip:"除去",list:"演出リスト別出し"})[memoMode] + "）");
 }
 
 /* ================= 入力・イベント ================= */
-function onBodyInput(){
+let histPendingPre = null;   // beforeinput時点の本文＋選択範囲
+let histComposing = false;   // IME変換中は履歴を確定しない
+function onBodyInput(e, opts){
+  if(readOnlyTab || bootPersistBlocked) return;
   const n = curNode(); if(!n) return;
-  n.body = $("body").value;
+  const ta = $("body");
+  if(!(opts && opts.skipHistory) && !histComposing && !(e && e.isComposing)){
+    const after = snapOf(ta);
+    const before = histPendingPre && histPendingPre.nodeId === n.id && histPendingPre.workId === work().id
+      ? histPendingPre.snap
+      : { body:n.body, start:after.start, end:after.end };
+    const type = (e && e.inputType) || "";
+    const group = type === "insertText" ? "type"
+      : (type === "deleteContentBackward" || type === "deleteContentForward") ? "delete"
+      : null; // 改行・貼り付け・切り取り・IME確定などは1操作=1履歴
+    histRecord(histFor(n), before, after, group);
+    histPendingPre = null;
+    updateHistButtons();
+  }
+  n.body = ta.value;
   n.updated = nowISO(); work().updated = nowISO();
   touchActivity(n.title);
   updateCounts(); syncGutter(true);
   if(document.body.classList.contains("reading")) renderPreview();
-  renderProblems();
   clearTimeout(onBodyInput._t);
-  onBodyInput._t = setTimeout(() => { renderTree(); renderOutline(); renderBranch(); }, 600);
+  onBodyInput._t = setTimeout(() => { renderTree(); renderOutline(); renderBranch(); renderProblems(); }, 600);
   persist();
 }
 function keyCombo(e){
@@ -3207,32 +3913,166 @@ function shortcutEnabled(id){
   const s = S.shortcuts.find(x => x.id === id);
   return s && s.enabled ? s.key : null;
 }
+function updateBanner(){
+  const b = $("readonlyBanner");
+  if(!b) return;
+  if(readOnlyTab){
+    b.className = "";
+    b.textContent = lockReloadFailed
+      ? "編集タブは閉じましたが、最新の保存データを読み込めなかったため読み取り専用のままです。ページを再読み込みしてください。"
+      : "別のタブで編集中のため、このタブは読み取り専用です。編集するタブを閉じると、このタブで編集できるようになります。";
+    b.style.display = "";
+  } else if(multiTabWarning){
+    b.className = "warn";
+    b.textContent = "別のタブでもSTEPが開かれています。この環境では編集ロックが使えないため、別タブと同時編集すると後から保存した内容で上書きされ、もう一方の編集が消えます。編集は1つのタブだけにしてください。";
+    b.style.display = "";
+  } else {
+    b.style.display = "none";
+  }
+  // バナーの高さ分だけレイアウトを縮め、下部（モバイルナビ等）が切れないようにする
+  requestAnimationFrame(() => {
+    const h = b.style.display === "none" ? 0 : b.offsetHeight;
+    document.documentElement.style.setProperty("--banner-h", h + "px");
+  });
+}
+function setReadOnly(v){
+  readOnlyTab = v;
+  if(v) clearTimeout(saveTimer);
+  document.body.classList.toggle("readOnlyTab", v);
+  updateBanner();
+  $("body").readOnly = v || bootPersistBlocked;
+  $("nodeTitle").readOnly = v || bootPersistBlocked;
+  $("postStatus").disabled = v || bootPersistBlocked || !curNode();
+  updateHistButtons();
+  renderSaveState();
+  renderTree(); renderFlags(); renderChoices();
+  if(document.body.classList.contains("showSettings")) renderSettings();
+}
+function reloadFromStorage(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return false;
+    S = normalizeState(JSON.parse(raw));
+    histResetAll(); // 読み取り専用期間の古い履歴で巻き戻さない
+    treeAnchorId = S.selectedNodeId;
+    applyAppearance(); applyPanes();
+    setMode(S.mode || "novel", { silent:true });
+    renderTree(); renderEditor(); renderOutline(); renderChoices();
+    renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+    return true;
+  } catch(e){ return false; }
+}
+function applyStorageRaw(rawValue){
+  try {
+    const st = normalizeState(JSON.parse(rawValue));
+    const ta = $("body");
+    const sel = [ta.selectionStart, ta.selectionEnd], stTop = ta.scrollTop;
+    const hadFocus = document.activeElement === ta;
+    S = st;
+    histResetAll(); // 他タブの状態へ切り替えたら古い履歴で巻き戻さない
+    treeAnchorId = S.selectedNodeId;
+    applyAppearance(); applyPanes();
+    setMode(S.mode || "novel", { silent:true });
+    renderTree(); renderEditor(true); renderOutline(); renderChoices();
+    renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+    if(document.body.classList.contains("showSettings")) renderSettings();
+    if(hadFocus){ ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = stTop; }
+    return true;
+  } catch(err){ return false; }
+}
+function initEditLock(){
+  if(navigator.locks && navigator.locks.request){
+    const hold = () => new Promise(() => {}); // タブが閉じるまで保持
+    navigator.locks.request("step-editor", { ifAvailable:true }, lock => {
+      if(lock) return hold();
+      setReadOnly(true);
+      // 編集タブが閉じたらロックを引き継いで編集可能に戻る
+      navigator.locks.request("step-editor", () => {
+        if(reloadFromStorage()){
+          lockReloadFailed = false;
+          setReadOnly(false);
+          toast("編集できるようになりました");
+        } else {
+          // 最新データを読めないまま編集可能にすると古い状態で上書きしてしまう
+          lockReloadFailed = true;
+          setReadOnly(true);
+          toast("編集タブは閉じましたが、最新の保存データを読み込めなかったため読み取り専用のままです。ページを再読み込みしてください", 8000);
+        }
+        return hold();
+      });
+      return undefined;
+    }).catch(() => {});
+  } else if(window.BroadcastChannel){
+    // Web Locksが使えない環境：編集ロックで守れないため、同時編集は後勝ち上書きになる。
+    // 強い警告を出し続け、入力中に捨てた他タブ変更はフォーカスが外れたら取り込む（storage側）
+    const bc = new BroadcastChannel("step-editor");
+    const myId = Math.random().toString(36).slice(2);
+    const peers = new Set();
+    const syncWarn = () => { multiTabWarning = peers.size > 0; updateBanner(); };
+    bc.onmessage = e => {
+      if(!e.data || e.data.id === myId) return;
+      if(e.data.type === "hello"){
+        peers.add(e.data.id); syncWarn();
+        bc.postMessage({ type:"here", id:myId });
+        toast("別のタブでもSTEPが開かれました。別タブと同時編集すると上書きで編集が消えます。編集は1つのタブだけにしてください", 8000);
+      } else if(e.data.type === "here"){
+        peers.add(e.data.id); syncWarn();
+        toast("別のタブでもSTEPが開かれています。別タブと同時編集すると上書きで編集が消えます。編集は1つのタブだけにしてください", 8000);
+      } else if(e.data.type === "bye"){
+        peers.delete(e.data.id); syncWarn();
+      }
+    };
+    window.addEventListener("beforeunload", () => {
+      try { bc.postMessage({ type:"bye", id:myId }); } catch(err){}
+    });
+    bc.postMessage({ type:"hello", id:myId });
+  }
+}
 function init(){
+  document.querySelectorAll("[data-editonly]").forEach(el => el.classList.add("editOnly"));
   applyAppearance(); applyPanes(); initTreeDnD();
   setMode(S.mode || "novel", { silent:true });
   renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags();
   renderBranch(); renderProblems(); renderDashboard(); renderSaveState();
+  updateBanner();
   switchTab("outline");
 
   $("modeNovel").addEventListener("click", () => setMode("novel"));
   $("modeGame").addEventListener("click", () => setMode("game"));
   $("newNovelWork").addEventListener("click", () => createWork("novel"));
   $("newGameWork").addEventListener("click", () => createWork("game"));
-  $("btnDash").addEventListener("click", () => { renderDashboard(); document.body.classList.toggle("showDash"); document.body.classList.remove("showSettings"); });
+  $("btnDash").addEventListener("click", () => { closeBranchWide(); renderDashboard(); document.body.classList.toggle("showDash"); closeSettings(); });
   $("btnSettings").addEventListener("click", () => {
-    if(document.body.classList.contains("showSettings")) document.body.classList.remove("showSettings");
+    closeBranchWide();
+    if(document.body.classList.contains("showSettings")) closeSettings();
     else openSettings(setCat);
   });
   $("btnTheme").addEventListener("click", () => {
+    if(!canEdit()) return;
     const order = ["auto","light","dark"];
     S.appearance.theme = order[(order.indexOf(S.appearance.theme) + 1) % order.length];
     applyAppearance(); persist();
   });
   $("btnPalette").addEventListener("click", openPalette);
+  $("btnExport").addEventListener("click", e => {
+    e.stopPropagation();
+    const open = $("exportMenu").classList.toggle("open");
+    $("btnExport").setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", e => {
+    if(!e.target.closest(".exportWrap")) closeExportMenu();
+  });
+  $("menuExpProject").addEventListener("click", () => { closeExportMenu(); exportProject(); });
+  $("menuExpZip").addEventListener("click", () => {
+    closeExportMenu();
+    const sel = $("zipMemoMode"); // 設定＞出力で選んだメモの扱いがあれば引き継ぐ
+    exportZip(sel ? sel.value : "keep");
+  });
+  $("menuImpProject").addEventListener("click", () => { closeExportMenu(); if(canEdit()) $("importFile").click(); });
   $("btnMemo").addEventListener("click", openMemo);
   $("treeFilter").addEventListener("input", renderTree);
-  $("toggleTreePane").addEventListener("click", () => { S.panes.tree = !S.panes.tree; applyPanes(); persist(); });
-  $("toggleRightPane").addEventListener("click", () => { S.panes.right = !S.panes.right; applyPanes(); persist(); });
+  $("toggleTreePane").addEventListener("click", () => { if(!canEdit()) return; S.panes.tree = !S.panes.tree; applyPanes(); persist(); });
+  $("toggleRightPane").addEventListener("click", () => { if(!canEdit()) return; S.panes.right = !S.panes.right; applyPanes(); persist(); });
   $("treeSelectMode").addEventListener("click", () => {
     setTreeSelectMode(!treeSelectMode);
     if(treeSelectMode && !treeSelectionIds().length && S.currentNodeId)
@@ -3247,14 +4087,65 @@ function init(){
   $("downNode").addEventListener("click", () => moveNode(1));
   $("delNode").addEventListener("click", deleteSelected);
   $("body").addEventListener("input", onBodyInput);
+  $("body").addEventListener("beforeinput", e => {
+    if(e.inputType === "historyUndo" || e.inputType === "historyRedo"){
+      e.preventDefault(); // ブラウザ標準履歴と二重に効かせない
+      if(!histComposing && !e.isComposing)
+        (e.inputType === "historyUndo" ? doUndo : doRedo)();
+      return;
+    }
+    if(histComposing || e.isComposing) return; // 変換開始時点のスナップを保持
+    if(readOnlyTab || bootPersistBlocked) return;
+    const n = curNode();
+    if(n) histPendingPre = { workId:work().id, nodeId:n.id, snap:snapOf($("body")) };
+  });
+  $("body").addEventListener("compositionstart", () => {
+    histComposing = true;
+    if(readOnlyTab || bootPersistBlocked){ histPendingPre = null; return; }
+    const n = curNode();
+    if(n) histPendingPre = { workId:work().id, nodeId:n.id, snap:snapOf($("body")) };
+  });
+  $("body").addEventListener("compositionend", () => {
+    histComposing = false;
+    if(readOnlyTab || bootPersistBlocked){ histPendingPre = null; return; }
+    // 確定した変換を1つの履歴単位として記録する（直後のinputでも二重記録しない）
+    const n = curNode(), ta = $("body");
+    if(n && histPendingPre && histPendingPre.nodeId === n.id && histPendingPre.workId === work().id){
+      histRecord(histFor(n), histPendingPre.snap, snapOf(ta), null);
+      histPendingPre = null;
+      updateHistButtons();
+    }
+  });
+  $("body").addEventListener("keydown", e => {
+    if(e.key !== "Tab" || e.isComposing || histComposing) return;
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    doIndent(e.shiftKey ? -1 : 1);
+  });
+  $("btnUndo").addEventListener("click", doUndo);
+  $("btnRedo").addEventListener("click", doRedo);
+  $("btnIndent").addEventListener("click", () => doIndent(1));
+  $("btnOutdent").addEventListener("click", () => doIndent(-1));
   $("body").addEventListener("scroll", () => syncGutter(false));
-  window.addEventListener("resize", () => syncGutter(true));
+  $("body").addEventListener("blur", () => {
+    if(!storagePendingRaw || histComposing) return;
+    const raw = storagePendingRaw; storagePendingRaw = null;
+    // 取り込む前に今の状態を退避する（同時編集で上書きされた側を戻せるように）
+    const preKey = stashBackup("backup", JSON.stringify(S));
+    if(applyStorageRaw(raw))
+      toast(preKey
+        ? "入力が終わったため、別のタブの変更を取り込みました（取り込み前の状態は退避済み）"
+        : "別のタブの変更を取り込みました（取り込み前の退避には失敗しました）", 6000);
+  });
+  window.addEventListener("resize", () => { syncGutter(true); updateBanner(); });
   $("nodeTitle").addEventListener("input", e => {
+    if(readOnlyTab || bootPersistBlocked) return;
     const n = curNode(); if(!n) return;
     n.title = e.target.value; n.updated = nowISO();
     renderTree(); renderOutline(); renderBranch(); persist();
   });
   $("postStatus").addEventListener("change", e => {
+    if(!canEdit()){ renderEditor(true); return; }
     const n = curNode(); if(!n) return;
     n.postStatus = e.target.value; renderTree(); renderOutline(); persist();
   });
@@ -3273,10 +4164,12 @@ function init(){
   document.querySelectorAll("#panelTabs button").forEach(b =>
     b.addEventListener("click", () => switchTab(b.dataset.tab)));
   $("addFlag").addEventListener("click", () => {
+    if(!canEdit()) return;
     work().flags.push({ id:uid(), name:"新しいフラグ", type:"真偽", init:"false", note:"" });
     renderFlags(); renderProblems(); persist();
   });
   $("addChoice").addEventListener("click", () => {
+    if(!canEdit()) return;
     const n = curNode(); if(!n) return;
     work().choices.push({ id:uid(), sceneId:n.id, text:"新しい選択肢", cond:"", effect:"", targetId:"" });
     renderChoices(); renderProblems(); renderBranch(); renderOutline(); persist();
@@ -3305,22 +4198,31 @@ function init(){
     const t = visibleTemplates().find(x => !q || x.name.includes(q) || x.cat.includes(q));
     if(t) insertMemo(t);
   });
-  $("memoNew").addEventListener("click", showMemoForm);
+  $("memoNew").addEventListener("click", () => { if(canEdit()) showMemoForm(); });
   $("tplCancel").addEventListener("click", openMemo);
   $("tplSave").addEventListener("click", () => {
+    if(!canEdit()) return;
     const name = $("tplName").value.trim();
     if(!name){ toast("名前を入れてください"); return; }
     S.templates.push({ id:uid(), name, cat:$("tplCat").value, body:$("tplBody").value || "$0" });
     persist(); openMemo(); toast("テンプレートを登録しました");
   });
-  $("recDiscard").addEventListener("click", () => { $("recoveryOverlay").classList.remove("open"); toast("一時ファイルを破棄しました（モック）"); });
-  $("recRestore").addEventListener("click", () => { $("recoveryOverlay").classList.remove("open"); toast("一時ファイルから復旧しました（モック）"); });
+  $("recDiscard").addEventListener("click", () => { $("recoveryOverlay").classList.remove("open"); });
+  $("recRestore").addEventListener("click", () => {
+    $("recoveryOverlay").classList.remove("open");
+    if(canEdit()) $("importFile").click();
+  });
   $("importFile").addEventListener("change", e => {
     if(e.target.files[0]) importProject(e.target.files[0]);
     e.target.value = "";
   });
+  $("impCancel").addEventListener("click", closeImport);
+  $("impAdd").addEventListener("click", importAsAdd);
+  $("impReplace").addEventListener("click", importAsReplace);
+  $("importOverlay").addEventListener("click", e => { if(e.target === e.currentTarget) closeImport(); });
   document.querySelectorAll("#mobileNav button").forEach(b =>
     b.addEventListener("click", () => {
+      closeBranchWide();
       document.querySelectorAll("#mobileNav button").forEach(x => x.classList.toggle("on", x === b));
       document.body.classList.toggle("mTree", b.dataset.mview === "tree");
       document.body.classList.toggle("mPanel", b.dataset.mview === "panel");
@@ -3332,21 +4234,38 @@ function init(){
       if(b.dataset.mview === "tree") syncSceneViews(S.currentNodeId, { scrollFlow:false });
     }));
 
+  // 設定ドロワー: 外側クリックで閉じる。ただし本文エリア（#center）の操作では閉じず、
+  // 開いたまま本文編集・見た目確認ができるようにする
+  document.addEventListener("click", e => {
+    if(!document.body.classList.contains("showSettings")) return;
+    if(e.target.closest("#settings") || e.target.closest("#btnSettings") ||
+       e.target.closest("#center") || e.target.closest(".overlay")) return;
+    closeSettings();
+  });
   document.addEventListener("keydown", e => {
     if(e.key === "Escape"){
       const hadOverlay = document.querySelector(".overlay.open") ||
         document.body.classList.contains("showDash") ||
         document.body.classList.contains("showSettings") ||
         document.body.classList.contains("showBranchWide");
-      document.querySelectorAll(".overlay.open").forEach(o => o.classList.remove("open"));
+      document.querySelectorAll(".overlay.open").forEach(o => {
+        if(o.id !== "brokenOverlay") o.classList.remove("open"); // 退避ダイアログはEscで閉じない
+      });
       document.body.classList.remove("showDash");
-      document.body.classList.remove("showSettings");
+      closeSettings();
       document.body.classList.remove("showBranchWide");
+      closeExportMenu();
       if(!hadOverlay && (treeSelectMode || treeSelectionIds().length > 1))
         clearTreeSelection();
       return;
     }
     const combo = keyCombo(e);
+    // Ctrl+S：入力中・設定ドロワー表示中でもプロジェクト保存（付け替え中は rebindHandler が捕捉して優先）
+    if(combo === "Ctrl+S" && !rebindHandler){
+      e.preventDefault();
+      saveProject();
+      return;
+    }
     // 修飾キーなしの単独キーは、入力欄でのタイプを邪魔しない
     const t = e.target;
     const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
@@ -3366,6 +4285,17 @@ function init(){
       return;
     }
     if(typing && !e.ctrlKey && !e.metaKey && !e.altKey) return;
+    // アンドゥ／リドゥ: 本文編集中か、入力欄以外にフォーカスがあるときだけ自前履歴で処理
+    if((combo === "Ctrl+Z" || combo === "Ctrl+Shift+Z" || combo === "Ctrl+Y") &&
+       !e.isComposing && !histComposing &&
+       (t === $("body") || !typing) &&
+       !document.querySelector(".overlay.open") &&
+       !document.body.classList.contains("showDash") &&
+       !document.body.classList.contains("showBranchWide")){
+      e.preventDefault();
+      if(combo === "Ctrl+Z") doUndo(); else doRedo();
+      return;
+    }
     const hit = id => shortcutEnabled(id) === combo;
     if(hit("palette") || (shortcutEnabled("palette") && combo === "Ctrl+K")){
       e.preventDefault(); openPalette();
@@ -3386,25 +4316,40 @@ function init(){
   const onSchemeChange = () => { if(S.appearance.theme === "auto") applyAppearance(); };
   if(mq.addEventListener) mq.addEventListener("change", onSchemeChange);
   else if(mq.addListener) mq.addListener(onSchemeChange);
-  // 複数タブ: 他タブの保存を反映する（古いタブの上書きで消さないための最低限）
+  // 複数タブ: Web Locksで編集タブを1つにし、他タブは読み取り専用にする
+  initEditLock();
+  // 他タブの保存の反映。入力中（フォーカス中・IME変換中）の本文は上書きせず、
+  // 再取り込みフラグを持ってフォーカスが外れたら取り込む。取り込み時は履歴をリセットする
   window.addEventListener("storage", e => {
     if(e.key !== LS_KEY || !e.newValue) return;
-    try {
-      const st = normalizeState(JSON.parse(e.newValue));
-      const ta = $("body");
-      const sel = [ta.selectionStart, ta.selectionEnd], stTop = ta.scrollTop;
-      const hadFocus = document.activeElement === ta;
-      S = st;
-      treeAnchorId = S.selectedNodeId;
-      applyAppearance(); applyPanes();
-      setMode(S.mode || "novel", { silent:true });
-      renderTree(); renderEditor(true); renderOutline(); renderChoices();
-      renderFlags(); renderBranch(); renderProblems(); renderDashboard();
-      if(document.body.classList.contains("showSettings")) renderSettings();
-      if(hadFocus){ ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = stTop; }
-      toast("別のタブの変更を反映しました");
-    } catch(err){ /* 壊れた値は無視 */ }
+    const ta = $("body");
+    const typingNow = document.activeElement === ta || histComposing;
+    if(typingNow && !readOnlyTab){
+      storagePendingRaw = e.newValue;
+      toast("別のタブで変更がありました。入力中のためまだ取り込んでいません（フォーカスが外れたら取り込みます）", 6000);
+      return;
+    }
+    storagePendingRaw = null;
+    if(applyStorageRaw(e.newValue)) toast("別のタブの変更を反映しました");
   });
+  if(bootBrokenKey)
+    toast("保存データを読み込めなかったため、元のデータを端末内に退避してサンプルで起動しました", 8000);
+  if(bootPersistBlocked){
+    $("brokenOverlay").classList.add("open");
+    $("brokenDownload").addEventListener("click", () => {
+      download(new Blob([bootBrokenRaw || ""], { type:"application/json" }),
+        "step-broken-data-" + Date.now() + ".json");
+      toast("生のJSONをダウンロードしました（元データはまだ上書きされていません）", 6000);
+    });
+    $("brokenStart").addEventListener("click", () => {
+      if(!confirm("元データをサンプルで上書きして開始しますか？（ダウンロードしていない場合、元データは失われます）")) return;
+      bootPersistBlocked = false; bootBrokenRaw = null;
+      $("brokenOverlay").classList.remove("open");
+      renderEditor(true); updateHistButtons();
+      flushPersist(); renderSaveState();
+      toast("サンプルで開始しました");
+    });
+  }
 }
 document.addEventListener("DOMContentLoaded", init);
 
