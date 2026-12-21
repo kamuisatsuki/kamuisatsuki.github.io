@@ -35,7 +35,7 @@
 -->
 <style>
 :root{
---banner-h:0px;
+--banner-h:0px; --header-h:52px;
 --fs:16px; --lh:1.9; --ls:0.02em; --edw:1024px;
 --edfont:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
 --radius:10px;
@@ -83,7 +83,7 @@ label{color:var(--muted);font-size:12px}
 
 /* ===== ヘッダー ===== */
 header{
-height:52px; display:flex; align-items:center; gap:8px; padding:0 10px;
+height:calc(var(--header-h) + env(safe-area-inset-top)); display:flex; align-items:center; gap:8px; padding:0 10px;
 background:var(--bg2); border-bottom:1px solid var(--border);
 padding-top:env(safe-area-inset-top);
 }
@@ -101,10 +101,11 @@ box-shadow:0 10px 28px rgba(0,0,0,.35);display:none}
 .seg button{border:0;border-radius:0;background:transparent;padding:6px 14px}
 .seg button.on{background:var(--accent);color:#fff;font-weight:700}
 html[data-theme="dark"] .seg button.on{color:#0b1522}
+#btnTheme{width:44px;height:44px;min-width:44px;padding:0;flex:none;font-size:21px;line-height:1;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
 #saveState{font-size:12px;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ===== レイアウト ===== */
-#layout{display:grid;grid-template-columns:240px minmax(0,1fr) 300px;height:calc(100dvh - 52px - var(--banner-h))}
+#layout{display:grid;grid-template-columns:240px minmax(0,1fr) 300px;height:calc(100dvh - var(--header-h) - env(safe-area-inset-top) - var(--banner-h))}
 body.noTree #layout{grid-template-columns:0 minmax(0,1fr) 300px}
 body.noRight #layout{grid-template-columns:240px minmax(0,1fr) 0}
 body.noTree.noRight #layout{grid-template-columns:0 minmax(0,1fr) 0}
@@ -156,6 +157,8 @@ body.treeDragging #treeRootDrop{display:block}
 /* ===== エディタ ===== */
 #center{background:var(--bg)}
 #edHead{padding:8px 12px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bg2)}
+.edTitleBlock{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.edTools{display:contents}
 #crumb{color:var(--muted);font-size:12px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #nodeTitle{font-size:17px;font-weight:700;background:transparent;border:0;border-bottom:1px dashed transparent;padding:2px 4px;min-width:8em;flex:1}
 #nodeTitle:focus{outline:none;border-bottom-color:var(--accent)}
@@ -347,7 +350,7 @@ html[data-theme="dark"] .flowPreviewNote{color:#0b1522}
 .flowChoice button{margin-top:5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .flowPreviewActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 #branchWide{
-position:fixed;inset:calc(52px + var(--banner-h)) 0 0 0;z-index:30;background:var(--bg);display:none;flex-direction:column;
+position:fixed;inset:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h)) 0 0 0;z-index:30;background:var(--bg);display:none;flex-direction:column;
 }
 body.showBranchWide #branchWide{display:flex}
 .branchWideHead{
@@ -363,7 +366,7 @@ background:var(--bg2);border-bottom:1px solid var(--border);
 .branchWidePreviewWrap .flowPreviewVisual{min-height:190px}
 
 /* ===== ダッシュボード ===== */
-#dashboard{position:fixed;inset:calc(52px + var(--banner-h)) 0 0 0;background:var(--bg);overflow:auto;z-index:20;display:none;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#dashboard{position:fixed;inset:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h)) 0 0 0;background:var(--bg);overflow:auto;z-index:20;display:none;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 body.showDash #dashboard{display:block}
 .dashGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;max-width:1100px;margin:0 auto}
 .workCard{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--panel);cursor:pointer}
@@ -379,7 +382,7 @@ body.showDash #dashboard{display:block}
 .calGrid div .hit{color:var(--accent2);display:block;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ===== 設定 ===== */
-#settings{position:fixed;top:calc(52px + var(--banner-h));right:0;bottom:0;width:min(580px,94vw);background:var(--bg);z-index:25;display:none;border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.28)}
+#settings{position:fixed;top:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h));right:0;bottom:0;width:min(580px,94vw);background:var(--bg);z-index:25;display:none;border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.28)}
 body.showSettings #settings{display:grid;grid-template-columns:156px 1fr}
 #setCats{border-right:1px solid var(--border);padding:12px;background:var(--panel);overflow:auto}
 #setCats button{display:block;width:100%;text-align:left;margin-bottom:4px;background:transparent;border-color:transparent}
@@ -422,7 +425,7 @@ header .title span{display:none}
 #saveState{display:none}
 @media (max-width:560px){#btnMemo{display:none}}
 @media (max-width:480px){header{gap:3px;padding:0 4px}header button{padding:5px 4px;font-size:11px}header .seg button{padding:5px 6px}.modeFull{display:none}.modeShort{display:inline}}
-#layout{grid-template-columns:1fr;height:calc(100dvh - 52px - var(--banner-h) - 56px - env(safe-area-inset-bottom))}
+#layout{grid-template-columns:1fr;height:calc(100dvh - var(--header-h) - env(safe-area-inset-top) - var(--banner-h) - 56px - env(safe-area-inset-bottom))}
 #treePane,#rightPane{display:none;border:0}
 body.mTree #treePane,body.mPanel #rightPane{display:flex}
 body.mTree #center,body.mPanel #center{display:none}
@@ -440,7 +443,7 @@ body.showSettings #settings{grid-template-columns:1fr;grid-template-rows:auto 1f
 #toggleTreePane,#toggleRightPane{display:none}
 body.noTree #layout,body.noRight #layout,body.noTree.noRight #layout{grid-template-columns:1fr}
 body.noTree #treePane,body.noRight #rightPane{visibility:visible}
-#branchWide{inset:calc(52px + var(--banner-h)) 0 calc(56px + env(safe-area-inset-bottom)) 0}
+#branchWide{inset:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h)) 0 calc(56px + env(safe-area-inset-bottom)) 0}
 .branchWideHead{padding:8px 10px}
 .branchWideBody{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(150px,38dvh)}
 .branchWideFlowWrap{padding:8px}
@@ -454,6 +457,56 @@ box-shadow:0 -8px 24px rgba(0,0,0,.18);
 .flowChapterRule::before{left:92px}
 .flowBranches::before{left:-24px;width:24px}
 .flowOrphans{margin-left:106px}
+}
+/* ===== スマホUI（600px以下）：実機スクショに基づく作り直し ===== */
+@media (max-width:600px){
+:root{--header-h:56px}
+header{gap:6px;padding-left:10px;padding-right:10px}
+header .seg{flex:none}
+header .seg button{min-height:40px;padding:0 11px;font-size:13px}
+.modeFull{display:none}.modeShort{display:inline}
+header .hLabel{display:none}
+header .hIcon{font-size:20px;line-height:1}
+#btnPalette,#btnExport,#btnTheme,#btnSettings{
+width:44px;height:44px;min-width:44px;padding:0;flex:none;
+display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
+#btnTheme{font-size:21px}
+/* タイトル行：作品名（小）→話タイトル（大）、投稿状態は右端に小さく */
+#edHead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+column-gap:10px;row-gap:2px;padding:10px 14px 4px;flex-wrap:nowrap}
+.edTitleBlock{flex-direction:column;align-items:stretch;gap:0}
+#crumb{max-width:100%;font-size:11px;line-height:1.4}
+#nodeTitle{font-size:19px;line-height:1.35;padding:1px 0;min-width:0;width:100%}
+#postStatus{font-size:12px;padding:0 6px;height:36px;max-width:104px;border-radius:8px}
+/* ツールバー：1段・横スクロール（折り返し禁止） */
+.edTools{grid-column:1 / -1;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;
+padding:8px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.edTools::-webkit-scrollbar{display:none}
+.edTools button{flex:none;min-height:38px;padding:0 14px;font-size:13px;border-radius:9px}
+#btnUndo,#btnRedo{width:42px;padding:0;font-size:16px}
+#readTools{flex:none;align-items:center}
+#readTools button{flex:none}
+/* 本文：余白とガター */
+#edInner{max-width:none}
+#gutter{width:36px;padding:18px 7px 18px 0;font-size:11px}
+#body{padding:18px 16px 40dvh 4px}
+#preview{padding:18px 16px 60px}
+/* 下部ステータス：1段に圧縮、メモ説明は非表示 */
+#edFoot{flex-wrap:nowrap;overflow:hidden;gap:12px;padding:7px 14px;
+padding-bottom:calc(7px + env(safe-area-inset-bottom));font-size:11px;white-space:nowrap}
+#edFoot .memoHint,#edFoot .footNote{display:none}
+/* 下部タブ：選択状態を上線＋背景で明示 */
+#mobileNav button{font-size:13px}
+#mobileNav button.on{background:var(--bg3);box-shadow:inset 0 2px 0 var(--accent)}
+/* 他ペインのタップ領域 */
+.paneHead button,.tabs button{min-height:38px}
+.treeRow{padding:8px 6px}
+.dashGrid{grid-template-columns:1fr}
+#dashboard{padding:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+@media (max-width:360px){
+header{gap:4px;padding-left:8px;padding-right:8px}
+header .seg button{padding:0 8px;font-size:12px}
 }
 /* 読み取り専用タブ：編集系は見た目も無効化（実ガードは canEdit()） */
 body.readOnlyTab .editOnly,body.bootBlocked .editOnly{opacity:.35;pointer-events:none}
@@ -470,7 +523,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.3'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.4'});</script>
 </head>
 <body>
 <header>
@@ -482,10 +535,10 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 </div>
 <div class="spacer"></div>
 <span id="saveState"></span>
-<button id="btnPalette" title="コマンドパレット（Ctrl+Shift+P / Ctrl+K）">⌘ パレット</button>
+<button id="btnPalette" aria-label="コマンドパレット" title="コマンドパレット（Ctrl+Shift+P / Ctrl+K）"><span class="hIcon">⌘</span> <span class="hLabel">パレット</span></button>
 <button id="btnMemo" data-editonly="1" title="演出メモを挿入">メモ挿入</button>
 <span class="exportWrap">
-<button id="btnExport" aria-haspopup="menu" aria-expanded="false" title="プロジェクトファイル／作品ZIPの書き出しと読み込み">書き出し ▾</button>
+<button id="btnExport" aria-haspopup="menu" aria-expanded="false" aria-label="書き出し" title="プロジェクトファイル／作品ZIPの書き出しと読み込み"><span class="hIcon">⤴</span><span class="hLabel"> 書き出し ▾</span></button>
 <span id="exportMenu" role="menu">
 <button id="menuExpProject" role="menuitem">保存（Ctrl+S）プロジェクトファイル .stpf</button>
 <button id="menuExpZip" role="menuitem">作品ZIPを書き出す</button>
@@ -493,7 +546,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 </span>
 </span>
 <button id="btnTheme" data-editonly="1" title="テーマ切り替え">◐</button>
-<button id="btnSettings">設定</button>
+<button id="btnSettings" aria-label="設定" title="設定"><span class="hIcon">⚙</span><span class="hLabel"> 設定</span></button>
 </header>
 
 <div id="readonlyBanner" style="display:none" role="alert">別のタブで編集中のため、このタブは読み取り専用です。編集するタブを閉じると、このタブで編集できるようになります。</div>
@@ -524,11 +577,14 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <main id="center">
 <div id="edHead">
 <button class="small" id="toggleTreePane" title="ツリーの表示／非表示">◀ ツリー</button>
+<div class="edTitleBlock">
 <span id="crumb"></span>
 <input type="text" id="nodeTitle" aria-label="タイトル">
+</div>
 <select id="postStatus" aria-label="投稿状態">
 <option>下書き</option><option>予約済み</option><option>公開済み</option>
 </select>
+<div class="edTools">
 <button class="small" id="btnUndo" data-editonly="1" title="アンドゥ（Ctrl+Z）" aria-label="アンドゥ" disabled>↩</button>
 <button class="small" id="btnRedo" data-editonly="1" title="リドゥ（Ctrl+Shift+Z / Ctrl+Y）" aria-label="リドゥ" disabled>↪</button>
 <button class="small" id="btnIndent" data-editonly="1" title="字下げ（Tab）会話文・空行・メモ行は除く">字下げ</button>
@@ -542,6 +598,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 </span>
 <button class="small" id="toggleRightPane" title="右パネルの表示／非表示">パネル ▶</button>
 </div>
+</div>
 <div id="edWrap">
 <div id="edInner">
 <div id="gutter"><div id="gutterInner"></div></div>
@@ -550,7 +607,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 </div>
 <div id="preview"><div id="previewInner"></div></div>
 <div id="edFoot">
-<span>文字数（メモ除外）<b id="charCount">0</b></span>
+<span>文字数<span class="footNote">（メモ除外）</span> <b id="charCount">0</b></span>
 <span>メモ <b id="memoCount">0</b> 件</span>
 <span>行 <b id="lineCount">0</b></span>
 <span class="memoHint">メモ行は「//【カテゴリ】本文」形式。文字数・投稿用コピーから除外されます</span>
