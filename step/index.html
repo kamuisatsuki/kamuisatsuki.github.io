@@ -554,7 +554,7 @@ body.readOnlyTab #flagList input,body.readOnlyTab #flagList select,
 body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.6}
 </style>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-22.17 -->
+<!-- STEP v2026-12-22.18 -->
 </head>
 <body>
 <header>
@@ -4521,57 +4521,146 @@ function driveHumanError(e){
 
 /* 共用モジュール DriveSync（検証ページ drive-test.html と共通。SAGEでも流用可） */
 class DriveSync {
-  constructor({ clientId, onStateChange } = {}){
+  constructor({ clientId, onStateChange, onTokenRefreshed } = {}){
     this.clientId = clientId;
     this.onStateChange = onStateChange || (() => {});
+    this.onTokenRefreshed = onTokenRefreshed || (() => {});
     this.scope = "https://www.googleapis.com/auth/drive.file";
     this.apiBase = "https://www.googleapis.com/drive/v3";
     this.uploadBase = "https://www.googleapis.com/upload/drive/v3";
     this.token = null; this.expiresAt = 0;
     this.state = "disconnected"; // disconnected | connected | needsReconnect
-    this._tokenClient = null; this._expiryTimer = null;
+    this._tokenClient = null; this._expiryTimer = null; this._refreshTimer = null;
+    this._pending = null; // 進行中のトークン取得 {resolve, reject, silent, timer}
+    this._autoRefresh = false; // このセッションで一度接続したら、期限前に静かに再取得を試みる
+    this._refreshRetried = false;
   }
   _setState(state){ this.state = state; this.onStateChange(state); }
   get connected(){ return this.state === "connected" && Date.now() < this.expiresAt; }
+  _clearTimers(){ clearTimeout(this._expiryTimer); clearTimeout(this._refreshTimer); }
   _armExpiry(){
-    clearTimeout(this._expiryTimer);
+    this._clearTimers();
     const ms = this.expiresAt - Date.now();
-    if(ms > 0) this._expiryTimer = setTimeout(() => {
+    if(ms <= 0) return;
+    this._expiryTimer = setTimeout(() => {
+      if(this._pending && this._pending.silent) return; // 再取得中なら結果に任せる
       this.token = null; this.expiresAt = 0; this._setState("needsReconnect");
     }, ms);
+    // 期限の5分前に、画面を出さない形で再取得を試みる（失敗したら従来表示へ）
+    if(this._autoRefresh && ms > 60000){
+      const delay = (!this._refreshRetried && ms > 5 * 60 * 1000)
+        ? ms - 5 * 60 * 1000 : Math.max(1000, ms - 30000);
+      this._refreshTimer = setTimeout(() => { this.refresh(); }, delay);
+    }
+  }
+  _ensureTokenClient(){
+    if(!window.google || !google.accounts || !google.accounts.oauth2){
+      const e = new Error("Google Identity Services が読み込めていません"); e.code = "gis_missing";
+      throw e;
+    }
+    if(!this._tokenClient){
+      this._tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: this.clientId, scope: this.scope,
+        callback: resp => this._onTokenResponse(resp),
+        error_callback: err => {
+          const e = new Error((err && err.type) || "popup_error");
+          e.code = (err && err.type) || "popup_error";
+          this._onTokenError(e);
+        }
+      });
+    }
+  }
+  _settlePending(err){
+    const p = this._pending;
+    if(!p) return false;
+    this._pending = null;
+    clearTimeout(p.timer);
+    if(err) p.reject(err); else p.resolve();
+    return true;
+  }
+  _onTokenResponse(resp){
+    if(resp.error){
+      const e = new Error(resp.error); e.code = resp.error;
+      this._onTokenError(e); return;
+    }
+    if(!this._pending && !this._autoRefresh) return; // 接続解除後に遅れて来た成功は拾わない
+    const wasSilent = !!(this._pending && this._pending.silent);
+    this.token = resp.access_token;
+    this.expiresAt = Date.now() + Math.max(0, (resp.expires_in || 3600) - 60) * 1000;
+    this._autoRefresh = true;
+    this._refreshRetried = false;
+    this._armExpiry();
+    this._setState("connected");
+    this._settlePending(null);
+    if(wasSilent) this.onTokenRefreshed(); // 未同期があれば同期へ
+  }
+  _onTokenError(e){
+    const p = this._pending;
+    if(!p) return; // タイムアウト後に遅れて来たエラーは無視（成功だけ拾う）
+    if(p.silent && this.token && this.expiresAt - Date.now() > 60000 && !this._refreshRetried){
+      // まだ有効なトークンがある間は接続を維持し、期限直前に一度だけ再試行する
+      this._refreshRetried = true;
+      this._armExpiry();
+      this._settlePending(e);
+      return;
+    }
+    if(p.silent || this.token){
+      this.token = null; this.expiresAt = 0; this._clearTimers();
+      this._setState("needsReconnect");
+    } else {
+      this._setState("disconnected");
+    }
+    this._settlePending(e);
+  }
+  _requestToken(promptValue, silent){
+    if(this._pending) return this._pending.promise; // 同時取得は1本に寄せる
+    this._ensureTokenClient();
+    let resolveFn, rejectFn;
+    const promise = new Promise((resolve, reject) => { resolveFn = resolve; rejectFn = reject; });
+    const pending = { resolve: resolveFn, reject: rejectFn, silent: !!silent, promise, timer: null };
+    this._pending = pending;
+    if(silent){
+      // 静かな再取得が返ってこない場合も固まらない。遅れて成功したら _onTokenResponse が拾う
+      pending.timer = setTimeout(() => {
+        if(this._pending !== pending) return;
+        const e = new Error("トークン再取得がタイムアウトしました"); e.code = "refresh_timeout";
+        this._onTokenError(e);
+      }, 20000);
+    }
+    try {
+      this._tokenClient.requestAccessToken(
+        promptValue === undefined ? undefined : { prompt: promptValue });
+    } catch(e){
+      this._onTokenError(e);
+    }
+    return promise;
   }
   connect(){
-    return new Promise((resolve, reject) => {
-      if(!window.google || !google.accounts || !google.accounts.oauth2){
-        const e = new Error("Google Identity Services が読み込めていません"); e.code = "gis_missing";
-        reject(e); return;
-      }
-      if(!this._tokenClient){
-        this._tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: this.clientId, scope: this.scope,
-          callback: resp => {
-            if(resp.error){
-              this._setState(this.token ? "needsReconnect" : "disconnected");
-              const e = new Error(resp.error); e.code = resp.error; reject(e); return;
-            }
-            this.token = resp.access_token;
-            this.expiresAt = Date.now() + Math.max(0, (resp.expires_in || 3600) - 60) * 1000;
-            this._armExpiry();
-            this._setState("connected");
-            resolve();
-          },
-          error_callback: err => {
-            const e = new Error((err && err.type) || "popup_error");
-            e.code = (err && err.type) || "popup_error"; reject(e);
-          }
-        });
-      }
-      // ユーザーがボタンを押したときだけ呼ぶ。2回目以降は同意済みなら画面なしのことが多い
-      this._tokenClient.requestAccessToken(this.token ? { prompt:"" } : undefined);
-    });
+    // ユーザーがボタンを押したときだけ呼ぶ。2回目以降は同意済みなら画面なしのことが多い
+    try { return this._requestToken(this.token ? "" : undefined, false); }
+    catch(e){ return Promise.reject(e); }
+  }
+  // 期限前の自動更新。prompt:"none" なので同意画面は出ず、要る場合はエラーになって
+  // 「ログインして同期する」表示に落ちる（編集中にポップアップを割り込ませない）
+  async refresh(){
+    if(!this._autoRefresh || !this._tokenClient) return false;
+    try { await this._requestToken("none", true); return true; }
+    catch(e){ return false; }
+  }
+  // タブ復帰時など: 期限切れ間近（5分以内）か、すでに切れていれば静かに再取得を試みる
+  maybeRefresh(){
+    if(!this._autoRefresh || !this._tokenClient || this._pending) return false;
+    if(this.connected && this.expiresAt - Date.now() > 5 * 60 * 1000) return false;
+    this.refresh();
+    return true;
   }
   disconnect(){
-    clearTimeout(this._expiryTimer);
+    this._autoRefresh = false;
+    this._clearTimers();
+    if(this._pending){
+      const e = new Error("接続を解除しました"); e.code = "disconnected";
+      this._settlePending(e);
+    }
     if(this.token && window.google && google.accounts && google.accounts.oauth2 &&
        google.accounts.oauth2.revoke){
       try { google.accounts.oauth2.revoke(this.token, () => {}); } catch(e){}
@@ -4587,7 +4676,7 @@ class DriveSync {
     const res = await fetch(url, { ...opts,
       headers: { Authorization:"Bearer " + this.token, ...(opts.headers || {}) } });
     if(res.status === 401){
-      this.token = null; this.expiresAt = 0; clearTimeout(this._expiryTimer);
+      this.token = null; this.expiresAt = 0; this._clearTimers();
       this._setState("needsReconnect");
       const e = new Error("401 認証切れ"); e.code = "needsReconnect"; throw e;
     }
@@ -4682,6 +4771,10 @@ function driveInit(){
   driveSync = new DriveSync({ clientId: DRIVE_CLIENT_ID, onStateChange: () => {
     renderSaveState();
     if(document.body.classList.contains("showSettings") && setCat === "save") renderSettings();
+  }, onTokenRefreshed: () => {
+    // 期限前の自動更新に成功したら、未同期分をそのまま同期する
+    if(driveMeta.desired && driveUnsyncedCount() > 0) scheduleDriveSync();
+    else renderSaveState();
   }});
   // 前回接続していたら、勝手にポップアップは出さず「ログインして同期」表示から始める
   if(driveMeta.desired) driveSync.state = "needsReconnect";
@@ -6172,7 +6265,11 @@ function init(){
   // 閉じる直前・非表示時に保存を確定する（デバウンス待ちで失わない）
   window.addEventListener("beforeunload", flushPersist);
   document.addEventListener("visibilitychange", () => {
-    if(document.visibilityState === "hidden") flushPersist();
+    if(document.visibilityState === "hidden"){ flushPersist(); return; }
+    // タブ復帰時、Driveトークンが期限切れ間近なら静かに再取得を試みる
+    // （このセッションで接続済みの場合だけ。未接続時に勝手に通信はしない）
+    if(driveMeta.desired && !readOnlyTab && !bootPersistBlocked && driveSync)
+      driveSync.maybeRefresh();
   });
   // ブラウザ準拠テーマ: OS／ブラウザ側の配色変更へリアルタイム追従
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
