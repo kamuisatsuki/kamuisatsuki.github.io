@@ -408,12 +408,12 @@ background:var(--bg2);border-bottom:1px solid var(--border);
 
 
 /* ===== 設定 ===== */
-#settings{position:fixed;top:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h));right:0;bottom:0;width:min(580px,94vw);background:var(--bg);z-index:25;display:none;border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.28)}
-body.showSettings #settings{display:grid;grid-template-columns:208px 1fr}
-#setCats{border-right:1px solid var(--border);padding:12px;background:var(--panel);overflow:auto}
-#setCats button{display:block;width:100%;text-align:left;margin-bottom:4px;background:transparent;border-color:transparent;padding:7px 8px;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+#settings{position:fixed;top:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h));right:0;bottom:0;width:min(640px,96vw);background:var(--bg);z-index:25;display:none;border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.28)}
+body.showSettings #settings{display:grid;grid-template-columns:236px minmax(0,1fr)}
+#setCats{border-right:1px solid var(--border);padding:10px;background:var(--panel);overflow:auto;min-width:0}
+#setCats button{display:block;width:100%;text-align:left;margin-bottom:4px;background:transparent;border-color:transparent;padding:7px 6px;font-size:13px;letter-spacing:-.02em;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
 #setCats button.on{background:var(--sel);font-weight:700}
-#setDetail{overflow:auto;padding:14px 16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#setDetail{overflow:auto;min-width:0;padding:14px 16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 #setDetail .inner{max-width:720px}
 .setItem{padding:12px 0;border-bottom:1px solid var(--border)}
 .setItem .lab{font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -545,7 +545,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.7'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.8'});</script>
 </head>
 <body>
 <header>
@@ -613,7 +613,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <option>下書き</option><option>予約済み</option><option>公開済み</option>
 </select>
 <div class="edTools">
-<button class="small" id="btnUndo" data-editonly="1" title="アンドゥ（Ctrl+Z）" aria-label="アンドゥ" disabled>↩</button>
+<button class="small" id="btnUndo" data-editonly="1" title="アンドゥ（Ctrl+Z・ツリー並び替えも戻せます）" aria-label="アンドゥ" disabled>↩</button>
 <button class="small" id="btnRedo" data-editonly="1" title="リドゥ（Ctrl+Shift+Z / Ctrl+Y）" aria-label="リドゥ" disabled>↪</button>
 <button class="small" id="btnIndent" data-editonly="1" title="話全体に字下げ（Tab）会話文・空行・メモ行・字下げ済み行は除く">字下げ</button>
 <button class="small" id="btnOutdent" data-editonly="1" title="話全体の字下げ解除（Shift+Tab）">字下げ解除</button>
@@ -1403,6 +1403,7 @@ function histRecord(h, before, after, group, now){
   now = (typeof now === "number") ? now : Date.now();
   const coalesce = group && h.group === group && now <= h.coalesceUntil &&
     h.current.body === before.body && h.current.end === before.start;
+  h.lastRecordCoalesced = coalesce;
   if(!coalesce){
     h.undo.push(before);
     if(h.undo.length > HIST_CAP) h.undo.shift();
@@ -1480,7 +1481,123 @@ function histForget(ids, workId){
   const wid = workId || work().id;
   (ids || []).forEach(id => histMap.delete(histKey(wid, id)));
 }
-function histResetAll(){ histMap.clear(); histPendingPre = null; updateHistButtons(); }
+function histResetAll(){ histMap.clear(); opHistMap.clear(); histPendingPre = null; updateHistButtons(); }
+
+/* ===== 統合操作履歴（本文＋ツリー構造） =====
+   Ctrl+Zは「直近の操作」から戻す。本文入力とツリー並び替え等を
+   作品ごとの1本のタイムラインに積み、種別で振り分ける。
+   構造スナップショットはノードの並び・親・名前・選択肢等を持ち、
+   本文は共通ノードでは現在値を保つ（削除されたノード分だけ保持）。 */
+const OP_HIST_CAP = 100;
+const opHistMap = new Map(); // workId -> {undo:[], redo:[]}
+function opHistFor(workId){
+  const id = workId || work().id;
+  let o = opHistMap.get(id);
+  if(!o){ o = { undo:[], redo:[] }; opHistMap.set(id, o); }
+  return o;
+}
+function opHistClearRedo(o){
+  // 破棄するリドゥ側の本文履歴も消し、古いリドゥが復活しないようにする
+  o.redo.forEach(e => {
+    if(e.kind === "body"){
+      const h = histMap.get(histKey(e.workId, e.nodeId));
+      if(h) h.redo = [];
+    }
+  });
+  o.redo = [];
+}
+function opHistPush(entry){
+  const o = opHistFor(entry.workId);
+  opHistClearRedo(o);
+  o.undo.push(entry);
+  if(o.undo.length > OP_HIST_CAP) o.undo.shift();
+  updateHistButtons();
+}
+function recordBodyHistory(node, before, after, group){
+  if(!node) return false;
+  const h = histFor(node);
+  const changed = histRecord(h, before, after, group);
+  if(changed && !h.lastRecordCoalesced)
+    opHistPush({ kind:"body", workId:work().id, nodeId:node.id });
+  else if(changed)
+    opHistClearRedo(opHistFor());
+  return changed;
+}
+function structSnapshot(){
+  const w = work();
+  return {
+    nodes: JSON.parse(JSON.stringify(w.nodes)),
+    choices: JSON.parse(JSON.stringify(w.choices || [])),
+    currentNodeId: S.currentNodeId,
+    selectedNodeId: S.selectedNodeId,
+    selectedNodeIds: treeSelectionIds().slice(),
+    collapsed: [...collapsed]
+  };
+}
+function structSnapKey(snap){
+  return JSON.stringify([
+    snap.nodes.map(n => [n.id, n.type, n.parentId, n.title, n.postStatus, !!n.end]),
+    snap.choices
+  ]);
+}
+function structHistBegin(){ return structSnapshot(); }
+function structHistCommit(before, label){
+  if(!before) return false;
+  const after = structSnapshot();
+  if(structSnapKey(before) === structSnapKey(after)) return false;
+  opHistPush({ kind:"struct", workId:work().id, label:label || "ツリー操作", before, after });
+  return true;
+}
+/* from→to の差分だけを現在の作品へ適用する。
+   共通ノードの本文は現在値を保ち、名前等はスナップショット間で
+   変わっていた項目だけ戻す（間の未記録編集を巻き戻さない）。 */
+function applyStructSnapshot(from, to){
+  const w = work();
+  const fromById = new Map(from.nodes.map(n => [n.id, n]));
+  const curById = new Map(w.nodes.map(n => [n.id, n]));
+  w.nodes = to.nodes.map(tn => {
+    const cur = curById.get(tn.id);
+    if(!cur) return JSON.parse(JSON.stringify(tn)); // 削除されていたノードを本文ごと復元
+    const fn = fromById.get(tn.id);
+    const merged = Object.assign({}, cur);
+    merged.parentId = tn.parentId;
+    merged.type = tn.type;
+    if(fn && fn.title !== tn.title) merged.title = tn.title;
+    if(fn && fn.postStatus !== tn.postStatus) merged.postStatus = tn.postStatus;
+    if(fn && !!fn.end !== !!tn.end){ if(tn.end) merged.end = true; else delete merged.end; }
+    return merged;
+  });
+  const fromCh = new Map(from.choices.map(c => [c.id, c]));
+  const curCh = new Map((w.choices || []).map(c => [c.id, c]));
+  const toChIds = new Set(to.choices.map(c => c.id));
+  // スナップショット外で増えた選択肢は残し、fromにあってtoにないものだけ消す
+  const kept = (w.choices || []).filter(c => !fromCh.has(c.id) && !toChIds.has(c.id));
+  w.choices = to.choices.map(tc => {
+    const cur = curCh.get(tc.id), fc = fromCh.get(tc.id);
+    if(cur && fc && JSON.stringify(fc) === JSON.stringify(tc)) return cur;
+    return JSON.parse(JSON.stringify(tc));
+  }).concat(kept);
+  const valid = new Set(w.nodes.map(n => n.id));
+  const eps = w.nodes.filter(n => n.type !== "chapter");
+  S.currentNodeId = (to.currentNodeId && valid.has(to.currentNodeId) &&
+      nodeById(w, to.currentNodeId).type !== "chapter")
+    ? to.currentNodeId
+    : (S.currentNodeId && valid.has(S.currentNodeId) ? S.currentNodeId
+       : (eps.length ? eps[0].id : null));
+  w.lastNodeId = S.currentNodeId;
+  collapsed.clear();
+  (to.collapsed || []).forEach(id => { if(valid.has(id)) collapsed.add(id); });
+  setTreeSelection((to.selectedNodeIds || []).filter(id => valid.has(id)),
+                   to.selectedNodeId);
+  treeAnchorId = S.selectedNodeId;
+  branchSelectedId = S.currentNodeId;
+  w.updated = nowISO();
+  renderTree(); renderEditor(true); renderOutline(); renderChoices();
+  renderBranch(); renderProblems();
+  if(S.currentNodeId) syncSceneViews(S.currentNodeId, {});
+  updateHistButtons();
+  persist();
+}
 function histBreakCoalesce(node){
   const h = node && histMap.get(histKey(work().id, node.id));
   if(h){ h.group = null; h.coalesceUntil = 0; }
@@ -1489,10 +1606,13 @@ function snapOf(ta){ return { body:ta.value, start:ta.selectionStart, end:ta.sel
 function updateHistButtons(){
   const n = curNode();
   const h = n ? histMap.get(histKey(work().id, n.id)) : null;
+  const o = opHistMap.get(work().id);
   const reading = document.body.classList.contains("reading");
   const bu = $("btnUndo"), br = $("btnRedo"), bi = $("btnIndent"), bo = $("btnOutdent");
-  if(bu) bu.disabled = readOnlyTab || bootPersistBlocked || !n || !h || !h.undo.length;
-  if(br) br.disabled = readOnlyTab || bootPersistBlocked || !n || !h || !h.redo.length;
+  if(bu) bu.disabled = readOnlyTab || bootPersistBlocked ||
+    !((o && o.undo.length) || (h && h.undo.length));
+  if(br) br.disabled = readOnlyTab || bootPersistBlocked ||
+    !((o && o.redo.length) || (h && h.redo.length));
   if(bi) bi.disabled = readOnlyTab || bootPersistBlocked || !n || reading;
   if(bo) bo.disabled = readOnlyTab || bootPersistBlocked || !n || reading;
 }
@@ -1514,13 +1634,49 @@ function applyHistorySnap(snap){
 }
 function doUndo(){
   if(!canEdit()) return;
-  const n = curNode(); if(!n) return;
+  const o = opHistFor();
+  while(o.undo.length){
+    const e = o.undo[o.undo.length - 1];
+    if(e.kind === "struct"){
+      o.undo.pop(); o.redo.push(e);
+      applyStructSnapshot(e.after, e.before);
+      toast(e.label + "を元に戻しました");
+      return;
+    }
+    const node = nodeById(work(), e.nodeId);
+    const h = node && histMap.get(histKey(e.workId, e.nodeId));
+    if(!node || !h || !h.undo.length){ o.undo.pop(); continue; }
+    o.undo.pop(); o.redo.push(e);
+    if(S.currentNodeId !== e.nodeId) selectNode(e.nodeId);
+    const snap = histUndo(histFor(curNode()));
+    if(snap) applyHistorySnap(snap); else updateHistButtons();
+    return;
+  }
+  const n = curNode(); if(!n){ updateHistButtons(); return; }
   const snap = histUndo(histFor(n));
   if(snap) applyHistorySnap(snap); else updateHistButtons();
 }
 function doRedo(){
   if(!canEdit()) return;
-  const n = curNode(); if(!n) return;
+  const o = opHistFor();
+  while(o.redo.length){
+    const e = o.redo[o.redo.length - 1];
+    if(e.kind === "struct"){
+      o.redo.pop(); o.undo.push(e);
+      applyStructSnapshot(e.before, e.after);
+      toast(e.label + "をやり直しました");
+      return;
+    }
+    const node = nodeById(work(), e.nodeId);
+    const h = node && histMap.get(histKey(e.workId, e.nodeId));
+    if(!node || !h || !h.redo.length){ o.redo.pop(); continue; }
+    o.redo.pop(); o.undo.push(e);
+    if(S.currentNodeId !== e.nodeId) selectNode(e.nodeId);
+    const snap = histRedo(histFor(curNode()));
+    if(snap) applyHistorySnap(snap); else updateHistButtons();
+    return;
+  }
+  const n = curNode(); if(!n){ updateHistButtons(); return; }
   const snap = histRedo(histFor(n));
   if(snap) applyHistorySnap(snap); else updateHistButtons();
 }
@@ -1538,7 +1694,7 @@ function doIndent(dir){
   }
   ta.value = r.body;
   ta.focus(); ta.setSelectionRange(r.start, r.end);
-  histRecord(histFor(n), before, { body:r.body, start:r.start, end:r.end }, null);
+  recordBodyHistory(n, before, { body:r.body, start:r.start, end:r.end }, null);
   onBodyInput(null, { skipHistory:true });
   updateHistButtons();
 }
@@ -1788,7 +1944,9 @@ function startRenameNode(id){
     const value = input.value.trim();
     if(commit && value && value !== n.title){
       if(!canEdit()){ renderTree(); return; }
+      const structBefore = structHistBegin();
       n.title = value; n.updated = nowISO(); w.updated = nowISO();
+      structHistCommit(structBefore, "名前変更");
       renderTree(); renderOutline(); renderBranch(); renderEditor(true); persist();
       toast(n.type === "chapter" ? "章名を変更しました" : "名前を変更しました");
     } else {
@@ -1992,11 +2150,13 @@ function applyTreeMove(dragIds, targetId, pos){
   if(!canEdit()) return false;
   const w = work();
   if($("treeFilter").value.trim()){ toast("絞り込み中はドラッグできません"); return false; }
+  const structBefore = structHistBegin();
   if(!moveTreeNodes(w, dragIds, targetId, pos)){
     toast("そこへは移動できません");
     return false;
   }
   if(pos === "inside" && targetId) collapsed.delete(targetId);
+  structHistCommit(structBefore, "並び替え");
   w.updated = nowISO();
   renderTree(); renderOutline(); renderEditor(true); renderBranch(); renderProblems();
   syncSceneViews(S.currentNodeId, {});
@@ -2068,7 +2228,42 @@ function markDropTarget(clientX, clientY){
   row.classList.add(pos === "inside" ? "drop-inside" : pos === "before" ? "drop-before" : "drop-after");
   return { targetId: row.dataset.node, pos };
 }
+/* ドラッグ中の自動スクロール：端80px以内で、端に近いほど速く（最大30px/フレーム）。
+   PC(HTML5)は静止中dragoverが来ないため、rAFループで回し続ける。
+   スクロールしたら同じポインタ位置でドロップ先を再判定し、インジケータを追従させる。 */
+let dragPointerPos = null, dragAutoScrollId = null;
+function treeAutoScrollSpeed(clientY, top, bottom){
+  const EDGE = 80, MAX = 30;
+  let ratio = 0, sign = 0;
+  if(clientY < top + EDGE){ sign = -1; ratio = (top + EDGE - clientY) / EDGE; }
+  else if(clientY > bottom - EDGE){ sign = 1; ratio = (clientY - (bottom - EDGE)) / EDGE; }
+  else return 0;
+  ratio = Math.min(1, Math.max(0, ratio));
+  return sign * (2 + (MAX - 2) * ratio * ratio);
+}
+function dragAutoScrollStep(){
+  dragAutoScrollId = null;
+  if(!dragNodeIds || !dragPointerPos) return;
+  const tree = $("tree");
+  const r = tree.getBoundingClientRect();
+  const speed = treeAutoScrollSpeed(dragPointerPos.y, r.top, r.bottom);
+  if(speed){
+    const before = tree.scrollTop;
+    tree.scrollTop += speed;
+    if(tree.scrollTop !== before) markDropTarget(dragPointerPos.x, dragPointerPos.y);
+  }
+  dragAutoScrollId = requestAnimationFrame(dragAutoScrollStep);
+}
+function startDragAutoScroll(x, y){
+  dragPointerPos = { x, y };
+  if(dragAutoScrollId == null) dragAutoScrollId = requestAnimationFrame(dragAutoScrollStep);
+}
+function stopDragAutoScroll(){
+  dragPointerPos = null;
+  if(dragAutoScrollId != null){ cancelAnimationFrame(dragAutoScrollId); dragAutoScrollId = null; }
+}
 function endTreeDrag(){
+  stopDragAutoScroll();
   dragNodeIds = null;
   dragSelectCount = 0;
   document.body.classList.remove("treeDragging");
@@ -2099,8 +2294,10 @@ function initTreeDnD(){
   });
   tree.addEventListener("dragover", e => {
     if(!dragNodeIds) return;
-    const hit = markDropTarget(e.clientX, e.clientY);
-    if(hit){ e.preventDefault(); if(e.dataTransfer) e.dataTransfer.dropEffect = "move"; }
+    e.preventDefault(); // 端でスクロール中もドロップを受け付ける
+    if(e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    startDragAutoScroll(e.clientX, e.clientY);
+    markDropTarget(e.clientX, e.clientY);
   });
   tree.addEventListener("dragleave", e => {
     if(!tree.contains(e.relatedTarget)) clearDropMarks();
@@ -2140,10 +2337,7 @@ function initTreeDnD(){
     e.preventDefault();
     const ghost = $("dragGhost");
     if(ghost){ ghost.style.left = (e.clientX + 14) + "px"; ghost.style.top = (e.clientY - 14) + "px"; }
-    // ツリー端で自動スクロール
-    const tr = tree.getBoundingClientRect();
-    if(e.clientY < tr.top + 36) tree.scrollTop -= 10;
-    else if(e.clientY > tr.bottom - 36) tree.scrollTop += 10;
+    startDragAutoScroll(e.clientX, e.clientY);
     markDropTarget(e.clientX, e.clientY);
   }, { passive:false });
   const finishTouch = e => {
@@ -2273,7 +2467,9 @@ function moveNode(dir){
     if(j >= sibs.length) return;
     target = sibs[j]; pos = "after";
   }
+  const structBefore = structHistBegin();
   if(moveTreeNodes(w, roots, target.id, pos)){
+    structHistCommit(structBefore, "並び替え");
     w.updated = nowISO();
     renderTree(); renderOutline(); renderEditor(true); renderBranch(); renderProblems();
     syncSceneViews(S.currentNodeId, {});
@@ -2282,6 +2478,7 @@ function moveNode(dir){
 }
 function addNode(type){
   if(!canEdit()) return;
+  const structBefore = structHistBegin();
   const w = work();
   const sel = selectedNode();
   let parentId = null, at = w.nodes.length;
@@ -2322,10 +2519,12 @@ function addNode(type){
   treeAnchorId = n.id;
   if(type !== "chapter") selectNode(n.id);
   else { renderTree(); renderOutline(); renderBranch(); renderProblems(); }
+  structHistCommit(structBefore, type === "chapter" ? "章の追加" : "追加");
   persist(); toast("追加しました");
 }
 function duplicateSelected(){
   if(!canEdit()) return;
+  const structBefore = structHistBegin();
   const w = work();
   const roots = treeMoveRoots(w, treeSelectionIds());
   if(!roots.length) return;
@@ -2366,6 +2565,7 @@ function duplicateSelected(){
   if(lastCopy.type !== "chapter")
     selectNode(lastCopy.id, undefined, { keepTreeSelection:true });
   else { renderTree(); renderOutline(); renderProblems(); renderBranch(); }
+  structHistCommit(structBefore, "複製");
   persist();
   toast(roots.length > 1 ? roots.length + "件を複製しました" : "複製しました");
 }
@@ -2387,8 +2587,9 @@ function deleteSelected(){
       (removed.size > ids.length ? "と、章の中身を含め合計 " + removed.size + " 件" : "");
   }
   if(!confirm(label + "を削除しますか？")) return;
+  const structBefore = structHistBegin();
   const removedAt = Math.min(...[...removed].map(id => w.nodes.findIndex(x => x.id === id)));
-  histForget([...removed]);
+  // 本文履歴は削除のアンドゥで戻せるよう保持する
   w.nodes = w.nodes.filter(x => !removed.has(x.id));
   w.choices = w.choices.filter(c => !removed.has(c.sceneId));
   // 削除されたシーンへの飛び先は残し、問題パネルで「飛び先なし」として検出する
@@ -2404,6 +2605,7 @@ function deleteSelected(){
   renderTree(); renderEditor(); renderOutline(); renderChoices();
   renderProblems(); renderBranch();
   if(S.currentNodeId) syncSceneViews(S.currentNodeId, {});
+  structHistCommit(structBefore, "削除");
   persist();
   toast(ids.length > 1 ? ids.length + "件を削除しました" : "削除しました");
 }
@@ -2663,6 +2865,7 @@ function deleteWork(id){
   if(!w) return;
   if(!confirm("作品「" + w.title + "」を削除しますか？（この作品のデータが消えます）")) return;
   histForget(w.nodes.map(n => n.id), w.id);
+  opHistMap.delete(id);
   S.works = S.works.filter(x => x.id !== id);
   if(S.currentWorkId === id){
     S.currentWorkId = S.works[0].id;
@@ -3454,7 +3657,7 @@ function insertMemo(t){
   ta.setRangeText(insert, start, start, "end"); // 選択範囲の本文は消さない
   const pos = start + (needNlBefore ? 1 : 0) + (cursorInRaw >= 0 ? cursorInRaw : line.length);
   ta.focus(); ta.setSelectionRange(pos, pos);
-  histRecord(histFor(n), beforeSnap, snapOf(ta), null);
+  recordBodyHistory(n, beforeSnap, snapOf(ta), null);
   onBodyInput(null, { skipHistory:true });
   updateHistButtons();
   $("memoOverlay").classList.remove("open");
@@ -3534,7 +3737,7 @@ function doReplace(){
       const after = isCur
         ? { body:n.body, start:Math.min(before.start, n.body.length), end:Math.min(before.end, n.body.length) }
         : { body:n.body, start:0, end:0 };
-      histRecord(histFor(n), before, after, null);
+      recordBodyHistory(n, before, after, null);
     }
   });
   w.updated = nowISO();
@@ -4697,7 +4900,7 @@ function onBodyInput(e, opts){
     const group = type === "insertText" ? "type"
       : (type === "deleteContentBackward" || type === "deleteContentForward") ? "delete"
       : null; // 改行・貼り付け・切り取り・IME確定などは1操作=1履歴
-    histRecord(histFor(n), before, after, group);
+    recordBodyHistory(n, before, after, group);
     histPendingPre = null;
     updateHistButtons();
   }
@@ -4934,7 +5137,7 @@ function init(){
     // 確定した変換を1つの履歴単位として記録する（直後のinputでも二重記録しない）
     const n = curNode(), ta = $("body");
     if(n && histPendingPre && histPendingPre.nodeId === n.id && histPendingPre.workId === work().id){
-      histRecord(histFor(n), histPendingPre.snap, snapOf(ta), null);
+      recordBodyHistory(n, histPendingPre.snap, snapOf(ta), null);
       histPendingPre = null;
       updateHistButtons();
     }
