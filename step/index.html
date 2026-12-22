@@ -557,7 +557,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <body>
 <header>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-22.19 -->
+<!-- STEP v2026-12-22.20 -->
 <div class="title"><svg class="titleLogo" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#66bb6a" stroke-width="5" stroke-linecap="round"><path d="M32 32 H68 M32 68 H68 M32 32 V68 M68 32 V68"/><path d="M32 32 L68 68 M68 32 L32 68"/></g><circle cx="32" cy="32" r="17" fill="#1b8a4b"/><circle cx="68" cy="32" r="17" fill="#66bb6a"/><circle cx="32" cy="68" r="17" fill="#66bb6a"/><circle cx="68" cy="68" r="17" fill="#1b8a4b"/><g fill="#fff"><circle cx="32" cy="32" r="4.5"/><circle cx="68" cy="32" r="4.5"/><circle cx="32" cy="68" r="4.5"/><circle cx="68" cy="68" r="4.5"/></g><rect x="42" y="42" width="16" height="16" rx="3" transform="rotate(45 50 50)" fill="#ffd166"/></svg>STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
 <div class="seg" role="group" aria-label="モード切り替え">
 <button id="modeNovel" data-editonly="1">小説用</button>
@@ -4460,7 +4460,9 @@ async function writeTempFile(announce){
    競合判定は前回同期時点のハッシュ（baseHash）基準。両側が変わっていたら
    上書きせず競合として表示し、どちらを残すか選ばせる。
    トークン期限切れ・401は「ログインして同期」表示に落とし、編集は止めない。
-   同意ポップアップはユーザーが接続ボタンを押したときだけ出す。 */
+   起動時復旧・期限前自動更新は prompt:"" で試みる（同意済み・Googleセッション
+   有効なら画面なし／一瞬で閉じる想定。prompt:"none" は実機で失敗したため）。
+   失敗時は従来表示に落とし、エラー種別を設定＞保存先に小さく表示する。 */
 const DRIVE_CLIENT_ID = "107536365022-one25ckbu28oeb6en3ccuh5rcsss0e90.apps.googleusercontent.com"; // 公開情報（秘密鍵ではない）
 const DRIVE_LS_KEY = "step-drive-sync-v1";
 /* DRIVE_LOGIC_START（Nodeテストで抽出する純粋ロジック。DOMに触らない） */
@@ -4532,8 +4534,9 @@ class DriveSync {
     this.state = "disconnected"; // disconnected | connected | needsReconnect
     this._tokenClient = null; this._expiryTimer = null; this._refreshTimer = null;
     this._pending = null; // 進行中のトークン取得 {resolve, reject, silent, timer}
-    this._autoRefresh = false; // このセッションで一度接続したら、期限前に静かに再取得を試みる
+    this._autoRefresh = false; // このセッションで一度接続したら、期限前に再取得を試みる
     this._refreshRetried = false;
+    this.lastAuthError = ""; // 直近の認証エラー種別（切り分け用。トークン等の秘密は入れない）
   }
   _setState(state){ this.state = state; this.onStateChange(state); }
   get connected(){ return this.state === "connected" && Date.now() < this.expiresAt; }
@@ -4544,9 +4547,10 @@ class DriveSync {
     if(ms <= 0) return;
     this._expiryTimer = setTimeout(() => {
       if(this._pending && this._pending.silent) return; // 再取得中なら結果に任せる
+      if(!this.lastAuthError) this.lastAuthError = "token_expired";
       this.token = null; this.expiresAt = 0; this._setState("needsReconnect");
     }, ms);
-    // 期限の5分前に、画面を出さない形で再取得を試みる（失敗したら従来表示へ）
+    // 期限の5分前に prompt:"" で再取得を試みる（失敗したら従来表示へ）
     if(this._autoRefresh && ms > 60000){
       const delay = (!this._refreshRetried && ms > 5 * 60 * 1000)
         ? ms - 5 * 60 * 1000 : Math.max(1000, ms - 30000);
@@ -4578,6 +4582,12 @@ class DriveSync {
     if(err) p.reject(err); else p.resolve();
     return true;
   }
+  _noteAuthError(e){
+    const code = String((e && (e.code || e.type)) || "");
+    // 種別だけを残す（英数字と _ . - 以外は落とし、長さも切る）
+    const safe = code.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 80);
+    if(safe && safe !== "disconnected") this.lastAuthError = safe;
+  }
   _onTokenResponse(resp){
     if(resp.error){
       const e = new Error(resp.error); e.code = resp.error;
@@ -4589,12 +4599,14 @@ class DriveSync {
     this.expiresAt = Date.now() + Math.max(0, (resp.expires_in || 3600) - 60) * 1000;
     this._autoRefresh = true;
     this._refreshRetried = false;
+    this.lastAuthError = "";
     this._armExpiry();
     this._setState("connected");
     this._settlePending(null);
     if(wasSilent) this.onTokenRefreshed(); // 未同期があれば同期へ
   }
   _onTokenError(e){
+    this._noteAuthError(e);
     const p = this._pending;
     if(!p) return; // タイムアウト後に遅れて来たエラーは無視（成功だけ拾う）
     if(p.silent && this.token && this.expiresAt - Date.now() > 60000 && !this._refreshRetried){
@@ -4614,13 +4626,14 @@ class DriveSync {
   }
   _requestToken(promptValue, silent){
     if(this._pending) return this._pending.promise; // 同時取得は1本に寄せる
-    this._ensureTokenClient();
+    try { this._ensureTokenClient(); }
+    catch(e){ this._noteAuthError(e); throw e; }
     let resolveFn, rejectFn;
     const promise = new Promise((resolve, reject) => { resolveFn = resolve; rejectFn = reject; });
     const pending = { resolve: resolveFn, reject: rejectFn, silent: !!silent, promise, timer: null };
     this._pending = pending;
     if(silent){
-      // 静かな再取得が返ってこない場合も固まらない。遅れて成功したら _onTokenResponse が拾う
+      // 自動再取得が返ってこない場合も固まらない。遅れて成功したら _onTokenResponse が拾う
       pending.timer = setTimeout(() => {
         if(this._pending !== pending) return;
         const e = new Error("トークン再取得がタイムアウトしました"); e.code = "refresh_timeout";
@@ -4640,23 +4653,24 @@ class DriveSync {
     try { return this._requestToken(this.token ? "" : undefined, false); }
     catch(e){ return Promise.reject(e); }
   }
-  // 期限前の自動更新。prompt:"none" なので同意画面は出ず、要る場合はエラーになって
-  // 「ログインして同期する」表示に落ちる（編集中にポップアップを割り込ませない）
+  // 期限前の自動更新。prompt:"none" は実機で失敗したため prompt:"" で試す。
+  // 同意済み・Googleセッション有効なら画面なし／一瞬で閉じる想定。
+  // 失敗したらエラー種別を残して「ログインして同期する」表示に落ちる。
   async refresh(){
     if(!this._autoRefresh || !this._tokenClient) return false;
-    try { await this._requestToken("none", true); return true; }
+    try { await this._requestToken("", true); return true; }
     catch(e){ return false; }
   }
   // リロード後の復旧用: 前回接続していた（desiredフラグあり）場合だけ呼ぶ。
-  // prompt:"none" なので同意・ログイン画面は出ず、要る場合はエラーになる。
+  // prompt:"" で試す（同意済みなら画面なし／一瞬で閉じる想定）。
   // トークン自体は保存していないので、ここで取り直すのが復旧の本体。
   async restore(){
     if(this.connected) return true;
     this._autoRefresh = true; // 復旧できたら期限前の自動更新もそのまま効かせる
-    try { await this._requestToken("none", true); return true; }
+    try { await this._requestToken("", true); return true; }
     catch(e){ return false; } // 失敗時は _onTokenError が needsReconnect 表示に落とす
   }
-  // タブ復帰時など: 期限切れ間近（5分以内）か、すでに切れていれば静かに再取得を試みる
+  // タブ復帰時など: 期限切れ間近（5分以内）か、すでに切れていれば再取得を試みる
   maybeRefresh(){
     if(!this._autoRefresh || !this._tokenClient || this._pending) return false;
     if(this.connected && this.expiresAt - Date.now() > 5 * 60 * 1000) return false;
@@ -4665,6 +4679,7 @@ class DriveSync {
   }
   disconnect(){
     this._autoRefresh = false;
+    this.lastAuthError = "";
     this._clearTimers();
     if(this._pending){
       const e = new Error("接続を解除しました"); e.code = "disconnected";
@@ -4685,6 +4700,7 @@ class DriveSync {
     const res = await fetch(url, { ...opts,
       headers: { Authorization:"Bearer " + this.token, ...(opts.headers || {}) } });
     if(res.status === 401){
+      this.lastAuthError = "http_401";
       this.token = null; this.expiresAt = 0; this._clearTimers();
       this._setState("needsReconnect");
       const e = new Error("401 認証切れ"); e.code = "needsReconnect"; throw e;
@@ -4786,7 +4802,7 @@ function driveInit(){
     else renderSaveState();
   }});
   // 前回接続していたら、まず「ログインして同期」表示から始め、
-  // 起動直後に画面を出さない形で接続復旧を試みる（driveTryRestore）。
+  // 起動直後に prompt:"" で接続復旧を試みる（driveTryRestore）。
   // desired フラグだけを端末内に残し、トークン自体は保存しない。
   // 接続解除で desired は消えるので、未接続ユーザーの起動時に通信はしない。
   if(driveMeta.desired) driveSync.state = "needsReconnect";
@@ -4794,7 +4810,7 @@ function driveInit(){
 }
 let driveRestoreAttempted = false;
 // リロード後の自動復旧。desired フラグがある場合だけ、GISを読み込んで
-// prompt:"none" で静かにトークンを取り直す。成功したら未同期分も含めて同期し、
+// prompt:"" でトークンを取り直す。成功したら未同期分も含めて同期し、
 // 失敗したらフラグは残したまま「ログインして同期する」表示にする。
 // 読み取り専用タブ・退避失敗中は試みない（編集タブを引き継いだら setReadOnly 側で再試行）。
 async function driveTryRestore(force){
@@ -4806,8 +4822,10 @@ async function driveTryRestore(force){
     await driveEnsureGis();
   } catch(e){
     // GIS自体を読み込めない（オフライン等）場合も未接続扱いにせず表示だけ落とす
+    if(driveSync) driveSync._noteAuthError(e);
     if(driveMeta.desired && !driveSync.connected){
       driveSync.state = "needsReconnect"; renderSaveState();
+      if(document.body.classList.contains("showSettings") && setCat === "save") renderSettings();
     }
     return;
   }
@@ -4850,6 +4868,8 @@ function driveHeaderNote(){
 function driveSettingsHtml(){
   const connected = driveSync && driveSync.connected;
   const unsynced = driveUnsyncedCount();
+  const authErr = (!connected && driveMeta.desired && driveSync && driveSync.lastAuthError)
+    ? driveSync.lastAuthError : "";
   const conflicts = [...driveConflicts.entries()].map(([id, c]) => `
     <div class="card">
       <p class="small"><b>競合: 「${esc(c.title)}」</b><br>
@@ -4865,7 +4885,8 @@ function driveSettingsHtml(){
     </div>`).join("");
   return setItem("Google Drive同期（任意）",
     "接続すると、Driveに専用フォルダ「STEP」を作り、作品ごとにフォルダを分けて .stpf 相当のデータを自動同期します。権限はSTEPが作成したファイルだけ（drive.file）で、Drive全体は見えません。未接続でも全機能使えます。接続を解除しても、Drive側のデータと端末内のデータはどちらも残ります（同期だけ止まります）。",
-    `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    `${authErr ? `<p class="small muted">前回の自動接続エラー: ${esc(authErr)}</p>` : ""}
+     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
        <button class="primary" id="driveConnect">${connected ? "今すぐ同期" : (driveMeta.desired ? "ログインして同期する" : "Google Driveに接続して同期する")}</button>
        ${driveMeta.desired ? `<button id="driveDisconnect">接続を解除</button>` : ""}
        <span class="small muted" id="driveStatus">${esc(driveStateLabel())}</span>
