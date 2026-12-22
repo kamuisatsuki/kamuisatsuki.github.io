@@ -557,7 +557,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <body>
 <header>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-22.20 -->
+<!-- STEP v2026-12-22.21 -->
 <div class="title"><svg class="titleLogo" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#66bb6a" stroke-width="5" stroke-linecap="round"><path d="M32 32 H68 M32 68 H68 M32 32 V68 M68 32 V68"/><path d="M32 32 L68 68 M68 32 L32 68"/></g><circle cx="32" cy="32" r="17" fill="#1b8a4b"/><circle cx="68" cy="32" r="17" fill="#66bb6a"/><circle cx="32" cy="68" r="17" fill="#66bb6a"/><circle cx="68" cy="68" r="17" fill="#1b8a4b"/><g fill="#fff"><circle cx="32" cy="32" r="4.5"/><circle cx="68" cy="32" r="4.5"/><circle cx="32" cy="68" r="4.5"/><circle cx="68" cy="68" r="4.5"/></g><rect x="42" y="42" width="16" height="16" rx="3" transform="rotate(45 50 50)" fill="#ffd166"/></svg>STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
 <div class="seg" role="group" aria-label="モード切り替え">
 <button id="modeNovel" data-editonly="1">小説用</button>
@@ -570,7 +570,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <span class="exportWrap">
 <button id="btnExport" aria-haspopup="menu" aria-expanded="false" aria-label="書き出し" title="プロジェクトファイル／作品ZIPの書き出しと読み込み"><span class="hIcon">⤴</span><span class="hLabel"> 書き出し ▾</span></button>
 <span id="exportMenu" role="menu">
-<button id="menuExpProject" role="menuitem">保存（Ctrl+S）プロジェクトファイル .stpf</button>
+<button id="menuExpProject" role="menuitem">書き出し（Ctrl+Shift+S）プロジェクトファイル .stpf</button>
 <button id="menuExpZip" role="menuitem">作品ZIPを書き出す</button>
 <button id="menuImpProject" data-editonly="1" role="menuitem">プロジェクトファイルを読み込む</button>
 <button id="menuImpZip" data-editonly="1" role="menuitem">ZIPを読み込む（カクヨム／STEP作品ZIP）</button>
@@ -780,7 +780,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <div class="row"><span class="badge accent">一時ファイル</span><span id="recTempInfo">—</span></div>
 <div class="row"><span class="badge">正式な保存</span><span id="recMainInfo">—</span></div>
 </div>
-<p class="small muted">手元にプロジェクトファイル（.stpf）がある場合は、それを読み込んで復元してください。大切な作品は Ctrl+S でプロジェクトファイルを書き出しておくのが確実です。</p>
+<p class="small muted">手元にプロジェクトファイル（.stpf）がある場合は、それを読み込んで復元してください。大切な作品は Ctrl+Shift+S でプロジェクトファイルを書き出しておくのが確実です。</p>
 </div>
 <div class="foot">
 <button id="recDiscard">閉じる</button>
@@ -972,7 +972,7 @@ let multiTabWarning = false; // Web Locksなし環境で別タブ検知時
 let lockReloadFailed = false; // ロック引き継ぎ時に最新データを読めなかった
 let storagePendingRaw = null; // 入力中に捨てた他タブ変更（フォーカスが外れたら取り込む）
 let bootWarn = null; // 起動時の移行・フォールバック警告（init後に表示）
-const RESERVED_SHORTCUTS = new Set(["Ctrl+S","Ctrl+Z","Ctrl+Shift+Z","Ctrl+Y","Ctrl+A","Ctrl+K","Tab","Shift+Tab","Escape"]);
+const RESERVED_SHORTCUTS = new Set(["Ctrl+S","Ctrl+Shift+S","Ctrl+Z","Ctrl+Shift+Z","Ctrl+Y","Ctrl+A","Ctrl+K","Tab","Shift+Tab","Escape"]);
 
 /* ================= 端末内保存（IndexedDB） =================
    ストア構成:
@@ -1080,7 +1080,7 @@ function stashBackup(kind, raw, opts){
   if(dbMode === "idb" && db){
     backupCache.set(key, rec);
     idbTx(["backups"], "readwrite", tx => tx.objectStore("backups").put(rec, key))
-      .catch(() => { backupCache.delete(key); toast("退避データの保存に失敗しました。プロジェクト保存（Ctrl+S）で退避してください", 7000); });
+      .catch(() => { backupCache.delete(key); toast("退避データの保存に失敗しました。プロジェクト書き出し（Ctrl+Shift+S）で退避してください", 7000); });
     pruneBackups(kind, 2, [key, excludeKey]);
     return key;
   }
@@ -1188,7 +1188,7 @@ async function bootState(){
       } catch(e){
         // 移行失敗：旧データは消さず、localStorage方式で続ける
         dbMode = "ls";
-        bootWarn = "IndexedDBへの移行に失敗したため、旧方式（localStorage）で起動しました。旧データは消していません。プロジェクト保存（Ctrl+S）で退避しておいてください";
+        bootWarn = "IndexedDBへの移行に失敗したため、旧方式（localStorage）で起動しました。旧データは消していません。プロジェクト書き出し（Ctrl+Shift+S）で退避しておいてください";
         snapshotSaved();
         return;
       }
@@ -1381,7 +1381,7 @@ function flushPersist(){
     });
     const removed = [...lastSavedWorks.keys()].filter(id => !curIds.has(id));
     const metaJson = JSON.stringify(metaOf(S));
-    if(!changed.length && !removed.length && metaJson === lastSavedMeta) return;
+    if(!changed.length && !removed.length && metaJson === lastSavedMeta){ persistFailed = false; return; }
     await idbTx(["works","meta"], "readwrite", tx => {
       const ws = tx.objectStore("works");
       changed.forEach(([w]) => ws.put(w, w.id));
@@ -1400,7 +1400,7 @@ function persistFail(){
   persistFailed = true;
   if(Date.now() - persistErrorAt > 30000){ // 1回きりにせず一定間隔で再警告
     persistErrorAt = Date.now();
-    toast("端末内保存に失敗しました（容量不足の可能性）。プロジェクト保存（Ctrl+S）で退避してください", 6000);
+    toast("端末内保存に失敗しました（容量不足の可能性）。プロジェクト書き出し（Ctrl+Shift+S）で退避してください", 6000);
   }
   renderSaveState();
 }
@@ -3948,7 +3948,8 @@ const COMMANDS = [
   { label:"設定を開く", sub:"アピアランス・保存先・辞書・インポート・エクスポート・バックアップ", run:() => openSettings("appearance") },
   { label:"保存先を選ぶ（一時ファイル）", sub:"Chrome系のみ", run:() => openSettings("save") },
   { label:"Google Drive接続・同期", sub:"設定＞保存先", run:() => openSettings("save") },
-  { label:"保存（Ctrl+S）プロジェクトファイル .stpf", sub:"保存先フォルダへ上書き／未選択ならダウンロード", run:() => saveProject() },
+  { label:"保存（Ctrl+S）", sub:"端末内へ即時保存／Drive接続中は同期", run:() => saveNow() },
+  { label:"書き出し（Ctrl+Shift+S）プロジェクトファイル .stpf", sub:"保存先フォルダへ上書き／未選択ならダウンロード", run:() => saveProject() },
   { label:"作品ZIPを書き出す", sub:"txt＋メタ情報", run:() => openSettings("output") },
   { label:"ZIPを読み込む", sub:"カクヨムZIP／STEP作品ZIPを新しい作品として追加", run:() => { if(canEdit()) $("zipImportFile").click(); } },
   { label:"新しい話／シーンを追加", sub:"ツリーに追加", run:() => addNode(isGame() ? "scene" : "episode") }
@@ -4138,7 +4139,7 @@ function renderSettings(){
             <p class="small muted">iOS上のBraveは中身がWebKitのため、この手順でも使えません。</p>
           </div>`) +
       setItem("端末内データ",
-        "端末内（IndexedDB）に作品ごとに分けて保存しています。大切な作品は Ctrl+S でプロジェクトファイルを書き出しておいてください。",
+        "端末内（IndexedDB）に作品ごとに分けて保存しています。Ctrl+Sで即時保存し、大切な作品は Ctrl+Shift+S でプロジェクトファイルを書き出しておいてください。",
         `<button id="resetMock">サンプルデータを初期状態に戻す</button>`);
   } else if(setCat === "dict"){
     html = `<h2>メモテンプレート辞書</h2>
@@ -4156,9 +4157,9 @@ function renderSettings(){
   } else if(setCat === "output"){
     html = `<h2>インポート・エクスポート</h2>` +
       setItem("プロジェクトファイル書き出し",
-        "1ファイルで書き出して読み込めば編集の続きができる形です。作品構造・本文・設定・メモテンプレート辞書・フラグ／分岐定義・投稿状態を含みます。拡張子は .stpf で、Ctrl+Sの保存と同等です。保存先フォルダが選択済みならそこへ上書きし、未選択・対象外環境ではダウンロードになります。自動保存の一時ファイルとは別物です。",
+        "1ファイルで書き出して読み込めば編集の続きができる形です。作品構造・本文・設定・メモテンプレート辞書・フラグ／分岐定義・投稿状態を含みます。拡張子は .stpf で、Ctrl+Shift+Sの書き出しと同等です。保存先フォルダが選択済みならそこへ上書きし、未選択・対象外環境ではダウンロードになります。自動保存の一時ファイルとは別物です。",
         `<div style="display:flex;gap:8px;flex-wrap:wrap">
-           <button class="primary" id="expProject">保存（Ctrl+S）プロジェクトファイル .stpf</button>
+           <button class="primary" id="expProject">書き出し（Ctrl+Shift+S）プロジェクトファイル .stpf</button>
            <button id="impProject">プロジェクトファイルを読み込む</button>
          </div>`) +
       setItem("作品ZIP書き出し",
@@ -4190,7 +4191,11 @@ function renderSettings(){
         `<div id="backupList"></div>`);
   } else if(setCat === "shortcuts"){
     html = `<h2>ショートカット</h2>
-      <p class="small muted">有効／無効の切り替えとキー付け替えができます。付け替えは「変更」を押してからキーを押してください（Ctrl／Shift付きで記録します）。</p>` +
+      <p class="small muted">有効／無効の切り替えとキー付け替えができます。付け替えは「変更」を押してからキーを押してください（Ctrl／Shift付きで記録します）。</p>
+      <div class="setItem"><div class="lab">保存（端末内へ即時保存／Drive接続中は同期）
+        <span class="badge ok">Ctrl+S</span><span class="small muted">固定</span></div></div>
+      <div class="setItem"><div class="lab">プロジェクトファイル書き出し（.stpf）
+        <span class="badge ok">Ctrl+Shift+S</span><span class="small muted">固定</span></div></div>` +
       S.shortcuts.map(s => `
         <div class="setItem"><div class="lab">${esc(s.label)}
           <span class="badge ${s.enabled ? "ok" : ""}">${esc(s.key)}</span>
@@ -4274,7 +4279,7 @@ function bindSettings(){
       if(!confirm("退避データから復元しますか？（現在の状態は復元前に退避します）")) return;
       const preKey = stashBackup("backup", JSON.stringify(S), { excludeKey: btn.dataset.backupRestore });
       if(!preKey){
-        toast("現在の状態を退避できなかったため、復元を中止しました（容量不足の可能性）。プロジェクト保存（Ctrl+S）で退避してから試してください", 7000);
+        toast("現在の状態を退避できなかったため、復元を中止しました（容量不足の可能性）。プロジェクト書き出し（Ctrl+Shift+S）で退避してから試してください", 7000);
         renderSettings();
         return;
       }
@@ -5219,10 +5224,40 @@ function download(blob, name){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-// プロジェクトファイル（.stpf）はCtrl+Sの保存と同等。自動保存の一時ファイルとは別物
+// Ctrl+S：通常セーブ。端末内へ即時保存し、Drive接続中なら同期もすぐ促す。
+// ファイル書き出しはしない（それはCtrl+Shift+S）。読み取り専用では書き出しに落とさない。
+async function saveNow(){
+  if(bootPersistBlocked){
+    toast("保存停止中のため保存できません。まず生のJSONをダウンロードしてください", 7000);
+    const ov = $("brokenOverlay"); if(ov) ov.classList.add("open");
+    renderSaveState();
+    return;
+  }
+  if(readOnlyTab){
+    toast("別のタブで編集中のため、このタブでは保存できません（書き出しはCtrl+Shift+S）");
+    renderSaveState();
+    return;
+  }
+  clearTimeout(saveTimer);
+  renderSaveState();
+  await flushPersist();
+  if(persistFailed){ renderSaveState(); return; } // 失敗トーストはpersistFail側
+  scheduleTempWrite();
+  if(driveMeta.desired && driveSync && driveSync.connected){
+    clearTimeout(driveTimer);
+    toast("保存しました（Driveへ同期しています）");
+    driveSyncNow("save");
+  } else if(driveMeta.desired){
+    toast("保存しました（Driveは未同期です。設定＞保存先からログインして同期してください）", 6000);
+  } else {
+    toast("保存しました");
+  }
+  renderSaveState();
+}
+// プロジェクトファイル（.stpf）書き出し（Ctrl+Shift+S）。Ctrl+Sの通常セーブとは別物
 async function saveProject(){
   if(bootPersistBlocked){
-    toast("保存データを退避できていないため、Ctrl+S保存／プロジェクト書き出しは止めています。まず生のJSONをダウンロードしてください", 7000);
+    toast("保存データを退避できていないため、プロジェクト書き出し（Ctrl+Shift+S）は止めています。まず生のJSONをダウンロードしてください", 7000);
     $("brokenOverlay").classList.add("open");
     return;
   }
@@ -5341,7 +5376,7 @@ function importAsReplace(){
   applyImportedState();
   toast(backupKey
     ? "全作品を置き換えました（置き換え前の状態は端末内に退避済み）"
-    : "全作品を置き換えました（退避なし。必要ならCtrl+Sで保存してください）", 6000);
+    : "全作品を置き換えました（退避なし。必要ならCtrl+Shift+Sで書き出してください）", 6000);
 }
 /* 無圧縮ZIP（STORE）を自前生成 */
 const CRC_TABLE = (() => {
@@ -6283,8 +6318,14 @@ function init(){
       return;
     }
     const combo = keyCombo(e);
-    // Ctrl+S：入力中・設定ドロワー表示中でもプロジェクト保存（付け替え中は rebindHandler が捕捉して優先）
+    // Ctrl+S＝通常セーブ／Ctrl+Shift+S＝プロジェクトファイル書き出し。
+    // 入力中・設定ドロワー表示中でも効く（付け替え中は rebindHandler が捕捉して優先）
     if(combo === "Ctrl+S" && !rebindHandler){
+      e.preventDefault();
+      saveNow();
+      return;
+    }
+    if(combo === "Ctrl+Shift+S" && !rebindHandler){
       e.preventDefault();
       saveProject();
       return;
