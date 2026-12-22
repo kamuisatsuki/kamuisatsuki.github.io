@@ -10,9 +10,12 @@
 (function(){
   var setting = "auto"; // 新規ユーザーの既定はブラウザ準拠。既存の dark/light 保存値は尊重する
   try {
-    var raw = localStorage.getItem("novel-game-editor-mock-v1");
-    var st = raw ? JSON.parse(raw) : null;
-    var t = st && st.appearance && st.appearance.theme;
+    var t = localStorage.getItem("step-theme");
+    if(!t){
+      var raw = localStorage.getItem("novel-game-editor-mock-v1");
+      var st = raw ? JSON.parse(raw) : null;
+      t = st && st.appearance && st.appearance.theme;
+    }
     if(t === "dark" || t === "light" || t === "auto") setting = t;
   } catch(e){}
   var effective = setting === "auto"
@@ -28,7 +31,7 @@
 <!--
 感触確認用モック（2026-12-21）
 - 単体HTML。外部CDN・外部フォント・外部通信なし。
-- データはサンプル。localStorage への保存はモック用（本実装の保存方式ではない）。
+- データはサンプル。端末内保存はIndexedDB（作品ごと＋メタ＋退避の3ストア）。旧localStorageデータは初回起動時に自動移行する。
 - 本実装の自動保存は「ユーザーが決めた保存先へ一時ファイル書き出し」式（Chrome系前提）。
 - エンジン用コマンド挿入はなし。主役はコメントアウトされた演出メモ挿入。
 - スクリプトを組む作業は VS Code 側。本エディタは原稿・分岐・フラグ・演出メモ管理と書き出しまで。
@@ -526,7 +529,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.2'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.3'});</script>
 </head>
 <body>
 <header>
@@ -893,28 +896,106 @@ function sampleState(){
 }
 
 /* ================= 状態 ================= */
-const LS_KEY = "novel-game-editor-mock-v1"; // モック用保存（本実装の保存方式ではない）
+const LS_KEY = "novel-game-editor-mock-v1"; // 旧保存キー（移行元／IndexedDB不可時のフォールバック）
+const THEME_KEY = "step-theme"; // 初回描画前のテーマ確定用（小さい値だけlocalStorageに置く）
 let S, bootBrokenKey = null;
 let readOnlyTab = false; // 別タブが編集ロック保持中は読み取り専用
-let bootPersistBlocked = false; // 退避失敗時は明示操作まで元キーを上書きしない
+let bootPersistBlocked = false; // 退避失敗時は明示操作まで元データを上書きしない
 let bootBrokenRaw = null;
 let multiTabWarning = false; // Web Locksなし環境で別タブ検知時
 let lockReloadFailed = false; // ロック引き継ぎ時に最新データを読めなかった
 let storagePendingRaw = null; // 入力中に捨てた他タブ変更（フォーカスが外れたら取り込む）
-// ハードコード済みで付け替え先にできないキー
+let bootWarn = null; // 起動時の移行・フォールバック警告（init後に表示）
 const RESERVED_SHORTCUTS = new Set(["Ctrl+S","Ctrl+Z","Ctrl+Shift+Z","Ctrl+Y","Ctrl+A","Ctrl+K","Tab","Shift+Tab","Escape"]);
+
+/* ================= 端末内保存（IndexedDB） =================
+   ストア構成:
+   - works:   作品ごと1レコード（key=作品ID）。変更のあった作品だけ書く
+   - meta:    設定・テンプレート・ショートカット・現在位置など作品以外（key="meta"）
+   - backups: 退避（backup/broken、各最新2件。key=退避キー、値={key,kind,at,raw}）
+   旧localStorage（全状態1キー）は初回起動時に移行し、移行元は消さない。
+   IndexedDBが使えない／移行に失敗した場合はlocalStorage方式へ落とし、警告する。 */
+let db = null, dbMode = "idb"; // "idb" | "ls"（フォールバック）
+const backupCache = new Map(); // key -> {key,kind,at,raw}
+let lastSavedWorks = new Map(); // 作品ID -> 保存済みJSON（変更検知用）
+let lastSavedMeta = "";
+const myTabId = Math.random().toString(36).slice(2);
+let stateChannel = null;
+try { stateChannel = window.BroadcastChannel ? new BroadcastChannel("step-state-sync") : null; } catch(e){}
+
+function metaOf(st){
+  const { works, workOrder, ...meta } = st;
+  meta.workOrder = st.works.map(w => w.id); // IndexedDBのgetAllはキー順のため並びを別に持つ
+  return meta;
+}
+function assembleState(meta, works){
+  const order = (meta && Array.isArray(meta.workOrder)) ? meta.workOrder : [];
+  const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+  return normalizeState({ ...(meta || {}), works: [...works].sort((a,b) => rank(a && a.id) - rank(b && b.id)) });
+}
+function snapshotSaved(){
+  lastSavedWorks = new Map(S.works.map(w => [w.id, JSON.stringify(w)]));
+  lastSavedMeta = JSON.stringify(metaOf(S));
+}
+function idbOpen(){
+  return new Promise((resolve, reject) => {
+    if(!window.indexedDB) return reject(new Error("IndexedDBなし"));
+    const req = indexedDB.open("step-db", 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if(!d.objectStoreNames.contains("works")) d.createObjectStore("works");
+      if(!d.objectStoreNames.contains("meta")) d.createObjectStore("meta");
+      if(!d.objectStoreNames.contains("backups")) d.createObjectStore("backups");
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error("IndexedDBがブロックされています"));
+  });
+}
+function idbTx(stores, mode, fn){
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, mode);
+    const reqs = fn(tx);
+    tx.oncomplete = () => resolve(reqs);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("トランザクション中断"));
+  });
+}
+const idbReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbLoadAll(){
+  const tx = db.transaction(["works","meta","backups"], "readonly");
+  const [works, meta, backups] = await Promise.all([
+    idbReq(tx.objectStore("works").getAll()),
+    idbReq(tx.objectStore("meta").get("meta")),
+    idbReq(tx.objectStore("backups").getAll())
+  ]);
+  return { works, meta, backups };
+}
+async function idbWriteAll(st){
+  await idbTx(["works","meta"], "readwrite", tx => {
+    const ws = tx.objectStore("works");
+    ws.clear();
+    st.works.forEach(w => ws.put(w, w.id));
+    tx.objectStore("meta").put(metaOf(st), "meta");
+  });
+}
+
 /* BACKUP_LOGIC_START */
-// 退避（:backup: / :broken:）は各最新2件まで。増え続けて容量を食わないよう整理する。
-// excludeKeys（復元元など）は整理で消さない。キーには連番＋乱数を足し同ミリ秒衝突を避ける。
+// 退避（backup / broken）は各最新2件まで。実体はIndexedDB（不可時はlocalStorage）、
+// 一覧・復元はメモリ上のキャッシュから即応答し、書き込みは非同期で追随させる。
 let backupSeq = 0;
 function backupKeys(kind){
-  const prefix = LS_KEY + ":" + kind + ":";
-  const out = [];
-  for(let i = 0; i < localStorage.length; i++){
-    const k = localStorage.key(i);
-    if(k && k.startsWith(prefix)) out.push(k);
+  const seqOf = k => parseInt((k.split(":").pop() || "").split("-")[1], 10) || 0;
+  return [...backupCache.values()].filter(b => b.kind === kind)
+    .sort((a,b) => (b.at - a.at) || (seqOf(b.key) - seqOf(a.key))).map(b => b.key);
+}
+function deleteBackup(key){
+  backupCache.delete(key);
+  if(dbMode === "idb" && db){
+    idbTx(["backups"], "readwrite", tx => tx.objectStore("backups").delete(key)).catch(() => {});
+  } else {
+    try { localStorage.removeItem(key); } catch(e){}
   }
-  return out.sort((a,b) => (parseInt(b.slice(prefix.length),10)||0) - (parseInt(a.slice(prefix.length),10)||0));
 }
 function pruneBackups(kind, keep, excludeKeys){
   const prot = new Set([].concat(excludeKeys || []).filter(Boolean));
@@ -922,18 +1003,25 @@ function pruneBackups(kind, keep, excludeKeys){
   backupKeys(kind).forEach(k => {
     if(prot.has(k)){ kept++; return; }
     if(kept < (keep == null ? 2 : keep)){ kept++; return; }
-    try { localStorage.removeItem(k); } catch(e){}
+    deleteBackup(k);
   });
 }
 function stashBackup(kind, raw, opts){
   const excludeKey = opts && opts.excludeKey;
   const key = LS_KEY + ":" + kind + ":" + Date.now() + "-" + (++backupSeq) + "-" +
     Math.random().toString(36).slice(2, 8);
+  const rec = { key, kind, at: Date.now(), raw };
+  if(dbMode === "idb" && db){
+    backupCache.set(key, rec);
+    idbTx(["backups"], "readwrite", tx => tx.objectStore("backups").put(rec, key))
+      .catch(() => { backupCache.delete(key); toast("退避データの保存に失敗しました。プロジェクト保存（Ctrl+S）で退避してください", 7000); });
+    pruneBackups(kind, 2, [key, excludeKey]);
+    return key;
+  }
+  // localStorageフォールバック（従来方式）
   try {
     localStorage.setItem(key, raw);
   } catch(e){
-    // 容量不足のときだけ古い退避を整理して1回再試行する（復元元は消さない。
-    // 容量以外の失敗で退避を消してしまわないよう、エラー種別を確認する）
     const quota = e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
     if(!quota) return null;
     try {
@@ -942,15 +1030,31 @@ function stashBackup(kind, raw, opts){
       localStorage.setItem(key, raw);
     } catch(e2){ return null; }
   }
+  backupCache.set(key, rec);
   pruneBackups(kind, 2, [key, excludeKey]);
   return key;
 }
 function listBackups(){
-  return ["backup","broken"].flatMap(kind => backupKeys(kind).map(key => {
-    let size = 0;
-    try { size = (localStorage.getItem(key) || "").length; } catch(e){}
-    return { key, kind, at: parseInt(key.split(":").pop(),10) || 0, size };
-  })).sort((a,b) => b.at - a.at);
+  return [...backupCache.values()]
+    .map(b => ({ key:b.key, kind:b.kind, at:b.at, size:(b.raw || "").length }))
+    .sort((a,b) => b.at - a.at);
+}
+function getBackupRaw(key){
+  const b = backupCache.get(key);
+  return b ? b.raw : null;
+}
+function loadLegacyBackups(){
+  // 旧localStorageの退避キーをキャッシュへ取り込む（移行時にIndexedDBへも書く）
+  for(let i = 0; i < localStorage.length; i++){
+    const k = localStorage.key(i);
+    const m = k && k.match(new RegExp("^" + LS_KEY.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":(backup|broken):(\\d+)"));
+    if(m){
+      try {
+        const raw = localStorage.getItem(k);
+        if(raw != null) backupCache.set(k, { key:k, kind:m[1], at:parseInt(m[2],10) || 0, raw });
+      } catch(e){}
+    }
+  }
 }
 /* BACKUP_LOGIC_END */
 // 状態を変える操作の共通ガード。閲覧・検索・コピー・書き出しは通す
@@ -967,20 +1071,81 @@ function canEdit(){
   }
   return true;
 }
-try {
-  const raw = localStorage.getItem(LS_KEY);
-  S = normalizeState(raw ? JSON.parse(raw) : sampleState());
-  try { pruneBackups("backup", 2); pruneBackups("broken", 2); } catch(e){}
-} catch(e){
-  // 読み込み失敗で元データを黙って消さない：生文字列を別キーへ退避してからサンプルを使う。
-  // 退避自体に失敗したら保存を止め、生JSONのダウンロードを促す（上書きしない）
-  let raw = null;
-  try { raw = localStorage.getItem(LS_KEY); } catch(err){}
-  if(raw){
-    bootBrokenKey = stashBackup("broken", raw);
-    if(!bootBrokenKey){ bootPersistBlocked = true; bootBrokenRaw = raw; }
+/* 起動時の読み込み。IndexedDBに作品があればそれを使い、なければ旧localStorageから移行する。
+   移行に失敗しても旧データは消さず、localStorage方式で起動して警告する。 */
+async function bootState(){
+  let legacyRaw = null;
+  try { legacyRaw = localStorage.getItem(LS_KEY); } catch(e){}
+  try {
+    db = await idbOpen();
+    const { works, meta, backups } = await idbLoadAll();
+    backups.forEach(b => { if(b && b.key) backupCache.set(b.key, b); });
+    if(works && works.length){
+      try {
+        S = assembleState(meta, works);
+        snapshotSaved();
+        pruneBackups("backup", 2); pruneBackups("broken", 2);
+        return;
+      } catch(e){
+        // IndexedDB側が壊れている：生データを退避してサンプル起動（黙って消さない）
+        const raw = JSON.stringify({ ...(meta || {}), works });
+        bootBrokenKey = stashBackup("broken", raw);
+        if(!bootBrokenKey){ bootPersistBlocked = true; bootBrokenRaw = raw; }
+        S = normalizeState(sampleState());
+        return; // スナップショットを取らない：明示開始後の保存でサンプルを書き戻す
+      }
+    }
+    // IndexedDBが空：旧localStorageから移行（なければサンプル）
+    loadLegacyBackups();
+    if(legacyRaw){
+      try {
+        S = normalizeState(JSON.parse(legacyRaw));
+      } catch(e){
+        bootBrokenKey = stashBackup("broken", legacyRaw);
+        if(!bootBrokenKey){ bootPersistBlocked = true; bootBrokenRaw = legacyRaw; }
+        S = normalizeState(sampleState());
+        return;
+      }
+      try {
+        await idbWriteAll(S);
+        // 退避もIndexedDBへ移す
+        await idbTx(["backups"], "readwrite", tx => {
+          backupCache.forEach(b => tx.objectStore("backups").put(b, b.key));
+        });
+        const check = await idbLoadAll();
+        if(!check.works || check.works.length !== S.works.length)
+          throw new Error("移行後の読み戻し件数が一致しません");
+        snapshotSaved();
+        pruneBackups("backup", 2); pruneBackups("broken", 2);
+        bootWarn = "旧形式（localStorage）のデータをIndexedDBへ移行しました。旧データは念のため残してあります";
+        return;
+      } catch(e){
+        // 移行失敗：旧データは消さず、localStorage方式で続ける
+        dbMode = "ls";
+        bootWarn = "IndexedDBへの移行に失敗したため、旧方式（localStorage）で起動しました。旧データは消していません。プロジェクト保存（Ctrl+S）で退避しておいてください";
+        snapshotSaved();
+        return;
+      }
+    }
+    S = normalizeState(sampleState());
+    await idbWriteAll(S);
+    snapshotSaved();
+  } catch(e){
+    // IndexedDB自体が使えない環境：旧方式で起動
+    db = null; dbMode = "ls";
+    loadLegacyBackups();
+    try {
+      S = normalizeState(legacyRaw ? JSON.parse(legacyRaw) : sampleState());
+    } catch(err){
+      if(legacyRaw){
+        bootBrokenKey = stashBackup("broken", legacyRaw);
+        if(!bootBrokenKey){ bootPersistBlocked = true; bootBrokenRaw = legacyRaw; }
+      }
+      S = normalizeState(sampleState());
+    }
+    snapshotSaved();
+    bootWarn = "この環境ではIndexedDBが使えないため、旧方式（localStorage）で保存します";
   }
-  S = normalizeState(sampleState());
 }
 /* 保存データ／インポートの正規化。壊れた・古い・細工されたデータでも落ちない形にする。
    不正な場合は例外を投げ、呼び出し側でサンプルに戻す／読み込みを中止する。 */
@@ -1125,20 +1290,51 @@ function normalizeState(st){
 function migrateState(st){ return normalizeState(st); }
 
 let saveTimer = null, dirHandle = null, lastTempWrite = null, persistFailed = false, persistErrorAt = 0;
+let flushChain = Promise.resolve();
 function flushPersist(){
-  if(readOnlyTab || bootPersistBlocked) return; // 読み取り専用タブは保存しない（編集タブのデータを上書きしない）
-  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); persistFailed = false; }
-  catch(e){
-    persistFailed = true;
-    if(Date.now() - persistErrorAt > 30000){ // 1回きりにせず一定間隔で再警告
-      persistErrorAt = Date.now();
-      toast("端末内保存に失敗しました（容量不足の可能性）。プロジェクト保存（Ctrl+S）で退避してください", 6000);
-    }
-    renderSaveState();
+  if(readOnlyTab || bootPersistBlocked) return Promise.resolve(); // 読み取り専用タブは保存しない
+  try { localStorage.setItem(THEME_KEY, S.appearance.theme); } catch(e){}
+  if(dbMode !== "idb" || !db){
+    try { localStorage.setItem(LS_KEY, JSON.stringify(S)); persistFailed = false; snapshotSaved(); }
+    catch(e){ persistFail(); }
+    return Promise.resolve();
   }
+  // 変更のあった作品とメタだけを1トランザクションで書く。書き込みは直列化する
+  flushChain = flushChain.then(async () => {
+    if(readOnlyTab || bootPersistBlocked) return;
+    const changed = [], curIds = new Set();
+    S.works.forEach(w => {
+      curIds.add(w.id);
+      const json = JSON.stringify(w);
+      if(lastSavedWorks.get(w.id) !== json) changed.push([w, json]);
+    });
+    const removed = [...lastSavedWorks.keys()].filter(id => !curIds.has(id));
+    const metaJson = JSON.stringify(metaOf(S));
+    if(!changed.length && !removed.length && metaJson === lastSavedMeta) return;
+    await idbTx(["works","meta"], "readwrite", tx => {
+      const ws = tx.objectStore("works");
+      changed.forEach(([w]) => ws.put(w, w.id));
+      removed.forEach(id => ws.delete(id));
+      if(metaJson !== lastSavedMeta) tx.objectStore("meta").put(metaOf(S), "meta");
+    });
+    changed.forEach(([w, json]) => lastSavedWorks.set(w.id, json));
+    removed.forEach(id => lastSavedWorks.delete(id));
+    lastSavedMeta = metaJson;
+    persistFailed = false;
+    if(stateChannel) stateChannel.postMessage({ type:"saved", id:myTabId });
+  }).catch(() => persistFail());
+  return flushChain;
+}
+function persistFail(){
+  persistFailed = true;
+  if(Date.now() - persistErrorAt > 30000){ // 1回きりにせず一定間隔で再警告
+    persistErrorAt = Date.now();
+    toast("端末内保存に失敗しました（容量不足の可能性）。プロジェクト保存（Ctrl+S）で退避してください", 6000);
+  }
+  renderSaveState();
 }
 function persist(){
-  if(readOnlyTab || bootPersistBlocked){ clearTimeout(saveTimer); return; } // 読み取り専用・退避失敗時はタイマー自体を仕掛けない
+  if(readOnlyTab || bootPersistBlocked){ clearTimeout(saveTimer); return; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     flushPersist();
@@ -3392,7 +3588,7 @@ function renderSettings(){
             <p class="small muted">iOS上のBraveは中身がWebKitのため、この手順でも使えません。</p>
           </div>`) +
       setItem("端末内データ",
-        "このテスト版では端末内（localStorage）にデータを保存しています。大切な作品は Ctrl+S でプロジェクトファイルを書き出しておいてください。",
+        "端末内（IndexedDB）に作品ごとに分けて保存しています。大切な作品は Ctrl+S でプロジェクトファイルを書き出しておいてください。",
         `<button id="resetMock">サンプルデータを初期状態に戻す</button>`);
   } else if(setCat === "dict"){
     html = `<h2>メモテンプレート辞書</h2>
@@ -3473,7 +3669,8 @@ function bindSettings(){
   onEdit("writeTemp","click",() => writeTempFile(true));
   onEdit("resetMock","click",() => {
     if(confirm("サンプルデータを初期状態に戻しますか？（すべての作品と設定が初期状態に戻り、現在の編集は消えます）")){
-      localStorage.removeItem(LS_KEY); S = sampleState(); histResetAll();
+      try { localStorage.removeItem(LS_KEY); } catch(e){}
+      S = sampleState(); histResetAll(); // 保存済みスナップショットとの差分で旧作品は削除される
       applyAppearance(); applyPanes();
       setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderSettings();
       toast("初期状態に戻しました");
@@ -3516,13 +3713,13 @@ function bindSettings(){
       </div></div>`).join("")
       : `<p class="small muted">退避データはありません</p>`;
     bl.querySelectorAll("[data-backup-dl]").forEach(btn => btn.addEventListener("click", () => {
-      const raw = localStorage.getItem(btn.dataset.backupDl);
+      const raw = getBackupRaw(btn.dataset.backupDl);
       if(raw != null) download(new Blob([raw], { type:"application/json" }),
         "step-backup-" + btn.dataset.backupDl.split(":").pop() + ".json");
     }));
     bl.querySelectorAll("[data-backup-restore]").forEach(btn => btn.addEventListener("click", () => {
       if(!canEdit()) return;
-      const raw = localStorage.getItem(btn.dataset.backupRestore);
+      const raw = getBackupRaw(btn.dataset.backupRestore);
       if(raw == null){ toast("退避データが見つかりません"); renderSettings(); return; }
       let st;
       try { st = normalizeState(JSON.parse(raw)); }
@@ -3541,7 +3738,7 @@ function bindSettings(){
     bl.querySelectorAll("[data-backup-del]").forEach(btn => btn.addEventListener("click", () => {
       if(!canEdit()) return;
       if(!confirm("この退避データを削除しますか？")) return;
-      try { localStorage.removeItem(btn.dataset.backupDel); } catch(e){}
+      deleteBackup(btn.dataset.backupDel);
       renderSettings();
     }));
   }
@@ -4009,11 +4206,21 @@ function setReadOnly(v){
   renderTree(); renderFlags(); renderChoices();
   if(document.body.classList.contains("showSettings")) renderSettings();
 }
-function reloadFromStorage(){
+async function loadStoredState(){
+  if(dbMode === "idb" && db){
+    const { works, meta } = await idbLoadAll();
+    if(!works || !works.length) return null;
+    return assembleState(meta, works);
+  }
+  const raw = localStorage.getItem(LS_KEY);
+  return raw ? normalizeState(JSON.parse(raw)) : null;
+}
+async function reloadFromStorage(){
   try {
-    const raw = localStorage.getItem(LS_KEY);
-    if(!raw) return false;
-    S = normalizeState(JSON.parse(raw));
+    const st = await loadStoredState();
+    if(!st) return false;
+    S = st;
+    snapshotSaved();
     histResetAll(); // 読み取り専用期間の古い履歴で巻き戻さない
     treeAnchorId = S.selectedNodeId;
     applyAppearance(); applyPanes();
@@ -4024,12 +4231,16 @@ function reloadFromStorage(){
   } catch(e){ return false; }
 }
 function applyStorageRaw(rawValue){
+  try { return applyRemoteState(normalizeState(JSON.parse(rawValue))); }
+  catch(err){ return false; }
+}
+function applyRemoteState(st){
   try {
-    const st = normalizeState(JSON.parse(rawValue));
     const ta = $("body");
     const sel = [ta.selectionStart, ta.selectionEnd], stTop = ta.scrollTop;
     const hadFocus = document.activeElement === ta;
     S = st;
+    snapshotSaved();
     histResetAll(); // 他タブの状態へ切り替えたら古い履歴で巻き戻さない
     treeAnchorId = S.selectedNodeId;
     applyAppearance(); applyPanes();
@@ -4048,8 +4259,8 @@ function initEditLock(){
       if(lock) return hold();
       setReadOnly(true);
       // 編集タブが閉じたらロックを引き継いで編集可能に戻る
-      navigator.locks.request("step-editor", () => {
-        if(reloadFromStorage()){
+      navigator.locks.request("step-editor", async () => {
+        if(await reloadFromStorage()){
           lockReloadFailed = false;
           setReadOnly(false);
           toast("編集できるようになりました");
@@ -4187,12 +4398,14 @@ function init(){
   $("btnIndent").addEventListener("click", () => doIndent(1));
   $("btnOutdent").addEventListener("click", () => doIndent(-1));
   $("body").addEventListener("scroll", () => syncGutter(false));
-  $("body").addEventListener("blur", () => {
+  $("body").addEventListener("blur", async () => {
     if(!storagePendingRaw || histComposing) return;
-    const raw = storagePendingRaw; storagePendingRaw = null;
+    storagePendingRaw = null;
     // 取り込む前に今の状態を退避する（同時編集で上書きされた側を戻せるように）
     const preKey = stashBackup("backup", JSON.stringify(S));
-    if(applyStorageRaw(raw))
+    let st = null;
+    try { st = await loadStoredState(); } catch(e){}
+    if(st && applyRemoteState(st))
       toast(preKey
         ? "入力が終わったため、別のタブの変更を取り込みました（取り込み前の状態は退避済み）"
         : "別のタブの変更を取り込みました（取り込み前の退避には失敗しました）", 6000);
@@ -4381,18 +4594,22 @@ function init(){
   initEditLock();
   // 他タブの保存の反映。入力中（フォーカス中・IME変換中）の本文は上書きせず、
   // 再取り込みフラグを持ってフォーカスが外れたら取り込む。取り込み時は履歴をリセットする
-  window.addEventListener("storage", e => {
-    if(e.key !== LS_KEY || !e.newValue) return;
-    const ta = $("body");
-    const typingNow = document.activeElement === ta || histComposing;
-    if(typingNow && !readOnlyTab){
-      storagePendingRaw = e.newValue;
-      toast("別のタブで変更がありました。入力中のためまだ取り込んでいません（フォーカスが外れたら取り込みます）", 6000);
-      return;
-    }
-    storagePendingRaw = null;
-    if(applyStorageRaw(e.newValue)) toast("別のタブの変更を反映しました");
-  });
+  if(stateChannel){
+    stateChannel.onmessage = async e => {
+      if(!e.data || e.data.id === myTabId || e.data.type !== "saved") return;
+      const ta = $("body");
+      const typingNow = document.activeElement === ta || histComposing;
+      if(typingNow && !readOnlyTab){
+        storagePendingRaw = "pending";
+        toast("別のタブで変更がありました。入力中のためまだ取り込んでいません（フォーカスが外れたら取り込みます）", 6000);
+        return;
+      }
+      storagePendingRaw = null;
+      let st = null;
+      try { st = await loadStoredState(); } catch(err){}
+      if(st && applyRemoteState(st)) toast("別のタブの変更を反映しました");
+    };
+  }
   if(bootBrokenKey)
     toast("保存データを読み込めなかったため、元のデータを端末内に退避してサンプルで起動しました", 8000);
   if(bootPersistBlocked){
@@ -4411,8 +4628,9 @@ function init(){
       toast("サンプルで開始しました");
     });
   }
+  if(bootWarn) toast(bootWarn, 8000);
 }
-document.addEventListener("DOMContentLoaded", init);
+document.addEventListener("DOMContentLoaded", async () => { await bootState(); init(); });
 
 </script>
 </body>
