@@ -529,7 +529,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.4'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.5'});</script>
 </head>
 <body>
 <header>
@@ -1346,6 +1346,17 @@ function persist(){
 }
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// 外側クリック判定。ボタン側のハンドラが再描画（innerHTML差し替え）で押した要素自体を
+// DOMから外すと、documentまでバブリングした時点で e.target.closest() が祖先を辿れず
+// 「外側」と誤認してメニューが閉じてしまう。イベント発生時の経路（composedPath）で判定し、
+// 経路が取れない環境では、既に切り離された要素のクリックは内側扱いにして誤って閉じない。
+function eventInside(e, selector){
+  const path = typeof e.composedPath === "function" ? e.composedPath() : null;
+  if(path && path.length)
+    return path.some(n => n && n.nodeType === 1 && n.matches && n.matches(selector));
+  if(e.target && !document.contains(e.target)) return true;
+  return !!(e.target && e.target.closest && e.target.closest(selector));
+}
 const work = () => S.works.find(w => w.id === S.currentWorkId) || S.works[0];
 const nodeById = (w,id) => w.nodes.find(n => n.id === id);
 const curNode = () => nodeById(work(), S.currentNodeId);
@@ -4667,8 +4678,8 @@ function init(){
     $("btnExport").setAttribute("aria-expanded", String(open));
   });
   document.addEventListener("click", e => {
-    if(!e.target.closest(".exportWrap")) closeExportMenu();
-    if(!e.target.closest(".workSwitchWrap")) closeWorkMenu();
+    if(!eventInside(e, ".exportWrap")) closeExportMenu();
+    if(!eventInside(e, ".workSwitchWrap")) closeWorkMenu();
   });
   $("btnWorkSwitch").addEventListener("click", e => { e.stopPropagation(); toggleWorkMenu(); });
   $("menuExpProject").addEventListener("click", () => { closeExportMenu(); exportProject(); });
@@ -4857,8 +4868,8 @@ function init(){
   // 開いたまま本文編集・見た目確認ができるようにする
   document.addEventListener("click", e => {
     if(!document.body.classList.contains("showSettings")) return;
-    if(e.target.closest("#settings") || e.target.closest("#btnSettings") ||
-       e.target.closest("#center") || e.target.closest(".overlay")) return;
+    if(eventInside(e, "#settings") || eventInside(e, "#btnSettings") ||
+       eventInside(e, "#center") || eventInside(e, ".overlay")) return;
     closeSettings();
   });
   document.addEventListener("keydown", e => {
