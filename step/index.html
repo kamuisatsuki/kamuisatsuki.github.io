@@ -545,7 +545,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.8'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.9'});</script>
 </head>
 <body>
 <header>
@@ -858,7 +858,7 @@ function sampleState(){
     works: [
       {
         id:"w-novel", title:"星屑の放課後（サンプル）", kind:"novel", status:"連載中",
-        updated:ago(2), lastExport:ago(26),
+        updated:ago(2), lastExport:ago(26), collapsed:[],
         flags:[], choices:[],
         nodes:[
           { id:"n-ch1", type:"chapter", parentId:null, title:"第一章　屋上の天文部", body:"", postStatus:"公開済み", updated:ago(72) },
@@ -876,7 +876,7 @@ function sampleState(){
       },
       {
         id:"w-game", title:"夕凪の駅前（サンプル）", kind:"game", status:"制作中",
-        updated:ago(8), lastExport:null,
+        updated:ago(8), lastExport:null, collapsed:[],
         flags:[
           { id:"f-like", name:"好感度", type:"数値", init:"0", note:"ヒロインの好感度。3以上で夕日イベント" },
           { id:"f-key", name:"鍵入手", type:"真偽", init:"false", note:"倉庫の鍵を持っているか" }
@@ -1282,6 +1282,11 @@ function normalizeState(st){
         return { id, sceneId: str(c.sceneId), text: str(c.text),
           cond: str(c.cond), effect: str(c.effect), targetId: str(c.targetId) };
       });
+    // ツリーの折りたたみ状態（作品ごとに保持）。章ID以外・重複・存在しないものは除く。
+    // 旧データ（なし）は全展開が既定
+    const chapterIds = new Set(w.nodes.filter(n => n.type === "chapter").map(n => n.id));
+    w.collapsed = Array.isArray(w.collapsed)
+      ? [...new Set(w.collapsed.filter(id => chapterIds.has(id)))] : [];
     // 開いていた話（作品ごとに保持）。存在しない・章を指していたら無効化
     w.lastNodeId = (typeof w.lastNodeId === "string" &&
       w.nodes.some(n => n.id === w.lastNodeId && n.type !== "chapter")) ? w.lastNodeId : null;
@@ -1531,7 +1536,8 @@ function structSnapshot(){
     currentNodeId: S.currentNodeId,
     selectedNodeId: S.selectedNodeId,
     selectedNodeIds: treeSelectionIds().slice(),
-    collapsed: [...collapsed]
+    collapsed: [...collapsed],
+    savedCollapsed: [...(w.collapsed || [])]
   };
 }
 function structSnapKey(snap){
@@ -1587,6 +1593,8 @@ function applyStructSnapshot(from, to){
   w.lastNodeId = S.currentNodeId;
   collapsed.clear();
   (to.collapsed || []).forEach(id => { if(valid.has(id)) collapsed.add(id); });
+  // 保存側の折りたたみもスナップショット時点へ戻す（表示用の一時展開とは分ける）
+  w.collapsed = (to.savedCollapsed || to.collapsed || []).filter(id => valid.has(id));
   setTreeSelection((to.selectedNodeIds || []).filter(id => valid.has(id)),
                    to.selectedNodeId);
   treeAnchorId = S.selectedNodeId;
@@ -1718,7 +1726,27 @@ function charCount(body){ // メモ行と空白・改行を除く
 }
 
 /* ================= ツリー ================= */
+/* 折りたたみ状態は作品データ w.collapsed（章IDの配列）へ保存し、IndexedDBの
+   worksストアに作品と一緒に残る。collapsed は現在作品の表示用で、開いている話の
+   祖先を一時的に展開する等の表示都合では保存側を書き換えない。明示的な開閉操作
+   （章クリック・▸/▾、フォルダへ移動／追加）だけが保存側も更新する。 */
 const collapsed = new Set();
+function loadCollapsed(w){
+  collapsed.clear();
+  const chapterIds = new Set(w.nodes.filter(n => n.type === "chapter").map(n => n.id));
+  (Array.isArray(w.collapsed) ? w.collapsed : []).forEach(id => {
+    if(chapterIds.has(id)) collapsed.add(id);
+  });
+}
+function setChapterCollapsed(id, on){
+  if(on) collapsed.add(id); else collapsed.delete(id);
+  if(readOnlyTab || bootPersistBlocked) return; // 読み取り専用では表示だけ変える
+  const w = work();
+  const set = new Set(Array.isArray(w.collapsed) ? w.collapsed : []);
+  if(on) set.add(id); else set.delete(id);
+  w.collapsed = [...set];
+}
+function toggleChapterCollapsed(id){ setChapterCollapsed(id, !collapsed.has(id)); }
 /* 複数選択: S.selectedNodeIds が選択集合、S.selectedNodeId が主選択（アンカー兼・操作の基準）。
    エディタで開いている話は S.currentNodeId で別管理し、複数選択中も最後に開いた話を保つ。 */
 let treeAnchorId = null;
@@ -1866,7 +1894,7 @@ function renderTree(){
       // 選択モード中: タップでトグル（章の開閉は▸/▾部分だけ）
       if(treeSelectMode && !toggleKey && !ev.shiftKey){
         if(n.type === "chapter" && ev.target.closest("[data-tw]")){
-          collapsed.has(n.id) ? collapsed.delete(n.id) : collapsed.add(n.id);
+          toggleChapterCollapsed(n.id);
           renderTree(); persist(); return;
         }
         const ids = treeSelectionIds().slice();
@@ -1907,7 +1935,7 @@ function renderTree(){
       treeAnchorId = n.id;
       setTreeSelection([n.id], n.id);
       if(n.type !== "chapter"){ selectNode(n.id); return; }
-      collapsed.has(n.id) ? collapsed.delete(n.id) : collapsed.add(n.id);
+      toggleChapterCollapsed(n.id);
       renderTree(); persist();
     });
     el.addEventListener("dblclick", ev => {
@@ -2044,6 +2072,7 @@ function openTreeMenu(id, x, y){
 }
 function selectedNode(){ return nodeById(work(), S.selectedNodeId); }
 function expandAncestors(w, id){
+  // 開いている話を見せるための表示用展開。保存側 w.collapsed は書き換えない
   let n = nodeById(w, id);
   const seen = new Set();
   while(n && n.parentId && !seen.has(n.parentId)){
@@ -2155,7 +2184,7 @@ function applyTreeMove(dragIds, targetId, pos){
     toast("そこへは移動できません");
     return false;
   }
-  if(pos === "inside" && targetId) collapsed.delete(targetId);
+  if(pos === "inside" && targetId) setChapterCollapsed(targetId, false);
   structHistCommit(structBefore, "並び替え");
   w.updated = nowISO();
   renderTree(); renderOutline(); renderEditor(true); renderBranch(); renderProblems();
@@ -2500,7 +2529,7 @@ function addNode(type){
     parentId = sel.id;
     const block = subtreeNodes(w, sel.id);
     at = Math.max(...block.map(x => w.nodes.indexOf(x))) + 1;
-    collapsed.delete(sel.id);
+    setChapterCollapsed(sel.id, false);
   } else if(sel){
     parentId = sel.parentId;
     at = w.nodes.indexOf(sel) + 1;
@@ -2592,6 +2621,8 @@ function deleteSelected(){
   // 本文履歴は削除のアンドゥで戻せるよう保持する
   w.nodes = w.nodes.filter(x => !removed.has(x.id));
   w.choices = w.choices.filter(c => !removed.has(c.sceneId));
+  w.collapsed = (w.collapsed || []).filter(id => !removed.has(id));
+  removed.forEach(id => collapsed.delete(id));
   // 削除されたシーンへの飛び先は残し、問題パネルで「飛び先なし」として検出する
   w.updated = nowISO();
   if(removed.has(S.currentNodeId)){
@@ -2836,6 +2867,8 @@ function openWork(id){
   setTreeSelection(S.currentNodeId ? [S.currentNodeId] : [], S.currentNodeId);
   treeAnchorId = S.currentNodeId;
   setTreeSelectMode(false);
+  loadCollapsed(w); // 作品ごとの折りたたみ状態を復元
+  if(S.currentNodeId) expandAncestors(w, S.currentNodeId); // 表示用のみ
   setMode(w.mode || w.kind, { silent:true });
   renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems();
   persist();
@@ -2845,7 +2878,7 @@ function createWork(kind){
   const w = {
     id: uid(), title: kind === "game" ? "新しいゲームシナリオ" : "新しい小説",
     kind, mode: kind, status: kind === "game" ? "制作中" : "連載中",
-    updated: nowISO(), lastExport: null, lastNodeId: null, flags: [], choices: [],
+    updated: nowISO(), lastExport: null, lastNodeId: null, collapsed: [], flags: [], choices: [],
     nodes: [
       { id: uid(), type:"chapter", parentId:null, title:"第一章", body:"", postStatus:"下書き", updated:nowISO() }
     ]
@@ -4045,7 +4078,8 @@ function bindSettings(){
   onEdit("resetMock","click",() => {
     if(confirm("サンプルデータを初期状態に戻しますか？（すべての作品と設定が初期状態に戻り、現在の編集は消えます）")){
       try { localStorage.removeItem(LS_KEY); } catch(e){}
-      S = sampleState(); histResetAll(); // 保存済みスナップショットとの差分で旧作品は削除される
+      S = sampleState(); histResetAll(); loadCollapsed(work());
+      // 保存済みスナップショットとの差分で旧作品は削除される
       applyAppearance(); applyPanes();
       setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderSettings();
       toast("初期状態に戻しました");
@@ -4360,6 +4394,8 @@ function applyImportedState(resetHist){
   if(resetHist !== false) histResetAll(); // 追加読み込みでは既存作品の履歴を保持する
   treeAnchorId = S.selectedNodeId;
   setTreeSelectMode(false);
+  loadCollapsed(work());
+  if(S.currentNodeId) expandAncestors(work(), S.currentNodeId);
   applyAppearance(); applyPanes();
   setMode(S.mode || "novel", { silent:true });
   renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems();
@@ -4381,6 +4417,7 @@ function importAsAdd(){
       usedNode.add(n.id);
     });
     w.nodes.forEach(n => { if(n.parentId && idMap.has(n.parentId)) n.parentId = idMap.get(n.parentId); });
+    w.collapsed = (w.collapsed || []).map(id => idMap.get(id) || id);
     // フラグIDは作品内スコープで、正規化時に重複振り直し済み
     const usedChoice = new Set();
     w.choices.forEach(c => {
@@ -4875,6 +4912,7 @@ async function importZip(file){
       if(idMap.has(c.targetId)) c.targetId = idMap.get(c.targetId);
     });
     if(w.lastNodeId && idMap.has(w.lastNodeId)) w.lastNodeId = idMap.get(w.lastNodeId);
+    w.collapsed = (w.collapsed || []).map(id => idMap.get(id) || id);
   }
   S.works.push(w);
   closeSettings();
@@ -4976,6 +5014,8 @@ async function reloadFromStorage(){
     snapshotSaved();
     histResetAll(); // 読み取り専用期間の古い履歴で巻き戻さない
     treeAnchorId = S.selectedNodeId;
+    loadCollapsed(work());
+    if(S.currentNodeId) expandAncestors(work(), S.currentNodeId);
     applyAppearance(); applyPanes();
     setMode(S.mode || "novel", { silent:true });
     renderTree(); renderEditor(); renderOutline(); renderChoices();
@@ -4996,6 +5036,8 @@ function applyRemoteState(st){
     snapshotSaved();
     histResetAll(); // 他タブの状態へ切り替えたら古い履歴で巻き戻さない
     treeAnchorId = S.selectedNodeId;
+    loadCollapsed(work());
+    if(S.currentNodeId) expandAncestors(work(), S.currentNodeId);
     applyAppearance(); applyPanes();
     setMode(S.mode || "novel", { silent:true });
     renderTree(); renderEditor(true); renderOutline(); renderChoices();
@@ -5054,6 +5096,8 @@ function initEditLock(){
   }
 }
 function init(){
+  loadCollapsed(work()); // 保存済みの折りたたみ状態を復元
+  if(S.currentNodeId) expandAncestors(work(), S.currentNodeId); // 表示用のみ
   document.querySelectorAll("[data-editonly]").forEach(el => el.classList.add("editOnly"));
   applyAppearance(); applyPanes(); initTreeDnD();
   setMode(S.mode || "novel", { silent:true });
