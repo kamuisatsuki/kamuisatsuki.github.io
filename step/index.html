@@ -446,7 +446,7 @@ padding-bottom:env(safe-area-inset-bottom);background:var(--bg2);border-top:1px 
 #mobileNav button.on{color:var(--accent);font-weight:800}
 body.showSettings #settings{grid-template-columns:1fr;grid-template-rows:auto 1fr;top:auto;left:0;right:0;width:auto;height:54dvh;bottom:calc(56px + env(safe-area-inset-bottom));border-left:0;border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.28)}
 #setCats{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px}
-#setCats button{width:auto;flex:none}
+#setCats button{width:auto;flex:none;white-space:nowrap}
 #gutter{width:38px}
 .seg button{padding:6px 9px}
 #toggleTreePane,#toggleRightPane{display:none}
@@ -529,7 +529,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.5'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.6'});</script>
 </head>
 <body>
 <header>
@@ -3410,7 +3410,7 @@ const COMMANDS = [
   { label:"アウトラインを開く", sub:"章／話／シーン／選択肢", run:() => { switchTab("outline"); document.body.classList.add("mPanel"); } },
   { label:"読む／書く切り替え", sub:"メモ表示・縦書きは読む画面で", run:() => toggleRead() },
   { label:"本文をコピー（メモ除外）", sub:"投稿用", run:() => copyBody() },
-  { label:"設定を開く", sub:"アピアランス・保存先・辞書・出力・バックアップ", run:() => openSettings("appearance") },
+  { label:"設定を開く", sub:"アピアランス・保存先・辞書・インポート・エクスポート・バックアップ", run:() => openSettings("appearance") },
   { label:"保存先を選ぶ（一時ファイル）", sub:"Chrome系のみ", run:() => openSettings("save") },
   { label:"保存（Ctrl+S）プロジェクトファイル .stpf", sub:"保存先フォルダへ上書き／未選択ならダウンロード", run:() => saveProject() },
   { label:"作品ZIPを書き出す", sub:"txt＋メタ情報", run:() => openSettings("output") },
@@ -3526,7 +3526,7 @@ function applyAppearance(){
 /* ================= 設定 ================= */
 const SET_CATS = [
   ["appearance","アピアランス"],["save","保存先"],["dict","メモテンプレート辞書"],
-  ["branch","分岐"],["output","出力"],["backup","バックアップ"],["shortcuts","ショートカット"]
+  ["branch","分岐"],["output","インポート・エクスポート"],["backup","バックアップ"],["shortcuts","ショートカット"]
 ];
 let setCat = "appearance";
 function cancelRebind(){
@@ -3618,7 +3618,7 @@ function renderSettings(){
          <button id="goProblems">問題パネルを開く</button>`) +
       setItem("分岐フローチャートの表示方式", "本線はツリー順の縦型フローチャートで、章ラベルと区切り線を表示します。次シーン以外への選択肢は右側の参照カードとして出し、合流・後方ジャンプ・飛び先なしもそのまま見せます。ノードを選ぶとプレビュー、ダブルクリック／Enterでシーンを開きます。", "");
   } else if(setCat === "output"){
-    html = `<h2>出力</h2>` +
+    html = `<h2>インポート・エクスポート</h2>` +
       setItem("プロジェクトファイル書き出し",
         "1ファイルで書き出して読み込めば編集の続きができる形です。作品構造・本文・設定・メモテンプレート辞書・フラグ／分岐定義・投稿状態を含みます。拡張子は .stpf で、Ctrl+Sの保存と同等です。保存先フォルダが選択済みならそこへ上書きし、未選択・対象外環境ではダウンロードになります。自動保存の一時ファイルとは別物です。",
         `<div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -3638,7 +3638,7 @@ function renderSettings(){
          </div>
          <p class="small muted">最終書き出し: ${w.lastExport ? fmtDate(w.lastExport) : "未書き出し"}（一時ファイルだけでは保存先削除や端末故障で失われるため、明示的な書き出しを用意します）</p>`) +
       setItem("ZIP読み込み",
-        "カクヨムのバックアップZIP（about.txt＋episode_連番.txt。章割り・投稿状態を復元。予約済みの話はZIP内で下書き表記のため判別できず下書きになります）と、STEPで書き出した作品ZIP（meta.jsonの終了フラグ・選択肢・フラグ含む）を、新しい作品として追加します。今の作品は壊しません。メモを除去して書き出したZIPからはメモは戻りません。",
+        "カクヨムのバックアップZIP（about.txt＋episode_連番.txt。大見出し・小見出しの階層と投稿状態を復元。予約済みの話はZIP内で下書き表記のため判別できず下書きになります）と、STEPで書き出した作品ZIP（meta.jsonの終了フラグ・選択肢・フラグ含む）を、新しい作品として追加します。今の作品は壊しません。メモを除去して書き出したZIPからはメモは戻りません。",
         `<button id="impZip" class="editOnly">ZIPを読み込む</button>`) +
       setItem("エンジン向け成型について",
         "主要ノベルエンジンへそのまま入れて完成する形の成型は目指しません。本文の流し込みと演出メモ・分岐／フラグ定義の引き渡しまでが本エディタの範囲で、スクリプトを組む作業はVS Code側です。", "");
@@ -4268,6 +4268,8 @@ function zipBodySection(text){ // 【本文】は末尾の節として、以降�
   return text.slice(m.index + m[0].length).replace(/\n+$/, "");
 }
 /* カクヨムZIP（about.txt＋episode_連番.txt）。章割り・投稿状態を復元する。
+   目次はインデントで階層を表す（行頭「§」=大見出し、「  §」=小見出し、「    n.」=話）。
+   大見出しを親フォルダ、小見出しをその子フォルダにして、話をその下へ入れる。
    予約済みの話はZIP内で「下書き」表記・公開日時なしのため判別できない。 */
 function parseKakuyomuZip(entries, zipName){
   const aboutEntry = zipPick(entries, "about.txt");
@@ -4282,26 +4284,59 @@ function parseKakuyomuZip(entries, zipName){
     if(seenNum.has(x.num)) throw new Error("episode_" + x.num + ".txt が複数あります");
     seenNum.add(x.num);
   });
-  const about = aboutEntry.text;
+  const about = aboutEntry.text.replace(/\r\n?/g, "\n"); // 展開側でも正規化済みだが念のため
   const workTitle = zipSection(about, "タイトル").split("\n")[0].trim() ||
     String(zipName || "").replace(/\.zip$/i, "") || "取り込んだ作品";
-  const chapterOf = {};
-  let chapter = "本文";
-  zipSection(about, "目次").split("\n").forEach(line => {
-    const cm = line.match(/^\s*§\s*(.+)$/);
-    const em = line.match(/^\s*(\d+)\.\s/);
-    if(cm) chapter = cm[1].trim();
-    else if(em) chapterOf[parseInt(em[1], 10)] = chapter;
+  // 目次の見出しをインデントの深さで積む。話ごとに、その時点の見出しの並び
+  // （大見出し→小見出し）を控える。大見出しだけ／小見出しだけ／見出しなしでも
+  // 同じ積み方で扱える（見出しがなければ空の並びになる）。
+  const pathOf = {};
+  const tocEvents = []; // 目次の並びそのまま（話のない見出しも落とさないため）
+  const headingStack = []; // { indent, title }
+  zipSection(about, "目次").split("\n").forEach(rawLine => {
+    const line = rawLine.replace(/\r$/, "");
+    const cm = line.match(/^([ \t]*)§[ \t]*(.+)$/);
+    const em = line.match(/^[ \t]*(\d+)\.[ \t]/);
+    if(cm){
+      const indent = cm[1].replace(/\t/g, "  ").length;
+      while(headingStack.length && headingStack[headingStack.length - 1].indent >= indent)
+        headingStack.pop();
+      const heading = { indent, title:cm[2].trim() };
+      headingStack.push(heading);
+      tocEvents.push({ heading, path:headingStack.slice() });
+    } else if(em){
+      const num = parseInt(em[1], 10);
+      pathOf[num] = headingStack.slice();
+      tocEvents.push({ num, path:headingStack.slice() });
+    }
   });
   const nodes = [];
-  let curChapter = null, draftCount = 0;
-  epEntries.forEach((x, idx) => {
-    const t = x.entry.text;
-    const chName = chapterOf[x.num] || chapterOf[idx + 1] || "本文";
-    if(!curChapter || curChapter.title !== chName){
-      curChapter = { id:uid(), type:"chapter", parentId:null, title:chName,
-        body:"", postStatus:"下書き", end:false, updated:nowISO() };
-      nodes.push(curChapter);
+  const folderOf = new Map(); // 見出しオブジェクト → フォルダノード（同名の章も別々に保つ）
+  let plainChapter = null, draftCount = 0;
+  const ensureFolder = path => {
+    let parentId = null, folder = null;
+    path.forEach(h => {
+      folder = folderOf.get(h);
+      if(!folder){
+        folder = { id:uid(), type:"chapter", parentId, title:h.title,
+          body:"", postStatus:"下書き", end:false, updated:nowISO() };
+        folderOf.set(h, folder);
+        nodes.push(folder);
+      }
+      parentId = folder.id;
+    });
+    return folder;
+  };
+  const addEpisode = (x, path) => {
+    const t = x.entry.text.replace(/\r\n?/g, "\n");
+    let curChapter = ensureFolder(path);
+    if(!curChapter){ // 見出しのない話は従来通り「本文」フォルダへ
+      if(!plainChapter){
+        plainChapter = { id:uid(), type:"chapter", parentId:null, title:"本文",
+          body:"", postStatus:"下書き", end:false, updated:nowISO() };
+        nodes.push(plainChapter);
+      }
+      curChapter = plainChapter;
     }
     const statusRaw = zipSection(t, "公開状態").trim();
     const pubDate = zipSection(t, "公開日時").trim();
@@ -4316,11 +4351,22 @@ function parseKakuyomuZip(entries, zipName){
     nodes.push({ id:uid(), type:"episode", parentId:curChapter.id,
       title: zipSection(t, "タイトル").split("\n")[0].trim() || zipBaseName(x.entry.name),
       body: zipBodySection(t), postStatus, end:false, updated:nowISO() });
+  };
+  // 目次の並び通りに見出しと話を置く。目次にない話ファイルは末尾へ足す。
+  const entryByNum = new Map(epEntries.map(x => [x.num, x]));
+  const placed = new Set();
+  tocEvents.forEach(ev => {
+    if(ev.heading){ ensureFolder(ev.path); return; }
+    const x = entryByNum.get(ev.num);
+    if(x && !placed.has(x.num)){ placed.add(x.num); addEpisode(x, ev.path); }
+  });
+  epEntries.forEach((x, idx) => {
+    if(!placed.has(x.num)) addEpisode(x, pathOf[x.num] || pathOf[idx + 1] || []);
   });
   const chapters = nodes.filter(n => n.type === "chapter").length;
   return {
     source:"カクヨムZIP",
-    summary: chapters + "章・" + epEntries.length + "話",
+    summary: "見出し" + chapters + "件・" + epEntries.length + "話",
     note: draftCount ? "予約済みの話はZIP内で判別できないため、下書き" + draftCount + "話として取り込んでいます" : "",
     work:{ id:uid(), title:workTitle, kind:"novel", mode:"novel", status:"連載中",
       updated:nowISO(), lastExport:null, lastNodeId:null, flags:[], choices:[], nodes }
@@ -4685,7 +4731,7 @@ function init(){
   $("menuExpProject").addEventListener("click", () => { closeExportMenu(); exportProject(); });
   $("menuExpZip").addEventListener("click", () => {
     closeExportMenu();
-    const sel = $("zipMemoMode"); // 設定＞出力で選んだメモの扱いがあれば引き継ぐ
+    const sel = $("zipMemoMode"); // 設定＞インポート・エクスポートで選んだメモの扱いがあれば引き継ぐ
     exportZip(sel ? sel.value : "keep");
   });
   $("menuImpProject").addEventListener("click", () => { closeExportMenu(); if(canEdit()) $("importFile").click(); });
