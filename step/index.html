@@ -119,6 +119,25 @@ aside{background:var(--panel)}
 #rightPane{border-left:1px solid var(--border)}
 .paneHead{padding:10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
 .paneHead .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+/* 作品切り替え（ツリー上部の作品名タップ→作品名リスト） */
+.workSwitchWrap{position:relative;flex:1;min-width:0}
+#btnWorkSwitch{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:6px 8px;
+background:transparent;border-color:transparent;text-align:left;font-size:14px;font-weight:700}
+#btnWorkSwitch:hover{background:var(--bg3)}
+#workTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#btnWorkSwitch .chev{color:var(--muted);flex:none;font-size:12px}
+#workMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:60;width:100%;
+max-height:60dvh;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:none}
+#workMenu.open{display:block}
+#workMenu button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;text-align:left;
+background:transparent;border-color:transparent;padding:10px;border-radius:8px;font-size:14px}
+#workMenu button:hover{background:var(--bg3)}
+#workMenu button.current{background:var(--sel);font-weight:700}
+#workMenu .wkCheck{flex:none;width:18px;text-align:center;color:var(--accent)}
+#workMenu .wkName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workMenu .wkNew{border-top:1px solid var(--border);border-radius:0 0 8px 8px;margin-top:4px;color:var(--accent);font-weight:700}
+#workMenu .wkKind{flex:none}
 .paneBody{flex:1;overflow:auto;padding:8px}
 h2{font-size:14px;margin:0;overflow-wrap:anywhere} h3{font-size:13px;margin:14px 0 6px}
 
@@ -523,7 +542,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-21.6'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.1'});</script>
 </head>
 <body>
 <header>
@@ -554,7 +573,12 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <!-- ツリー -->
 <aside id="treePane">
 <div class="paneHead">
-<div class="row"><h2 id="workTitle"></h2><span id="workKind" class="badge"></span></div>
+<div class="row">
+<span class="workSwitchWrap">
+<button id="btnWorkSwitch" aria-haspopup="menu" aria-expanded="false" title="作品を切り替える"><span id="workTitle"></span><span id="workKind" class="badge"></span><span class="chev">▾</span></button>
+<span id="workMenu" role="menu" aria-label="作品切り替え"></span>
+</span>
+</div>
 <input type="search" id="treeFilter" placeholder="ツリーを絞り込み">
 <div class="row">
 <button class="small" id="addChapter" data-editonly="1">＋章</button>
@@ -1108,6 +1132,9 @@ function normalizeState(st){
         return { id, sceneId: str(c.sceneId), text: str(c.text),
           cond: str(c.cond), effect: str(c.effect), targetId: str(c.targetId) };
       });
+    // 開いていた話（作品ごとに保持）。存在しない・章を指していたら無効化
+    w.lastNodeId = (typeof w.lastNodeId === "string" &&
+      w.nodes.some(n => n.id === w.lastNodeId && n.type !== "chapter")) ? w.lastNodeId : null;
     return w;
   });
   if(!st.works.length) throw new Error("作品データがありません");
@@ -1880,6 +1907,7 @@ function selectNode(id, cursorPos, opts){
   if(!n || n.type === "chapter") return;
   opts = opts || {};
   S.currentNodeId = id;
+  w.lastNodeId = id; // 作品を切り替えて戻ったとき開いていた話へ戻る
   if(opts.keepTreeSelection){
     // 複数選択を保ったまま開く（主選択だけこのシーンへ）
     const ids = treeSelectionIds().slice();
@@ -2264,12 +2292,63 @@ function renderDashboard(){
     el.addEventListener("click", () => deleteWork(el.dataset.delWork)));
   renderCalendar();
 }
+/* ===== 作品切り替えリスト（ツリー上部の作品名タップ） ===== */
+let workMenuNewMode = false; // 「＋新しい作品を作る」→種別選択の2段目
+function renderWorkMenu(){
+  const menu = $("workMenu");
+  if(workMenuNewMode){
+    menu.innerHTML = `
+      <button role="menuitem" data-new-work="novel"><span class="wkCheck">＋</span><span class="wkName">新しい小説</span></button>
+      <button role="menuitem" data-new-work="game"><span class="wkCheck">＋</span><span class="wkName">新しいゲームシナリオ</span></button>
+      <button role="menuitem" data-work-menu-back="1"><span class="wkCheck">←</span><span class="wkName">作品リストへ戻る</span></button>`;
+  } else {
+    menu.innerHTML = S.works.map(x => `
+      <button role="menuitem" data-switch-work="${esc(x.id)}" class="${x.id === S.currentWorkId ? "current" : ""}" ${x.id === S.currentWorkId ? 'aria-current="true"' : ""}>
+        <span class="wkCheck">${x.id === S.currentWorkId ? "✓" : ""}</span>
+        <span class="wkName">${esc(x.title)}</span>
+        <span class="badge wkKind">${x.kind === "game" ? "ゲーム" : "小説"}</span>
+      </button>`).join("") + `
+      <button role="menuitem" class="wkNew" data-work-menu-new="1"><span class="wkCheck">＋</span><span class="wkName">新しい作品を作る</span></button>`;
+  }
+  menu.querySelectorAll("[data-switch-work]").forEach(el =>
+    el.addEventListener("click", () => {
+      closeWorkMenu();
+      if(el.dataset.switchWork !== S.currentWorkId) openWork(el.dataset.switchWork); // 閲覧移動なので読み取り専用でも可
+    }));
+  menu.querySelectorAll("[data-new-work]").forEach(el =>
+    el.addEventListener("click", () => {
+      if(!canEdit()) return; // 新規作成は編集ガード
+      closeWorkMenu();
+      createWork(el.dataset.newWork);
+    }));
+  const nb = menu.querySelector("[data-work-menu-new]");
+  if(nb) nb.addEventListener("click", () => { workMenuNewMode = true; renderWorkMenu(); });
+  const bb = menu.querySelector("[data-work-menu-back]");
+  if(bb) bb.addEventListener("click", () => { workMenuNewMode = false; renderWorkMenu(); });
+}
+function closeWorkMenu(){
+  const m = $("workMenu"); if(m) m.classList.remove("open");
+  const b = $("btnWorkSwitch"); if(b) b.setAttribute("aria-expanded", "false");
+  workMenuNewMode = false;
+}
+function toggleWorkMenu(){
+  const m = $("workMenu");
+  const open = !m.classList.contains("open");
+  if(open){ closeExportMenu(); workMenuNewMode = false; renderWorkMenu(); }
+  m.classList.toggle("open", open);
+  $("btnWorkSwitch").setAttribute("aria-expanded", String(open));
+}
 function openWork(id){
+  const prev = work();
+  if(prev && prev.id !== id && S.currentNodeId) prev.lastNodeId = S.currentNodeId;
   S.currentWorkId = id;
   const w = work();
   const eps = w.nodes.filter(n => n.type !== "chapter");
   const latest = eps.slice().sort((a,b) => (b.updated||"").localeCompare(a.updated||""))[0];
-  S.currentNodeId = latest ? latest.id : null;
+  // 開いていた話があればそこへ。なければ最新の話
+  S.currentNodeId = (w.lastNodeId && eps.some(n => n.id === w.lastNodeId))
+    ? w.lastNodeId : (latest ? latest.id : null);
+  w.lastNodeId = S.currentNodeId;
   setTreeSelection(S.currentNodeId ? [S.currentNodeId] : [], S.currentNodeId);
   treeAnchorId = S.currentNodeId;
   setTreeSelectMode(false);
@@ -2283,7 +2362,7 @@ function createWork(kind){
   const w = {
     id: uid(), title: kind === "game" ? "新しいゲームシナリオ" : "新しい小説",
     kind, mode: kind, status: kind === "game" ? "制作中" : "連載中",
-    updated: nowISO(), lastExport: null, flags: [], choices: [],
+    updated: nowISO(), lastExport: null, lastNodeId: null, flags: [], choices: [],
     nodes: [
       { id: uid(), type:"chapter", parentId:null, title:"第一章", body:"", postStatus:"下書き", updated:nowISO() }
     ]
@@ -3259,6 +3338,7 @@ function closeExportMenu(){
 }
 function openPalette(){
   closeExportMenu();
+  closeWorkMenu();
   $("paletteOverlay").classList.add("open");
   $("paletteInput").value = ""; paletteSel = 0; renderPalette();
   setTimeout(() => $("paletteInput").focus(), 30);
@@ -4151,7 +4231,9 @@ function init(){
   });
   document.addEventListener("click", e => {
     if(!e.target.closest(".exportWrap")) closeExportMenu();
+    if(!e.target.closest(".workSwitchWrap")) closeWorkMenu();
   });
+  $("btnWorkSwitch").addEventListener("click", e => { e.stopPropagation(); toggleWorkMenu(); });
   $("menuExpProject").addEventListener("click", () => { closeExportMenu(); exportProject(); });
   $("menuExpZip").addEventListener("click", () => {
     closeExportMenu();
@@ -4342,7 +4424,8 @@ function init(){
       const hadOverlay = document.querySelector(".overlay.open") ||
         document.body.classList.contains("showDash") ||
         document.body.classList.contains("showSettings") ||
-        document.body.classList.contains("showBranchWide");
+        document.body.classList.contains("showBranchWide") ||
+        $("workMenu").classList.contains("open");
       document.querySelectorAll(".overlay.open").forEach(o => {
         if(o.id !== "brokenOverlay") o.classList.remove("open"); // 退避ダイアログはEscで閉じない
       });
@@ -4350,6 +4433,7 @@ function init(){
       closeSettings();
       document.body.classList.remove("showBranchWide");
       closeExportMenu();
+      closeWorkMenu();
       if(!hadOverlay && (treeSelectMode || treeSelectionIds().length > 1))
         clearTreeSelection();
       return;
