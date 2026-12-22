@@ -11,19 +11,35 @@
 <meta property="og:url" content="https://kamuisatsuki.github.io/sage/">
 <!-- ===== 計測タグ（テスト版のみ。製品版ではこのブロックごと削除） =====
   GA4測定ID: G-RQ47FWE73G
-  送るもの: ページ表示、ボタン名（button_click / button_name）
+  送るもの: ページ表示、ボタンの日本語名（button_click / button_name）
   送らないもの: 写真・文章の内容
   カスタムディメンション button_name の登録が必要
 ============================================================ -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-22.1';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-22.2';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
+const GA_BUTTON_LABELS={"helpBtn": "使い方", "darkBtn": "ダークモード切替", "noteNew": "記事：新規", "noteDuplicate": "記事：複製", "noteDelete": "記事：削除", "notesBackup": "記事：全下書きをファイルに保存", "notesRestore": "記事：全下書き読込", "noteCopy": "記事：本文コピー", "noteMdDownload": "記事：.mdダウンロード", "noteMdBtn": "記事：.md書き出し", "openImgEditor": "記事：画像エディタで作る", "noteImgBtn": "記事：サイズ最適化して添付", "noteImgRemove": "記事：画像を外す", "noteUndoBtn": "記事：アンドゥ", "noteRedoBtn": "記事：リドゥ", "noteFindBtn": "記事：検索", "noteReplaceBtn": "記事：置換", "noteReplaceAllBtn": "記事：すべて置換", "noteNew2": "記事一覧：新規", "ieClose": "画像：下書きへ戻る", "ieTplBtn": "画像：新規作成", "ieLayersBtn": "画像：レイヤー", "ieUndo": "画像：アンドゥ", "ieRedo": "画像：リドゥ", "ieSaveProject": "画像：作業ファイルを保存", "ieLoadProject": "画像：作業ファイル読込", "ieRestorePrev": "画像：前回の作業を復元", "ieBrokenExport": "画像：壊れたデータを書き出す", "ieBrokenDelete": "画像：退避を削除", "ieExport": "画像：画像を書き出して添付", "ieExportPdf": "画像：簡易PDF", "ieExportPsd": "画像：簡易PSD", "ieMCopy": "画像（下部バー）：コピー", "ieMCut": "画像（下部バー）：カット", "ieMPaste": "画像（下部バー）：ペースト", "ieMDup": "画像（下部バー）：複製", "ieMDel": "画像（下部バー）：削除", "ieCustomApply": "画像：サイズ適用", "ieZoomFit": "画像：全体表示", "ieZoomOut": "画像：縮小", "ieZoomIn": "画像：拡大", "ieZoom100": "画像：ビューのリセット", "ieToolSelect": "画像：選択ツール", "ieHand": "画像：手のひらツール", "ieShortcuts": "画像：ショートカット一覧", "ieAddImg": "画像：画像を追加", "ieReplaceImg": "画像：写真を差し替え", "ieAddText": "画像：文字を追加", "ieAddShape": "画像：図形を追加", "ieSwapFillStroke": "画像：塗りと縁取りを入れ替え", "ieShadowXReset": "影：横ずれリセット", "ieShadowYReset": "影：縦ずれリセット", "ieTextureImgBtn": "質感：画像を選ぶ", "ieFontBtn": "文字：フォントを選ぶ", "ieScaleXReset": "文字：横比率リセット", "ieScaleYReset": "文字：縦比率リセット", "ieAngleReset": "変形：角度リセット", "ieRatioLock": "変形：縦横比を固定", "ieFront": "配置：前面へ", "ieBack": "配置：背面へ", "ieDuplicate": "配置：複製", "ieCopy": "配置：コピー", "iePaste": "配置：ペースト", "ieCrop": "画像：トリミング", "ieKey": "画像：背景切り抜き", "ieGroup": "配置：グループ化", "ieUngroup": "配置：グループ解除", "ieMask": "配置：マスク作成", "ieUnmask": "配置：マスク解除", "ieDelete": "配置：削除", "ieCropReset": "トリミング：全体に戻す", "ieCropCancel": "トリミング：キャンセル", "ieCropApply": "トリミング：適用", "ieKeyAuto": "背景切り抜き：背景色を拾い直す", "ieKeyGreen": "背景切り抜き：グリーンバック", "ieKeyBlue": "背景切り抜き：ブルーバック", "ieKeySeedMode": "背景切り抜き：残った背景を指定", "ieKeyRemove": "背景切り抜き：切り抜き解除", "ieKeyCancel": "背景切り抜き：キャンセル", "ieKeyApply": "背景切り抜き：適用", "ieTplCancel": "テンプレート：キャンセル", "ieLayersClose": "レイヤー：閉じる"};
+const GA_COLOR_LABELS={"ieBg": "背景色", "ieBg2": "背景色2", "ieShapeColor": "図形の塗り", "ieShapeColor2": "図形の塗り2", "ieStrokeColor": "図形の縁取り", "ieFrameInnerColor": "フレーム内側", "ieShadowColor": "影", "ieFontColor": "文字色", "ieFontColor2": "文字色2", "ieOutlineColor": "文字の縁取り", "ieOutlineColor2": "文字の縁取り2", "ieStrokeColor2": "図形の縁取り2", "ieKeyColor": "切り抜く背景色", "ieTextureColor": "質感", "iePhotoBorderColor": "写真フチ"};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
-  const name=b.id||b.dataset.ga||b.getAttribute('aria-label')||(b.dataset.align?'align:'+b.dataset.align:'')||(b.dataset.distribute?'distribute:'+b.dataset.distribute:'')||(b.dataset.tpl?'template:'+b.dataset.tpl:'')||(b.dataset.mode?'colorMode:'+b.dataset.mode:'')||(b.classList.contains('cpSw')?'colorSwatch':''); if(!name)return;
+  let name=GA_BUTTON_LABELS[b.id]||'';
+  if(!name&&b.dataset.ga&&b.dataset.ga.startsWith('color:'))name='色を選ぶ：'+(GA_COLOR_LABELS[b.dataset.ga.slice(6)]||b.dataset.ga.slice(6));
+  if(!name&&b.classList.contains('noteDup'))name='記事一覧：複製';
+  if(!name&&b.classList.contains('noteDel'))name='記事一覧：削除';
+  if(!name&&b.closest('#ieLayerList'))name='レイヤー一覧：'+(b.getAttribute('aria-label')||b.textContent.trim());
+  if(!name&&b.closest('#ieFontPanel'))name='文字：フォント選択';
+  if(!name&&b.dataset.tpl)name='テンプレート：'+({chara:'キャラ紹介',news:'お知らせ',work:'作品紹介',blank:'白紙'}[b.dataset.tpl]||b.dataset.tpl);
+  if(!name&&b.dataset.mode)name='色パネル：'+b.dataset.mode.toUpperCase();
+  if(!name&&b.classList.contains('cpSw'))name='色パネル：スウォッチ';
+  if(!name&&b.classList.contains('cpWhite'))name='色パネル：白';
+  if(!name&&b.classList.contains('cpBlack'))name='色パネル：黒';
+  if(!name&&b.closest('dialog'))name=(b.closest('dialog').id==='helpDialog'?'使い方':'ショートカット一覧')+'：閉じる';
+  if(!name)name=b.getAttribute('aria-label')||'';
+  if(!name&&b.textContent.trim()&&b.textContent.trim().length<=20)name='右クリックメニュー：'+b.textContent.trim();
+  if(!name)return;
   gtag('event','button_click',{button_name:name});
 });
 </script>
