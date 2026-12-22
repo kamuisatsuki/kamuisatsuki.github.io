@@ -553,11 +553,11 @@ body.readOnlyTab .editOnly,body.bootBlocked .editOnly{opacity:.35;pointer-events
 body.readOnlyTab #flagList input,body.readOnlyTab #flagList select,
 body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.6}
 </style>
-<!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-22.18 -->
 </head>
 <body>
 <header>
+<!-- © 2026 Toriten Software Studio. All rights reserved. -->
+<!-- STEP v2026-12-22.19 -->
 <div class="title"><svg class="titleLogo" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#66bb6a" stroke-width="5" stroke-linecap="round"><path d="M32 32 H68 M32 68 H68 M32 32 V68 M68 32 V68"/><path d="M32 32 L68 68 M68 32 L32 68"/></g><circle cx="32" cy="32" r="17" fill="#1b8a4b"/><circle cx="68" cy="32" r="17" fill="#66bb6a"/><circle cx="32" cy="68" r="17" fill="#66bb6a"/><circle cx="68" cy="68" r="17" fill="#1b8a4b"/><g fill="#fff"><circle cx="32" cy="32" r="4.5"/><circle cx="68" cy="32" r="4.5"/><circle cx="32" cy="68" r="4.5"/><circle cx="68" cy="68" r="4.5"/></g><rect x="42" y="42" width="16" height="16" rx="3" transform="rotate(45 50 50)" fill="#ffd166"/></svg>STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
 <div class="seg" role="group" aria-label="モード切り替え">
 <button id="modeNovel" data-editonly="1">小説用</button>
@@ -4647,6 +4647,15 @@ class DriveSync {
     try { await this._requestToken("none", true); return true; }
     catch(e){ return false; }
   }
+  // リロード後の復旧用: 前回接続していた（desiredフラグあり）場合だけ呼ぶ。
+  // prompt:"none" なので同意・ログイン画面は出ず、要る場合はエラーになる。
+  // トークン自体は保存していないので、ここで取り直すのが復旧の本体。
+  async restore(){
+    if(this.connected) return true;
+    this._autoRefresh = true; // 復旧できたら期限前の自動更新もそのまま効かせる
+    try { await this._requestToken("none", true); return true; }
+    catch(e){ return false; } // 失敗時は _onTokenError が needsReconnect 表示に落とす
+  }
   // タブ復帰時など: 期限切れ間近（5分以内）か、すでに切れていれば静かに再取得を試みる
   maybeRefresh(){
     if(!this._autoRefresh || !this._tokenClient || this._pending) return false;
@@ -4776,9 +4785,42 @@ function driveInit(){
     if(driveMeta.desired && driveUnsyncedCount() > 0) scheduleDriveSync();
     else renderSaveState();
   }});
-  // 前回接続していたら、勝手にポップアップは出さず「ログインして同期」表示から始める
+  // 前回接続していたら、まず「ログインして同期」表示から始め、
+  // 起動直後に画面を出さない形で接続復旧を試みる（driveTryRestore）。
+  // desired フラグだけを端末内に残し、トークン自体は保存しない。
+  // 接続解除で desired は消えるので、未接続ユーザーの起動時に通信はしない。
   if(driveMeta.desired) driveSync.state = "needsReconnect";
   renderSaveState();
+}
+let driveRestoreAttempted = false;
+// リロード後の自動復旧。desired フラグがある場合だけ、GISを読み込んで
+// prompt:"none" で静かにトークンを取り直す。成功したら未同期分も含めて同期し、
+// 失敗したらフラグは残したまま「ログインして同期する」表示にする。
+// 読み取り専用タブ・退避失敗中は試みない（編集タブを引き継いだら setReadOnly 側で再試行）。
+async function driveTryRestore(force){
+  if(!driveMeta.desired || readOnlyTab || bootPersistBlocked || !driveSync) return;
+  if(driveSync.connected || driveSync._pending) return;
+  if(driveRestoreAttempted && !force) return;
+  driveRestoreAttempted = true;
+  try {
+    await driveEnsureGis();
+  } catch(e){
+    // GIS自体を読み込めない（オフライン等）場合も未接続扱いにせず表示だけ落とす
+    if(driveMeta.desired && !driveSync.connected){
+      driveSync.state = "needsReconnect"; renderSaveState();
+    }
+    return;
+  }
+  // GIS読み込み中に解除・読み取り専用化していたら進めない
+  if(!driveMeta.desired || readOnlyTab || bootPersistBlocked) return;
+  const ok = await driveSync.restore();
+  if(ok && driveMeta.desired && !readOnlyTab && !bootPersistBlocked){
+    driveLastError = "";
+    renderSaveState();
+    driveSyncNow("restore"); // 未同期分の送信と、Drive側が新しい分の取り込み
+  } else {
+    renderSaveState(); // 失敗時は needsReconnect 表示のまま（フラグは残す）
+  }
 }
 function driveStateLabel(){
   if(!driveMeta.desired) return "未接続";
@@ -5835,6 +5877,8 @@ function setReadOnly(v){
   renderSaveState();
   renderTree(); renderFlags(); renderChoices();
   if(document.body.classList.contains("showSettings")) renderSettings();
+  // 編集タブを引き継いだら、Drive接続の自動復旧もここで試みる
+  if(!v && typeof driveTryRestore === "function") driveTryRestore();
 }
 async function loadStoredState(){
   if(dbMode === "idb" && db){
@@ -6266,10 +6310,12 @@ function init(){
   window.addEventListener("beforeunload", flushPersist);
   document.addEventListener("visibilitychange", () => {
     if(document.visibilityState === "hidden"){ flushPersist(); return; }
-    // タブ復帰時、Driveトークンが期限切れ間近なら静かに再取得を試みる
-    // （このセッションで接続済みの場合だけ。未接続時に勝手に通信はしない）
-    if(driveMeta.desired && !readOnlyTab && !bootPersistBlocked && driveSync)
-      driveSync.maybeRefresh();
+    // タブ復帰時、Driveトークンが期限切れ間近なら静かに再取得を試みる。
+    // desired フラグがある場合だけ（未接続時に勝手に通信はしない）。
+    // 起動時の復旧がGIS読み込み失敗等で終わっていた場合は、ここで再試行する。
+    if(driveMeta.desired && !readOnlyTab && !bootPersistBlocked && driveSync){
+      if(!driveSync.maybeRefresh() && !driveSync.connected) driveTryRestore(true);
+    }
   });
   // ブラウザ準拠テーマ: OS／ブラウザ側の配色変更へリアルタイム追従
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -6279,6 +6325,9 @@ function init(){
   // 複数タブ: Web Locksで編集タブを1つにし、他タブは読み取り専用にする
   driveInit();
   initEditLock();
+  // 前回Drive接続していたら、リロード後も自動で復旧を試みる。
+  // 編集ロック判定（読み取り専用かどうか）が落ち着いてから始める。
+  setTimeout(() => driveTryRestore(), 400);
   // 他タブの保存の反映。入力中（フォーカス中・IME変換中）の本文は上書きせず、
   // 再取り込みフラグを持ってフォーカスが外れたら取り込む。取り込み時は履歴をリセットする
   if(stateChannel){
