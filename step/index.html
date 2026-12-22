@@ -435,10 +435,11 @@ body.showSettings #settings{display:grid;grid-template-columns:236px minmax(0,1f
 .paletteItem:hover,.paletteItem.sel{background:var(--sel)}
 .paletteItem .sub{color:var(--muted);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #paletteInput,#memoSearch{flex:1;font-size:16px}
-#deleteWorkOverlay{align-items:center;padding:12px}
-#deleteWorkOverlay .sheet{max-width:440px}
-#deleteWorkOverlay .body p{line-height:1.7;margin:0 0 12px}
-#deleteWorkName{width:100%;font-size:16px;padding:9px 10px}
+#deleteWorkOverlay,#resetOverlay{align-items:center;padding:12px}
+#deleteWorkOverlay .sheet,#resetOverlay .sheet{max-width:440px}
+#deleteWorkOverlay .body p,#resetOverlay .body p{line-height:1.7;margin:0 0 12px}
+#deleteWorkName,#resetPhraseInput{width:100%;font-size:16px;padding:9px 10px}
+#resetPhrase{user-select:text;-webkit-user-select:text;cursor:text;background:var(--bg3);border:1px dashed var(--border);border-radius:8px;padding:10px 12px;font-size:18px;font-weight:700;letter-spacing:.04em;text-align:center;overflow-wrap:anywhere}
 button.dangerSolid{background:#b4232a;border-color:#b4232a;color:#fff;font-weight:700}
 button.dangerSolid:hover:not(:disabled){border-color:#d92d20;color:#fff}
 .formGrid{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}
@@ -553,7 +554,7 @@ body.readOnlyTab #flagList input,body.readOnlyTab #flagList select,
 body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.6}
 </style>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-22.15 -->
+<!-- STEP v2026-12-22.16 -->
 </head>
 <body>
 <header>
@@ -818,6 +819,25 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <div class="foot">
 <button id="deleteWorkCancel">キャンセル</button>
 <button id="deleteWorkConfirm" class="dangerSolid" disabled>削除</button>
+</div>
+</div>
+</div>
+
+<!-- サンプル初期化の確認（誤操作防止にランダム文言の入力を必須にする） -->
+<div class="overlay" id="resetOverlay">
+<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+<div class="head"><b id="resetTitle">サンプルデータを初期状態に戻す</b></div>
+<div class="body">
+<p id="resetLead"></p>
+<p>表示・ショートカットなどの設定と、メモテンプレートも初期状態に戻ります。この操作は取り消せません。</p>
+<p>Google Drive側のデータと接続設定、端末内の退避データ、保存先フォルダの一時ファイルや書き出し済みファイルは消えません。Driveに接続したまま初期化すると、次回同期でDrive側の作品が戻ったり、サンプル作品がアップロードされたりすることがあります。</p>
+<p>確認のため、次の文言を下の入力欄へ入力してください。</p>
+<p id="resetPhrase"></p>
+<input type="text" id="resetPhraseInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="確認のため表示された文言を入力">
+</div>
+<div class="foot">
+<button id="resetCancel">キャンセル</button>
+<button id="resetConfirm" class="dangerSolid" disabled>初期化する</button>
 </div>
 </div>
 </div>
@@ -2981,6 +3001,56 @@ function confirmDeleteWork(){
   persist();
   toast("作品を削除しました");
 }
+/* ================= サンプル初期化の確認 ================= */
+let pendingResetPhrase = "";
+const RESET_PHRASE_WORDS = ["あおぞら","ほしぞら","さくら","つきあかり","かぜ","うみ","もり","ゆき","あめあがり","ひだまり","よあけ","たそがれ","こもれび","しずく","はなびら","みなと"];
+function makeResetPhrase(){
+  const pick = () => RESET_PHRASE_WORDS[Math.floor(Math.random() * RESET_PHRASE_WORDS.length)];
+  let phrase = "";
+  do {
+    phrase = pick() + " " + pick() + " " + String(Math.floor(1000 + Math.random() * 9000));
+  } while(phrase === pendingResetPhrase);
+  return phrase;
+}
+function updateResetConfirm(){
+  $("resetConfirm").disabled =
+    !(pendingResetPhrase && $("resetPhraseInput").value === pendingResetPhrase);
+}
+function closeReset(){
+  pendingResetPhrase = "";
+  $("resetOverlay").classList.remove("open");
+  $("resetPhrase").textContent = "";
+  $("resetPhraseInput").value = "";
+  $("resetConfirm").disabled = true;
+}
+function openReset(){
+  if(!canEdit()) return;
+  const nodes = S.works.reduce((n,w) => n + w.nodes.length, 0);
+  $("resetLead").textContent =
+    "端末内の全作品（" + S.works.length + "作品・章／話／シーン" + nodes + "件）がサンプル作品に置き換わります。";
+  pendingResetPhrase = makeResetPhrase();
+  $("resetPhrase").textContent = pendingResetPhrase;
+  const input = $("resetPhraseInput");
+  input.value = "";
+  updateResetConfirm();
+  $("resetOverlay").classList.add("open");
+  setTimeout(() => input.focus(), 30);
+}
+function confirmReset(){
+  if(!pendingResetPhrase) return;
+  if(!canEdit()){ closeReset(); return; }
+  if($("resetPhraseInput").value !== pendingResetPhrase){
+    updateResetConfirm();
+    return;
+  }
+  closeReset();
+  try { localStorage.removeItem(LS_KEY); } catch(e){}
+  S = sampleState(); histResetAll(); loadCollapsed(work());
+  // 保存済みスナップショットとの差分で旧作品は削除される
+  applyAppearance(); applyPanes();
+  setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderSettings();
+  toast("初期状態に戻しました");
+}
 /* ================= フラグ・選択肢 ================= */
 function renderFlags(){
   const w = work();
@@ -4151,16 +4221,7 @@ function bindSettings(){
   bindDriveSettings();
   onEdit("pickDir","click",pickDirectory);
   onEdit("writeTemp","click",() => writeTempFile(true));
-  onEdit("resetMock","click",() => {
-    if(confirm("サンプルデータを初期状態に戻しますか？（すべての作品と設定が初期状態に戻り、現在の編集は消えます）")){
-      try { localStorage.removeItem(LS_KEY); } catch(e){}
-      S = sampleState(); histResetAll(); loadCollapsed(work());
-      // 保存済みスナップショットとの差分で旧作品は削除される
-      applyAppearance(); applyPanes();
-      setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderSettings();
-      toast("初期状態に戻しました");
-    }
-  });
+  onEdit("resetMock","click",openReset);
   onEdit("dictAdd","click",() => { closeSettings(); openMemo(); showMemoForm(); });
   const dict = $("dictList");
   if(dict){
@@ -6004,6 +6065,24 @@ function init(){
     e.preventDefault();
     els[(i + (e.shiftKey ? -1 : 1) + els.length) % els.length].focus();
   });
+  $("resetPhraseInput").addEventListener("input", updateResetConfirm);
+  $("resetPhraseInput").addEventListener("compositionend", updateResetConfirm);
+  $("resetPhraseInput").addEventListener("keydown", e => {
+    if(e.key !== "Enter" || e.isComposing || e.keyCode === 229) return; // IME変換確定のEnterでは初期化しない
+    e.preventDefault();
+    confirmReset();
+  });
+  $("resetCancel").addEventListener("click", closeReset);
+  $("resetConfirm").addEventListener("click", confirmReset);
+  $("resetOverlay").addEventListener("click", e => { if(e.target === e.currentTarget) closeReset(); });
+  $("resetOverlay").addEventListener("keydown", e => {
+    if(e.key !== "Tab") return;
+    const els = [$("resetPhraseInput"), $("resetCancel"), $("resetConfirm")]
+      .filter(el => !el.disabled);
+    const i = els.indexOf(document.activeElement);
+    e.preventDefault();
+    els[(i + (e.shiftKey ? -1 : 1) + els.length) % els.length].focus();
+  });
   document.querySelectorAll("#mobileNav button").forEach(b =>
     b.addEventListener("click", () => {
       closeBranchWide();
@@ -6033,6 +6112,7 @@ function init(){
         $("treeMenu").classList.contains("open");
       document.querySelectorAll(".overlay.open").forEach(o => {
         if(o.id === "deleteWorkOverlay") closeDeleteWork();
+        else if(o.id === "resetOverlay") closeReset();
         else if(o.id !== "brokenOverlay") o.classList.remove("open"); // 退避ダイアログはEscで閉じない
       });
           closeSettings();
