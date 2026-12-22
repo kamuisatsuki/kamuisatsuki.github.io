@@ -554,7 +554,7 @@ body.readOnlyTab #flagList input,body.readOnlyTab #flagList select,
 body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.6}
 </style>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-22.16 -->
+<!-- STEP v2026-12-22.17 -->
 </head>
 <body>
 <header>
@@ -4459,7 +4459,7 @@ async function writeTempFile(announce){
    同期単位は作品ごと: Drive「STEP」フォルダ／作品フォルダ／作品名.stpf。
    競合判定は前回同期時点のハッシュ（baseHash）基準。両側が変わっていたら
    上書きせず競合として表示し、どちらを残すか選ばせる。
-   トークン期限切れ・401は「再接続」表示に落とし、編集は止めない。
+   トークン期限切れ・401は「ログインして同期」表示に落とし、編集は止めない。
    同意ポップアップはユーザーが接続ボタンを押したときだけ出す。 */
 const DRIVE_CLIENT_ID = "107536365022-one25ckbu28oeb6en3ccuh5rcsss0e90.apps.googleusercontent.com"; // 公開情報（秘密鍵ではない）
 const DRIVE_LS_KEY = "step-drive-sync-v1";
@@ -4502,13 +4502,13 @@ function driveHumanError(e){
   const code = (e && (e.code || e.type)) || "";
   const msg = String((e && e.message) || e || "");
   if(code === "popup_closed" || /popup_closed|Popup window closed/i.test(msg))
-    return "Googleのログイン画面が閉じられたため、接続しませんでした。もう一度「Google Driveに接続」を押してください";
+    return "Googleのログイン画面が閉じられたため、接続しませんでした。もう一度「Google Driveに接続して同期する」を押してください";
   if(code === "popup_failed_to_open" || /popup_failed/i.test(msg))
     return "Googleのログイン画面を開けませんでした。ポップアップを許可して、もう一度試してください";
   if(code === "access_denied" || /access_denied/i.test(msg))
     return "Google側で許可されなかったため、接続しませんでした";
   if(code === "needsReconnect" || /401|期限切れ|認証切れ/.test(msg))
-    return "Google Driveとの接続が切れました。編集内容は端末内に残っています。「再接続」を押してください";
+    return "Googleのログイン期限が切れています。編集内容は端末内に残っています。「ログインして同期する」を押してください";
   if(/Identity Services|読み込めていません/.test(msg))
     return "Googleの接続用プログラムを読み込めませんでした。通信環境を確認して、もう一度試してください";
   if(/Failed to fetch|NetworkError|network/i.test(msg))
@@ -4683,7 +4683,7 @@ function driveInit(){
     renderSaveState();
     if(document.body.classList.contains("showSettings") && setCat === "save") renderSettings();
   }});
-  // 前回接続していたら、勝手にポップアップは出さず「再接続」表示から始める
+  // 前回接続していたら、勝手にポップアップは出さず「ログインして同期」表示から始める
   if(driveMeta.desired) driveSync.state = "needsReconnect";
   renderSaveState();
 }
@@ -4692,7 +4692,7 @@ function driveStateLabel(){
   if(driveBusy) return "同期中…";
   if(driveConflicts.size) return "競合が " + driveConflicts.size + " 件あります（下で選んでください）";
   if(driveSync && driveSync.connected) return "接続中";
-  return "再接続が必要です（編集内容は端末内に残っています）";
+  return "Googleのログイン期限が切れています。「ログインして同期する」を押すと、ログインし直して未同期の変更を同期します。編集内容は端末内に残っています。";
 }
 function driveUnsyncedCount(){
   if(!driveMeta.desired) return 0;
@@ -4707,7 +4707,7 @@ function driveHeaderNote(){
   if(!driveMeta.desired || readOnlyTab || bootPersistBlocked) return "";
   if(driveConflicts.size) return "Drive競合 " + driveConflicts.size + " 件（設定＞保存先で選択）";
   if(driveBusy) return "Drive同期中…";
-  if(!driveSync || !driveSync.connected) return "Drive再接続が必要（未同期 " + driveUnsyncedCount() + " 件）";
+  if(!driveSync || !driveSync.connected) return "Drive：ログインして同期（未同期 " + driveUnsyncedCount() + " 件）";
   const n = driveUnsyncedCount();
   if(n) return "Drive未同期 " + n + " 件";
   return ""; // 同期済みのときは通常の保存先表示に戻す
@@ -4731,7 +4731,7 @@ function driveSettingsHtml(){
   return setItem("Google Drive同期（任意）",
     "接続すると、Driveに専用フォルダ「STEP」を作り、作品ごとにフォルダを分けて .stpf 相当のデータを自動同期します。権限はSTEPが作成したファイルだけ（drive.file）で、Drive全体は見えません。未接続でも全機能使えます。接続を解除しても、Drive側のデータと端末内のデータはどちらも残ります（同期だけ止まります）。",
     `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-       <button class="primary" id="driveConnect">${connected ? "今すぐ同期" : (driveMeta.desired ? "Google Driveに再接続" : "Google Driveに接続")}</button>
+       <button class="primary" id="driveConnect">${connected ? "今すぐ同期" : (driveMeta.desired ? "ログインして同期する" : "Google Driveに接続して同期する")}</button>
        ${driveMeta.desired ? `<button id="driveDisconnect">接続を解除</button>` : ""}
        <span class="small muted" id="driveStatus">${esc(driveStateLabel())}</span>
      </div>
@@ -4798,7 +4798,7 @@ function driveNoteWorkDeleted(id){
 }
 function scheduleDriveSync(){
   if(!driveMeta.desired || readOnlyTab || bootPersistBlocked) return;
-  if(!driveSync || !driveSync.connected){ renderSaveState(); return; } // 再接続表示だけ更新
+  if(!driveSync || !driveSync.connected){ renderSaveState(); return; } // ログインして同期表示だけ更新
   clearTimeout(driveTimer);
   driveTimer = setTimeout(() => driveAutoUpload(), 4000); // 編集後は間引いて自動アップロード
 }
@@ -5007,7 +5007,7 @@ async function driveAutoUpload(){
 async function driveResolveConflict(workId, choice){
   const c = driveConflicts.get(workId);
   if(!c || readOnlyTab || bootPersistBlocked) return;
-  if(!driveSync || !driveSync.connected){ toast("先にGoogle Driveへ再接続してください", 6000); return; }
+  if(!driveSync || !driveSync.connected){ toast("先に「ログインして同期する」を押してください", 6000); return; }
   if(driveBusy){ toast("同期中です。終わってから選んでください"); return; }
   driveBusy = true; renderSaveState();
   try {
