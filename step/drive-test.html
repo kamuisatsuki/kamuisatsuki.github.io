@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive接続検証 | STEP</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  body { font-family: sans-serif; margin: 1rem; line-height: 1.6; max-width: 720px; }
+  input { width: 100%; padding: .5rem; box-sizing: border-box; font-size: 1rem; }
+  button { padding: .6rem 1rem; margin: .3rem .3rem .3rem 0; font-size: 1rem; }
+  #log { background: #111; color: #eee; padding: 1rem; white-space: pre-wrap; word-break: break-all; min-height: 200px; }
+  .ok { color: #7ee787; } .ng { color: #ff7b72; }
+  code { background: #eee; padding: 0 .3rem; }
+  #status { padding: .6rem 1rem; margin: .6rem 0; border-radius: 6px; background: #eee; }
+  #status.warn { background: #fff3cd; }
+  #status.ok { background: #d3f8db; }
+</style>
+</head>
+<body>
+<h1>Drive接続検証（STEP）</h1>
+<p>このページのオリジン（Google Cloudに登録する値）: <code id="origin"></code></p>
+<p>方針: Googleログイン＋同意のみ。権限は <code>drive.file</code> のみ（このアプリで作成・開いたファイルだけ）。接続後は専用フォルダを自動作成し、作品別フォルダの中でファイルの作成／更新／一覧／ダウンロードを試します。原稿には触りません。</p>
+<label>OAuthクライアントID（既定値を埋め込み済み。変更した場合はlocalStorageに保存されます）
+  <input id="clientId" placeholder="xxxx.apps.googleusercontent.com">
+</label>
+<div id="status">未接続</div>
+<div>
+  <button id="connect">1. Googleに接続</button>
+  <button id="run" disabled>2. 検証を実行</button>
+  <button id="cleanup" disabled>3. テストフォルダを削除</button>
+</div>
+<div id="log"></div>
+<script>
+'use strict';
+/* ============================================================
+   共用モジュール: DriveSync
+   SAGE / STEP 共通で切り出せる部分（認証・フォルダ・CRUD）。
+   アプリ固有のフォルダ名やファイル形式はここに書かない。
+   使い方:
+     const sync = new DriveSync({ clientId, onStateChange });
+     await sync.connect();               // ログイン＋同意（初回のみ画面が出る）
+     const root = await sync.ensureFolder('STEP');
+     const work = await sync.ensureFolder('作品名', root.id);
+     await sync.uploadText('a.stpf', text, work.id);
+   トークン期限切れ・401 のときは state が 'needsReconnect' になり、
+   onStateChange で UI に「再接続」を出せる。編集側は止めない前提。
+   ============================================================ */
+class DriveSync {
+  constructor({ clientId, onStateChange } = {}) {
+    this.clientId = clientId;
+    this.onStateChange = onStateChange || (() => {});
+    this.scope = 'https://www.googleapis.com/auth/drive.file';
+    this.apiBase = 'https://www.googleapis.com/drive/v3';
+    this.uploadBase = 'https://www.googleapis.com/upload/drive/v3';
+    this.token = null;
+    this.expiresAt = 0;
+    this.state = 'disconnected'; // disconnected | connected | needsReconnect
+    this._tokenClient = null;
+  }
+  _setState(state) { this.state = state; this.onStateChange(state); }
+  get connected() { return this.state === 'connected' && Date.now() < this.expiresAt; }
+
+  connect() {
+    return new Promise((resolve, reject) => {
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        reject(new Error('Google Identity Services が読み込めていません（通信環境を確認）'));
+        return;
+      }
+      if (!this._tokenClient) {
+        this._tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: this.clientId,
+          scope: this.scope,
+          callback: (resp) => {
+            if (resp.error) { this._setState('disconnected'); reject(new Error(resp.error)); return; }
+            this.token = resp.access_token;
+            // expires_in は秒。少し早めに期限切れ扱いにする
+            this.expiresAt = Date.now() + Math.max(0, (resp.expires_in || 3600) - 60) * 1000;
+            this._setState('connected');
+            resolve();
+          },
+          error_callback: (e) => { reject(new Error(JSON.stringify(e))); },
+        });
+      }
+      // 2回目以降は同意済みなら画面なしで再取得できることが多い
+      this._tokenClient.requestAccessToken(this.token ? { prompt: '' } : undefined);
+    });
+  }
+
+  async _fetch(url, opts = {}) {
+    if (!this.connected) {
+      this._setState('needsReconnect');
+      throw new Error('トークン期限切れ。再接続してください');
+    }
+    const res = await fetch(url, {
+      ...opts,
+      headers: { Authorization: 'Bearer ' + this.token, ...(opts.headers || {}) },
+    });
+    if (res.status === 401) {
+      this.token = null; this.expiresAt = 0;
+      this._setState('needsReconnect');
+      throw new Error('401 認証切れ。再接続してください');
+    }
+    const text = await res.text();
+    let body; try { body = JSON.parse(text); } catch { body = text; }
+    if (!res.ok) throw new Error(res.status + ' ' + text.slice(0, 300));
+    return body;
+  }
+
+  // 名前でフォルダを探し、なければ作る（drive.file では自アプリ作成分だけが見える）
+  async ensureFolder(name, parentId) {
+    const parent = parentId || 'root';
+    const q = [
+      "name = '" + name.replace(/'/g, "\\'") + "'",
+      "mimeType = 'application/vnd.google-apps.folder'",
+      "'" + parent + "' in parents",
+      'trashed = false',
+    ].join(' and ');
+    const found = await this._fetch(
+      this.apiBase + '/files?q=' + encodeURIComponent(q) + '&fields=files(id,name)&pageSize=10');
+    if (found.files && found.files.length) return found.files[0];
+    return this._fetch(this.apiBase + '/files?fields=id,name', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: [parent] }),
+    });
+  }
+
+  async list(parentId) {
+    const files = [];
+    let pageToken = '';
+    do {
+      const q = "'" + parentId + "' in parents and trashed = false";
+      const url = this.apiBase + '/files?q=' + encodeURIComponent(q)
+        + '&fields=nextPageToken,files(id,name,mimeType,modifiedTime,size)&pageSize=100'
+        + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+      const page = await this._fetch(url);
+      files.push(...(page.files || []));
+      pageToken = page.nextPageToken || '';
+    } while (pageToken);
+    return files;
+  }
+
+  async uploadText(name, content, parentId, mimeType) {
+    const boundary = '-------drive-sync-' + Date.now();
+    const body =
+      '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+      JSON.stringify({ name, parents: [parentId] }) +
+      '\r\n--' + boundary + '\r\nContent-Type: ' + (mimeType || 'text/plain') + '; charset=UTF-8\r\n\r\n' +
+      content + '\r\n--' + boundary + '--';
+    return this._fetch(this.uploadBase + '/files?uploadType=multipart&fields=id,name,modifiedTime', {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
+      body,
+    });
+  }
+
+  async updateText(fileId, content, mimeType) {
+    return this._fetch(this.uploadBase + '/files/' + fileId + '?uploadType=media&fields=id,name,modifiedTime', {
+      method: 'PATCH',
+      headers: { 'Content-Type': (mimeType || 'text/plain') + '; charset=UTF-8' },
+      body: content,
+    });
+  }
+
+  async downloadText(fileId) {
+    return this._fetch(this.apiBase + '/files/' + fileId + '?alt=media');
+  }
+
+  async copy(fileId, name, parentId) {
+    return this._fetch(this.apiBase + '/files/' + fileId + '/copy?fields=id,name', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, parents: [parentId] }),
+    });
+  }
+
+  async remove(fileId) {
+    return this._fetch(this.apiBase + '/files/' + fileId, { method: 'DELETE' });
+  }
+}
+
+/* ============================================================
+   STEP固有部分
+   専用フォルダ名・作品別フォルダ・ファイル形式（.stpf等）はここ。
+   SAGEではこの節だけ差し替える（例: フォルダ名 SAGE、.aged）。
+   ============================================================ */
+const STEP_ROOT_FOLDER = 'STEP';
+const logEl = document.getElementById('log');
+const statusEl = document.getElementById('status');
+document.getElementById('origin').textContent = location.origin;
+const idInput = document.getElementById('clientId');
+// クライアントIDは公開情報（秘密鍵ではない）なので既定値として埋め込む
+const DEFAULT_CLIENT_ID = '107536365022-one25ckbu28oeb6en3ccuh5rcsss0e90.apps.googleusercontent.com';
+idInput.value = localStorage.getItem('driveTestClientId') || DEFAULT_CLIENT_ID;
+
+let sync = null;
+let testRootId = null;
+
+function log(msg, cls) {
+  const span = document.createElement('div');
+  if (cls) span.className = cls;
+  span.textContent = msg;
+  logEl.appendChild(span);
+}
+function onStateChange(state) {
+  if (state === 'connected') {
+    statusEl.textContent = '接続中（トークンは約1時間有効）';
+    statusEl.className = 'ok';
+    document.getElementById('run').disabled = false;
+    document.getElementById('connect').textContent = '再接続';
+  } else if (state === 'needsReconnect') {
+    // 本番では編集を止めず、ここに「再接続」表示だけ出す
+    statusEl.textContent = '接続が切れました。編集内容は端末内に残ります。「再接続」を押してください';
+    statusEl.className = 'warn';
+    document.getElementById('connect').textContent = '再接続';
+  } else {
+    statusEl.textContent = '未接続';
+    statusEl.className = '';
+  }
+}
+
+document.getElementById('connect').onclick = async () => {
+  const clientId = idInput.value.trim();
+  if (!clientId) { log('クライアントIDを入力してね', 'ng'); return; }
+  localStorage.setItem('driveTestClientId', clientId);
+  if (!sync || sync.clientId !== clientId) sync = new DriveSync({ clientId, onStateChange });
+  try {
+    await sync.connect();
+    log('接続OK（ログイン＋同意のみ、drive.file）', 'ok');
+  } catch (e) {
+    log('接続失敗: ' + e.message, 'ng');
+  }
+};
+
+document.getElementById('run').onclick = async () => {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  try {
+    // 本番は ensureFolder(STEP_ROOT_FOLDER)。検証では後始末しやすいよう日時付き名にする
+    const root = await sync.ensureFolder(STEP_ROOT_FOLDER + '-drive-test-' + stamp);
+    testRootId = root.id;
+    log('OK 専用フォルダ自動作成: ' + root.name, 'ok');
+
+    const again = await sync.ensureFolder(STEP_ROOT_FOLDER + '-drive-test-' + stamp);
+    log('OK 既存フォルダ再利用（重複作成なし）: ' + (again.id === root.id), again.id === root.id ? 'ok' : 'ng');
+
+    const work = await sync.ensureFolder('テスト作品', root.id);
+    log('OK 作品別フォルダ作成: ' + work.name, 'ok');
+
+    const proj = await sync.uploadText('テスト作品.stpf', JSON.stringify({ version: 1, title: 'テスト作品' }), work.id, 'application/json');
+    log('OK プロジェクトファイル作成: ' + proj.name, 'ok');
+
+    const ep = await sync.uploadText('001_テスト.txt', '　これは検証用の本文です。\n', work.id);
+    log('OK 話ファイル作成: ' + ep.name, 'ok');
+
+    const list = await sync.list(work.id);
+    log('OK 一覧取得: ' + list.map(f => f.name).join(', '), 'ok');
+
+    const dl = await sync.downloadText(ep.id);
+    log('OK ダウンロード: ' + JSON.stringify(dl), 'ok');
+
+    await sync.updateText(ep.id, '　更新後の本文です。\n');
+    const dl2 = await sync.downloadText(ep.id);
+    log('OK 更新: ' + JSON.stringify(dl2), 'ok');
+
+    const bak = await sync.copy(ep.id, '001_テスト.bak1.txt', work.id);
+    log('OK バックアップコピー: ' + bak.name, 'ok');
+
+    log('検証完了。drive.file のみで想定操作が全部できました。', 'ok');
+    document.getElementById('cleanup').disabled = false;
+  } catch (e) {
+    log('NG ' + e.message, 'ng');
+  }
+};
+
+document.getElementById('cleanup').onclick = async () => {
+  if (!testRootId) return;
+  try {
+    await sync.remove(testRootId);
+    log('OK テストフォルダ削除', 'ok');
+    testRootId = null;
+    document.getElementById('cleanup').disabled = true;
+  } catch (e) {
+    log('NG 削除失敗: ' + e.message, 'ng');
+  }
+};
+</script>
+</body>
+</html>
