@@ -136,7 +136,9 @@ background:transparent;border-color:transparent;padding:10px;border-radius:8px;f
 #workMenu button.current{background:var(--sel);font-weight:700}
 #workMenu .wkCheck{flex:none;width:18px;text-align:center;color:var(--accent)}
 #workMenu .wkName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#workMenu .wkNew{border-top:1px solid var(--border);border-radius:0 0 8px 8px;margin-top:4px;color:var(--accent);font-weight:700}
+#workMenu .wkNew{border-top:1px solid var(--border);margin-top:4px;color:var(--accent);font-weight:700}
+#workMenu .wkDelete{color:var(--err)}
+#workMenu .wkDelete .wkCheck{color:var(--err)}
 #workMenu .wkKind{flex:none}
 .paneBody{flex:1;overflow:auto;padding:8px}
 h2{font-size:14px;margin:0;overflow-wrap:anywhere} h3{font-size:13px;margin:14px 0 6px}
@@ -385,21 +387,6 @@ background:var(--bg2);border-bottom:1px solid var(--border);
 .branchWidePreviewWrap .flowPreview{margin-top:0}
 .branchWidePreviewWrap .flowPreviewVisual{min-height:190px}
 
-/* ===== ダッシュボード ===== */
-#dashboard{position:fixed;inset:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h)) 0 0 0;background:var(--bg);overflow:auto;z-index:20;display:none;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
-body.showDash #dashboard{display:block}
-.dashGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;max-width:1100px;margin:0 auto}
-.workCard{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--panel);cursor:pointer}
-.workCard:hover{border-color:var(--accent)}
-.workCard h3{margin:0 0 6px;font-size:16px}
-.workCard .grid{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;color:var(--muted);margin-top:8px}
-.workCard .grid b{color:var(--text);font-weight:600}
-#continueCard{max-width:1100px;margin:0 auto 14px;border:1px solid var(--accent);border-radius:14px;padding:14px;background:var(--panel);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.cal{max-width:1100px;margin:14px auto 0;border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--panel)}
-.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
-.calGrid div{aspect-ratio:1.4;border:1px solid var(--border);border-radius:8px;padding:4px;font-size:11px;color:var(--muted)}
-.calGrid div.today{border-color:var(--accent);color:var(--text)}
-.calGrid div .hit{color:var(--accent2);display:block;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ===== 設定 ===== */
 #settings{position:fixed;top:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h));right:0;bottom:0;width:min(580px,94vw);background:var(--bg);z-index:25;display:none;border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.28)}
@@ -439,7 +426,6 @@ display:none;max-width:min(92vw,560px);text-align:center;box-shadow:0 8px 24px r
 @media (max-width:900px){
 header{gap:4px;padding:0 6px}
 header .title{display:none}
-#btnDash{display:none}
 header button{padding:5px 6px;font-size:12px}
 header .title span{display:none}
 #saveState{display:none}
@@ -450,7 +436,7 @@ header .title span{display:none}
 body.mTree #treePane,body.mPanel #rightPane{display:flex}
 body.mTree #center,body.mPanel #center{display:none}
 #mobileNav{
-display:grid;grid-template-columns:repeat(4,1fr);height:calc(56px + env(safe-area-inset-bottom));
+display:grid;grid-template-columns:repeat(3,1fr);height:calc(56px + env(safe-area-inset-bottom));
 padding-bottom:env(safe-area-inset-bottom);background:var(--bg2);border-top:1px solid var(--border);
 }
 #mobileNav button{border:0;border-radius:0;background:transparent;font-size:12px}
@@ -521,8 +507,6 @@ padding-bottom:calc(7px + env(safe-area-inset-bottom));font-size:11px;white-spac
 /* 他ペインのタップ領域 */
 .paneHead button,.tabs button{min-height:38px}
 .treeRow{padding:8px 6px}
-.dashGrid{grid-template-columns:1fr}
-#dashboard{padding:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 }
 @media (max-width:360px){
 header{gap:4px;padding-left:8px;padding-right:8px}
@@ -542,12 +526,11 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.1'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.2'});</script>
 </head>
 <body>
 <header>
 <div class="title">STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
-<button id="btnDash" title="ダッシュボード／作品一覧">作品一覧</button>
 <div class="seg" role="group" aria-label="モード切り替え">
 <button id="modeNovel" data-editonly="1">小説用</button>
 <button id="modeGame" data-editonly="1" aria-label="ゲームシナリオ用"><span class="modeFull">ゲームシナリオ用</span><span class="modeShort">ゲーム用</span></button>
@@ -693,23 +676,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <button data-mview="tree">ツリー</button>
 <button data-mview="edit" class="on">本文</button>
 <button data-mview="panel">パネル</button>
-<button data-mview="dash">作品一覧</button>
 </nav>
-
-<!-- ダッシュボード -->
-<div id="dashboard">
-<div id="continueCard"></div>
-<div style="max-width:1100px;margin:0 auto 12px;display:flex;gap:8px;flex-wrap:wrap">
-<button id="newNovelWork" data-editonly="1">＋新しい小説</button>
-<button id="newGameWork" data-editonly="1">＋新しいゲームシナリオ</button>
-</div>
-<div class="dashGrid" id="workCards"></div>
-<div class="cal">
-<h2 id="calTitle"></h2>
-<div class="calGrid" id="calGrid"></div>
-<p class="small muted">その日触った話／シーンの簡易カレンダー（実際に編集した記録のみ）。</p>
-</div>
-</div>
 
 <!-- 設定 -->
 <div id="settings">
@@ -921,8 +888,7 @@ function sampleState(){
             postStatus:"下書き", updated:ago(12) }
         ]
       }
-    ],
-    activity: {} // "YYYY-M-D" -> [タイトル,...]
+    ]
   };
 }
 
@@ -1153,14 +1119,7 @@ function normalizeState(st){
   if(st.selectedNodeId && !st.selectedNodeIds.includes(st.selectedNodeId))
     st.selectedNodeIds.push(st.selectedNodeId);
   if(!st.selectedNodeIds.length && st.currentNodeId) st.selectedNodeIds = [st.currentNodeId];
-  // 活動カレンダー
-  const act = {};
-  if(st.activity && typeof st.activity === "object" && !Array.isArray(st.activity)){
-    Object.entries(st.activity).forEach(([k, v]) => {
-      if(Array.isArray(v)) act[k] = v.filter(x => typeof x === "string");
-    });
-  }
-  st.activity = act;
+  delete st.activity; // 旧ダッシュボードのカレンダー用記録は使わない
   return st;
 }
 function migrateState(st){ return normalizeState(st); }
@@ -1374,16 +1333,6 @@ function stripMemos(body){
 }
 function charCount(body){ // メモ行と空白・改行を除く
   return [...stripMemos(body).replace(/[\s　]/g, "")].length;
-}
-function workCharCount(w){
-  return w.nodes.filter(n => n.type !== "chapter").reduce((a,n) => a + charCount(n.body), 0);
-}
-function touchActivity(title){
-  const d = new Date();
-  const k = d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
-  S.activity = S.activity || {};
-  S.activity[k] = S.activity[k] || [];
-  if(!S.activity[k].includes(title)) S.activity[k].push(title);
 }
 
 /* ================= ツリー ================= */
@@ -2253,45 +2202,7 @@ function renderOutline(){
     el.addEventListener("click", () => selectNode(el.dataset.go)));
 }
 
-/* ================= ダッシュボード ================= */
-function renderDashboard(){
-  const w = work(), n = curNode();
-  $("continueCard").innerHTML = `
-    <div style="flex:1;min-width:200px">
-      <div class="small muted">続きを書く</div>
-      <b style="font-size:16px">${esc(w.title)}</b> › ${n ? esc(n.title) : "—"}
-      <div class="small muted">モード: ${isGame() ? "ゲームシナリオ用" : "小説用"} ／ 最終更新 ${fmtDate(w.updated)}</div>
-    </div>
-    <button class="primary" id="btnContinue">続きを開く</button>`;
-  $("btnContinue").addEventListener("click", () => document.body.classList.remove("showDash"));
-  $("workCards").innerHTML = S.works.map(x => {
-    const eps = x.nodes.filter(v => v.type !== "chapter");
-    const latest = eps.slice().sort((a,b) => (b.updated||"").localeCompare(a.updated||""))[0];
-    return `<div class="workCard" data-work="${esc(x.id)}">
-      <h3>${esc(x.title)}</h3>
-      <span class="badge accent">${x.kind === "game" ? "ゲーム" : "小説"}</span>
-      <span class="badge">${esc(x.status)}</span>
-      ${x.id === S.currentWorkId ? `<span class="badge ok">編集中</span>` : ""}
-      <div class="grid">
-        <span>${x.kind === "game" ? "シーン数" : "話数"}</span><b>${eps.length}</b>
-        <span>文字数</span><b>${workCharCount(x).toLocaleString()}字（メモ除外）</b>
-        <span>最新</span><b>${latest ? esc(latest.title) : "—"}</b>
-        <span>更新</span><b>${fmtDate(x.updated)}</b>
-        <span>最終書き出し</span><b>${x.lastExport ? fmtDate(x.lastExport) : "未書き出し"}</b>
-      </div>
-      <div style="margin-top:10px;text-align:right">
-        <button class="small danger" data-del-work="${esc(x.id)}">作品を削除</button>
-      </div></div>`;
-  }).join("");
-  $("workCards").querySelectorAll("[data-work]").forEach(el =>
-    el.addEventListener("click", ev => {
-      if(ev.target.closest("[data-del-work]")) return;
-      openWork(el.dataset.work);
-    }));
-  $("workCards").querySelectorAll("[data-del-work]").forEach(el =>
-    el.addEventListener("click", () => deleteWork(el.dataset.delWork)));
-  renderCalendar();
-}
+/* ================= 作品切り替え ================= */
 /* ===== 作品切り替えリスト（ツリー上部の作品名タップ） ===== */
 let workMenuNewMode = false; // 「＋新しい作品を作る」→種別選択の2段目
 function renderWorkMenu(){
@@ -2308,7 +2219,8 @@ function renderWorkMenu(){
         <span class="wkName">${esc(x.title)}</span>
         <span class="badge wkKind">${x.kind === "game" ? "ゲーム" : "小説"}</span>
       </button>`).join("") + `
-      <button role="menuitem" class="wkNew" data-work-menu-new="1"><span class="wkCheck">＋</span><span class="wkName">新しい作品を作る</span></button>`;
+      <button role="menuitem" class="wkNew" data-work-menu-new="1"><span class="wkCheck">＋</span><span class="wkName">新しい作品を作る</span></button>
+      <button role="menuitem" class="wkDelete" data-delete-current-work="1"><span class="wkCheck">✕</span><span class="wkName">現在の作品を削除</span></button>`;
   }
   menu.querySelectorAll("[data-switch-work]").forEach(el =>
     el.addEventListener("click", () => {
@@ -2321,6 +2233,12 @@ function renderWorkMenu(){
       closeWorkMenu();
       createWork(el.dataset.newWork);
     }));
+  const db = menu.querySelector("[data-delete-current-work]");
+  if(db) db.addEventListener("click", () => {
+    if(!canEdit()) return; // 削除は編集ガード（確認は deleteWork 内）
+    closeWorkMenu();
+    deleteWork(S.currentWorkId);
+  });
   const nb = menu.querySelector("[data-work-menu-new]");
   if(nb) nb.addEventListener("click", () => { workMenuNewMode = true; renderWorkMenu(); });
   const bb = menu.querySelector("[data-work-menu-back]");
@@ -2354,7 +2272,6 @@ function openWork(id){
   setTreeSelectMode(false);
   setMode(w.mode || w.kind, { silent:true });
   renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems();
-  document.body.classList.remove("showDash");
   persist();
 }
 function createWork(kind){
@@ -2385,32 +2302,11 @@ function deleteWork(id){
   S.works = S.works.filter(x => x.id !== id);
   if(S.currentWorkId === id){
     S.currentWorkId = S.works[0].id;
-    const eps = S.works[0].nodes.filter(n => n.type !== "chapter");
-    S.currentNodeId = eps.length ? eps[0].id : null;
-    setTreeSelection(S.currentNodeId ? [S.currentNodeId] : [], S.currentNodeId);
-    treeAnchorId = S.currentNodeId;
-    setTreeSelectMode(false);
-    setMode(S.works[0].mode || S.works[0].kind, { silent:true });
-    renderTree(); renderEditor(); renderOutline(); renderChoices();
-    renderFlags(); renderBranch(); renderProblems();
+    openWork(S.currentWorkId); // 残った作品で開いていた話・モードへ戻る
   }
-  renderDashboard(); persist();
+  persist();
   toast("作品を削除しました");
 }
-function renderCalendar(){
-  const d = new Date(), y = d.getFullYear(), m = d.getMonth();
-  $("calTitle").textContent = y + "年" + (m+1) + "月";
-  const first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate();
-  let html = ["日","月","火","水","木","金","土"].map(x => `<div style="aspect-ratio:auto;text-align:center">${x}</div>`).join("");
-  for(let i = 0; i < first.getDay(); i++) html += "<div></div>";
-  for(let day = 1; day <= days; day++){
-    const key = y + "-" + (m+1) + "-" + day;
-    const hits = (S.activity && S.activity[key]) || []; // 実編集の記録のみ（サンプル活動は混ぜない）
-    html += `<div class="${day === d.getDate() ? "today" : ""}">${day}${hits.map(h => `<span class="hit">${esc(h)}</span>`).join("")}</div>`;
-  }
-  $("calGrid").innerHTML = html;
-}
-
 /* ================= フラグ・選択肢 ================= */
 function renderFlags(){
   const w = work();
@@ -3024,7 +2920,6 @@ if(el) el.focus({ preventScroll:true});
 }
 function openBranchWide(){
 if(!isGame()) setMode("game");
-document.body.classList.remove("showDash");
 closeSettings();
 document.body.classList.add("showBranchWide");
 renderBranch();
@@ -3306,7 +3201,6 @@ const COMMANDS = [
   { label:"アウトラインを開く", sub:"章／話／シーン／選択肢", run:() => { switchTab("outline"); document.body.classList.add("mPanel"); } },
   { label:"読む／書く切り替え", sub:"メモ表示・縦書きは読む画面で", run:() => toggleRead() },
   { label:"本文をコピー（メモ除外）", sub:"投稿用", run:() => copyBody() },
-  { label:"ダッシュボード／作品一覧", sub:"続きを書く・カレンダー", run:() => { closeBranchWide(); renderDashboard(); document.body.classList.add("showDash"); } },
   { label:"設定を開く", sub:"アピアランス・保存先・辞書・出力・バックアップ", run:() => openSettings("appearance") },
   { label:"保存先を選ぶ（一時ファイル）", sub:"Chrome系のみ", run:() => openSettings("save") },
   { label:"保存（Ctrl+S）プロジェクトファイル .stpf", sub:"保存先フォルダへ上書き／未選択ならダウンロード", run:() => saveProject() },
@@ -3328,7 +3222,6 @@ function renderPalette(){
 }
 function runCommand(i){
   $("paletteOverlay").classList.remove("open");
-  document.body.classList.remove("showDash");
   closeSettings();
   COMMANDS[i].run();
 }
@@ -3435,7 +3328,6 @@ function closeSettings(){
 }
 function openSettings(cat){
   closeBranchWide();
-  document.body.classList.remove("showDash");
   document.body.classList.add("showSettings");
   if(cat) setCat = cat;
   renderSettings();
@@ -3583,7 +3475,7 @@ function bindSettings(){
     if(confirm("サンプルデータを初期状態に戻しますか？（すべての作品と設定が初期状態に戻り、現在の編集は消えます）")){
       localStorage.removeItem(LS_KEY); S = sampleState(); histResetAll();
       applyAppearance(); applyPanes();
-      setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderDashboard(); renderSettings();
+      setMode(S.mode, { silent:true }); persist(); renderTree(); renderEditor(); renderOutline(); renderSettings();
       toast("初期状態に戻しました");
     }
   });
@@ -3799,7 +3691,7 @@ async function writeTempFile(announce){
       state:{ mode:S.mode, currentWorkId:S.currentWorkId, currentNodeId:S.currentNodeId,
         selectedNodeId:S.selectedNodeId, selectedNodeIds:S.selectedNodeIds,
         appearance:S.appearance, panes:S.panes,
-        shortcuts:S.shortcuts, templates:S.templates, works:[w], activity:S.activity }
+        shortcuts:S.shortcuts, templates:S.templates, works:[w] }
     }, null, 2));
     await ws.close();
     lastTempWrite = nowISO();
@@ -3846,7 +3738,7 @@ async function saveProject(){
   const data = { kind:"novel-game-editor-project-mock", version:1, exportedAt:nowISO(), state:S };
   const text = JSON.stringify(data, null, 2);
   const name = safeFileName(work().title, "project") + ".stpf";
-  const done = () => { if(!exportOnly){ work().lastExport = nowISO(); persist(); renderDashboard(); } };
+  const done = () => { if(!exportOnly){ work().lastExport = nowISO(); persist(); } };
   if(!exportOnly && dirHandle && dirHandle.getFileHandle){
     try {
       if(dirHandle.queryPermission){
@@ -3897,7 +3789,7 @@ function applyImportedState(resetHist){
   setTreeSelectMode(false);
   applyAppearance(); applyPanes();
   setMode(S.mode || "novel", { silent:true });
-  renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+  renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems();
   closeSettings();
   persist();
 }
@@ -4038,7 +3930,7 @@ function exportZip(memoMode){
   };
   files.push({ name:"meta.json", text: JSON.stringify(meta, null, 2) });
   download(makeZip(files), safeFileName(w.title, "work") + ".zip");
-  if(!readOnlyTab && !bootPersistBlocked){ w.lastExport = nowISO(); persist(); renderDashboard(); }
+  if(!readOnlyTab && !bootPersistBlocked){ w.lastExport = nowISO(); persist(); }
   toast("作品ZIPを書き出しました（メモ: " + ({keep:"残す",strip:"除去",list:"演出リスト別出し"})[memoMode] + "）");
 }
 
@@ -4064,7 +3956,6 @@ function onBodyInput(e, opts){
   }
   n.body = ta.value;
   n.updated = nowISO(); work().updated = nowISO();
-  touchActivity(n.title);
   updateCounts(); syncGutter(true);
   if(document.body.classList.contains("reading")) renderPreview();
   clearTimeout(onBodyInput._t);
@@ -4128,7 +4019,7 @@ function reloadFromStorage(){
     applyAppearance(); applyPanes();
     setMode(S.mode || "novel", { silent:true });
     renderTree(); renderEditor(); renderOutline(); renderChoices();
-    renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+    renderFlags(); renderBranch(); renderProblems();
     return true;
   } catch(e){ return false; }
 }
@@ -4144,7 +4035,7 @@ function applyStorageRaw(rawValue){
     applyAppearance(); applyPanes();
     setMode(S.mode || "novel", { silent:true });
     renderTree(); renderEditor(true); renderOutline(); renderChoices();
-    renderFlags(); renderBranch(); renderProblems(); renderDashboard();
+    renderFlags(); renderBranch(); renderProblems();
     if(document.body.classList.contains("showSettings")) renderSettings();
     if(hadFocus){ ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = stTop; }
     return true;
@@ -4203,15 +4094,12 @@ function init(){
   applyAppearance(); applyPanes(); initTreeDnD();
   setMode(S.mode || "novel", { silent:true });
   renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags();
-  renderBranch(); renderProblems(); renderDashboard(); renderSaveState();
+  renderBranch(); renderProblems(); renderSaveState();
   updateBanner();
   switchTab("outline");
 
   $("modeNovel").addEventListener("click", () => setMode("novel"));
   $("modeGame").addEventListener("click", () => setMode("game"));
-  $("newNovelWork").addEventListener("click", () => createWork("novel"));
-  $("newGameWork").addEventListener("click", () => createWork("game"));
-  $("btnDash").addEventListener("click", () => { closeBranchWide(); renderDashboard(); document.body.classList.toggle("showDash"); closeSettings(); });
   $("btnSettings").addEventListener("click", () => {
     closeBranchWide();
     if(document.body.classList.contains("showSettings")) closeSettings();
@@ -4403,8 +4291,6 @@ function init(){
       document.querySelectorAll("#mobileNav button").forEach(x => x.classList.toggle("on", x === b));
       document.body.classList.toggle("mTree", b.dataset.mview === "tree");
       document.body.classList.toggle("mPanel", b.dataset.mview === "panel");
-      if(b.dataset.mview === "dash"){ renderDashboard(); document.body.classList.add("showDash"); }
-      else document.body.classList.remove("showDash");
       if(b.dataset.mview === "panel" && currentTab === "branch"){
         renderBranch(); syncSceneViews(S.currentNodeId, {});
       }
@@ -4422,15 +4308,13 @@ function init(){
   document.addEventListener("keydown", e => {
     if(e.key === "Escape"){
       const hadOverlay = document.querySelector(".overlay.open") ||
-        document.body.classList.contains("showDash") ||
         document.body.classList.contains("showSettings") ||
         document.body.classList.contains("showBranchWide") ||
         $("workMenu").classList.contains("open");
       document.querySelectorAll(".overlay.open").forEach(o => {
         if(o.id !== "brokenOverlay") o.classList.remove("open"); // 退避ダイアログはEscで閉じない
       });
-      document.body.classList.remove("showDash");
-      closeSettings();
+          closeSettings();
       document.body.classList.remove("showBranchWide");
       closeExportMenu();
       closeWorkMenu();
@@ -4452,7 +4336,6 @@ function init(){
     // Ctrl+A: ツリー表示中を全選択（本文・入力欄編集中は奪わない）
     if(combo === "Ctrl+A" && !typing &&
        !document.querySelector(".overlay.open") &&
-       !document.body.classList.contains("showDash") &&
        !document.body.classList.contains("showSettings") &&
        !document.body.classList.contains("showBranchWide")){
       e.preventDefault();
@@ -4469,7 +4352,6 @@ function init(){
        !e.isComposing && !histComposing &&
        (t === $("body") || !typing) &&
        !document.querySelector(".overlay.open") &&
-       !document.body.classList.contains("showDash") &&
        !document.body.classList.contains("showBranchWide")){
       e.preventDefault();
       if(combo === "Ctrl+Z") doUndo(); else doRedo();
