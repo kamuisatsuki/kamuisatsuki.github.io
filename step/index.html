@@ -529,7 +529,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.3'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.4'});</script>
 </head>
 <body>
 <header>
@@ -548,6 +548,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <button id="menuExpProject" role="menuitem">保存（Ctrl+S）プロジェクトファイル .stpf</button>
 <button id="menuExpZip" role="menuitem">作品ZIPを書き出す</button>
 <button id="menuImpProject" data-editonly="1" role="menuitem">プロジェクトファイルを読み込む</button>
+<button id="menuImpZip" data-editonly="1" role="menuitem">ZIPを読み込む（カクヨム／STEP作品ZIP）</button>
 </span>
 </span>
 <button id="btnTheme" data-editonly="1" title="テーマ切り替え">◐</button>
@@ -795,6 +796,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 
 <div id="toast" role="status"></div>
 <input type="file" id="importFile" accept=".stpf,.json,application/json" style="display:none">
+<input type="file" id="zipImportFile" accept=".zip,application/zip" style="display:none">
 <script>
 "use strict";
 /* ================= サンプルデータ（架空） ================= */
@@ -3401,6 +3403,7 @@ const COMMANDS = [
   { label:"保存先を選ぶ（一時ファイル）", sub:"Chrome系のみ", run:() => openSettings("save") },
   { label:"保存（Ctrl+S）プロジェクトファイル .stpf", sub:"保存先フォルダへ上書き／未選択ならダウンロード", run:() => saveProject() },
   { label:"作品ZIPを書き出す", sub:"txt＋メタ情報", run:() => openSettings("output") },
+  { label:"ZIPを読み込む", sub:"カクヨムZIP／STEP作品ZIPを新しい作品として追加", run:() => { if(canEdit()) $("zipImportFile").click(); } },
   { label:"新しい話／シーンを追加", sub:"ツリーに追加", run:() => addNode(isGame() ? "scene" : "episode") }
 ];
 let paletteSel = 0;
@@ -3623,6 +3626,9 @@ function renderSettings(){
            <button class="primary" id="expZip">作品ZIPを書き出す</button>
          </div>
          <p class="small muted">最終書き出し: ${w.lastExport ? fmtDate(w.lastExport) : "未書き出し"}（一時ファイルだけでは保存先削除や端末故障で失われるため、明示的な書き出しを用意します）</p>`) +
+      setItem("ZIP読み込み",
+        "カクヨムのバックアップZIP（about.txt＋episode_連番.txt。章割り・投稿状態を復元。予約済みの話はZIP内で下書き表記のため判別できず下書きになります）と、STEPで書き出した作品ZIP（meta.jsonの終了フラグ・選択肢・フラグ含む）を、新しい作品として追加します。今の作品は壊しません。メモを除去して書き出したZIPからはメモは戻りません。",
+        `<button id="impZip" class="editOnly">ZIPを読み込む</button>`) +
       setItem("エンジン向け成型について",
         "主要ノベルエンジンへそのまま入れて完成する形の成型は目指しません。本文の流し込みと演出メモ・分岐／フラグ定義の引き渡しまでが本エディタの範囲で、スクリプトを組む作業はVS Code側です。", "");
   } else if(setCat === "backup"){
@@ -3700,6 +3706,7 @@ function bindSettings(){
   on("expProject","click",exportProject);
   onEdit("impProject","click",() => $("importFile").click());
   on("expZip","click",() => exportZip($("zipMemoMode").value));
+  onEdit("impZip","click",() => $("zipImportFile").click());
   const bl = $("backupList");
   if(bl){
     const items = listBackups();
@@ -4088,32 +4095,29 @@ function makeZip(files){ // files: [{name, text}]
   ]);
   return new Blob([...chunks, ...central, end], { type:"application/zip" });
 }
-function exportZip(memoMode){
-  if(bootPersistBlocked){
-    toast("保存データを退避できていないため、作品ZIP書き出しは止めています。まず生のJSONをダウンロードしてください", 7000);
-    $("brokenOverlay").classList.add("open");
-    return;
-  }
-  const w = work();
+/* ZIP_IMPORT_START */
+/* 作品ZIPのファイル一覧を組み立てる（書き出しと往復テストで共用）。
+   meta.json には話／シーンとtxtファイルの対応（file）・終了フラグ・選択肢・
+   フラグを持たせ、読み込みで元に戻せる形にする。 */
+function buildWorkZipFiles(w, memoMode){
   const files = [];
   const memoList = [];
+  const nodeFile = new Map();
   const safe = s => safeFileName(s, "無題");
   let idx = 0;
   const walkZip = (parentId, folder) => {
     childrenOf(w, parentId).forEach(n => {
-    const put = (node, folder) => {
+      if(n.type === "chapter"){ walkZip(n.id, folder + safe(n.title) + "/"); return; }
       idx++;
-      let body = node.body;
+      let body = n.body;
       if(memoMode !== "keep") body = stripMemos(body);
       if(memoMode === "list"){
-        parseMemos(node.body).forEach(m =>
-          memoList.push(node.title + "（" + (m.line+1) + "行目）【" + m.cat + "】" + m.text));
+        parseMemos(n.body).forEach(m =>
+          memoList.push(n.title + "（" + (m.line+1) + "行目）【" + m.cat + "】" + m.text));
       }
-      files.push({ name: folder + String(idx).padStart(3,"0") + "_" + safe(node.title) + ".txt",
-        text: node.title + "\n\n" + body + "\n" });
-    };
-    if(n.type === "chapter") walkZip(n.id, folder + safe(n.title) + "/");
-    else put(n, folder);
+      const name = folder + String(idx).padStart(3,"0") + "_" + safe(n.title) + ".txt";
+      nodeFile.set(n.id, name);
+      files.push({ name, text: n.title + "\n\n" + body + "\n" });
     });
   };
   walkZip(null, "");
@@ -4121,14 +4125,348 @@ function exportZip(memoMode){
     files.push({ name:"演出リスト.txt", text:"演出メモ一覧（" + w.title + "）\n\n" + memoList.join("\n") + "\n" });
   }
   const meta = {
-    title:w.title, kind:w.kind, status:w.status, exportedAt:nowISO(), memoMode,
+    format:"step-work-zip", version:1,
+    title:w.title, kind:w.kind, mode:w.mode || w.kind, status:w.status,
+    updated:w.updated, lastNodeId:w.lastNodeId || null,
+    exportedAt:nowISO(), memoMode,
     flags:w.flags, choices:w.choices,
-    nodes:w.nodes.map(n => ({ id:n.id, type:n.type, parentId:n.parentId, title:n.title, postStatus:n.postStatus, end:n.end === true, chars:charCount(n.body) }))
+    nodes:w.nodes.map(n => ({ id:n.id, type:n.type, parentId:n.parentId, title:n.title,
+      postStatus:n.postStatus, end:n.end === true, updated:n.updated,
+      file:nodeFile.get(n.id) || null, chars:charCount(n.body) }))
   };
   files.push({ name:"meta.json", text: JSON.stringify(meta, null, 2) });
-  download(makeZip(files), safeFileName(w.title, "work") + ".zip");
+  return files;
+}
+
+/* ZIP展開（外部ライブラリなし）。STOREとDEFLATE（DecompressionStream）に対応。
+   使えない環境・未対応形式は、黙って失敗せず理由を投げる。 */
+async function unzipEntries(arrayBuffer){
+  const buf = new Uint8Array(arrayBuffer);
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  if(buf.length < 22) throw new Error("ZIPとして読めません（ファイルが小さすぎます）");
+  // End of central directory を探す（コメント長が末尾と合う候補だけ採用）
+  let eocd = -1;
+  const searchFrom = Math.max(0, buf.length - 22 - 65535);
+  for(let i = buf.length - 22; i >= searchFrom; i--){
+    if(dv.getUint32(i, true) !== 0x06054b50) continue;
+    if(i + 22 + dv.getUint16(i + 20, true) === buf.length){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error("ZIPとして読めません（末尾の目録が見つかりません）");
+  if(dv.getUint16(eocd + 4, true) !== 0 || dv.getUint16(eocd + 6, true) !== 0)
+    throw new Error("分割ZIPには対応していません");
+  const count = dv.getUint16(eocd + 10, true);
+  const centralSize = dv.getUint32(eocd + 12, true);
+  let off = dv.getUint32(eocd + 16, true);
+  if(count === 0xFFFF || centralSize === 0xFFFFFFFF || off === 0xFFFFFFFF)
+    throw new Error("ZIP64形式には対応していません");
+  if(count > 10000) throw new Error("ZIP内のファイルが多すぎます（" + count + "件）");
+  if(off + centralSize > eocd) throw new Error("ZIPの目録が壊れています");
+  const decodeName = (bytes, flags) => {
+    if(flags & 0x800) return new TextDecoder("utf-8", { fatal:false }).decode(bytes);
+    try { return new TextDecoder("utf-8", { fatal:true }).decode(bytes); }
+    catch(e){ try { return new TextDecoder("shift_jis").decode(bytes); }
+      catch(e2){ return new TextDecoder("utf-8", { fatal:false }).decode(bytes); } }
+  };
+  const decodeText = bytes => {
+    let text;
+    try { text = new TextDecoder("utf-8", { fatal:true }).decode(bytes); }
+    catch(e){ try { text = new TextDecoder("shift_jis").decode(bytes); }
+      catch(e2){ text = new TextDecoder("utf-8", { fatal:false }).decode(bytes); } }
+    return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  };
+  const entries = [];
+  let totalSize = 0;
+  for(let n = 0; n < count; n++){
+    if(off + 46 > buf.length || dv.getUint32(off, true) !== 0x02014b50)
+      throw new Error("ZIPの目録が壊れています");
+    const flags = dv.getUint16(off + 8, true);
+    const method = dv.getUint16(off + 10, true);
+    const crc = dv.getUint32(off + 16, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const size = dv.getUint32(off + 24, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const commentLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    if(compSize === 0xFFFFFFFF || size === 0xFFFFFFFF || localOff === 0xFFFFFFFF)
+      throw new Error("ZIP64形式には対応していません");
+    if(off + 46 + nameLen + extraLen + commentLen > buf.length)
+      throw new Error("ZIPの目録が壊れています");
+    const name = decodeName(buf.slice(off + 46, off + 46 + nameLen), flags)
+      .replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/^\//, "");
+    off += 46 + nameLen + extraLen + commentLen;
+    if(!name || name.endsWith("/")) continue; // フォルダ自体は中身なし
+    if(flags & 1) throw new Error("暗号化されたZIPには対応していません（" + name + "）");
+    if(size > 64 * 1024 * 1024) throw new Error("ZIP内のファイルが大きすぎます（" + name + "）");
+    totalSize += size;
+    if(totalSize > 256 * 1024 * 1024) throw new Error("ZIPの展開後サイズが大きすぎます");
+    entries.push({ name, method, crc, compSize, size, localOff });
+  }
+  const out = [];
+  for(const e of entries){
+    if(e.localOff + 30 > buf.length || dv.getUint32(e.localOff, true) !== 0x04034b50)
+      throw new Error("ZIPの中身の位置が壊れています（" + e.name + "）");
+    const lNameLen = dv.getUint16(e.localOff + 26, true);
+    const lExtraLen = dv.getUint16(e.localOff + 28, true);
+    const start = e.localOff + 30 + lNameLen + lExtraLen;
+    if(start + e.compSize > buf.length)
+      throw new Error("ZIPの中身が途中で切れています（" + e.name + "）");
+    const comp = buf.slice(start, start + e.compSize);
+    let bytes;
+    if(e.method === 0){
+      bytes = comp;
+    } else if(e.method === 8){
+      if(typeof DecompressionStream === "undefined")
+        throw new Error("この環境では圧縮されたZIPを展開できません（DecompressionStreamなし）。無圧縮ZIPか、対応ブラウザで試してください");
+      try {
+        const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      } catch(err){
+        throw new Error("ZIPの展開に失敗しました（" + e.name + "）");
+      }
+    } else {
+      throw new Error("未対応の圧縮方式です（方式" + e.method + "：" + e.name + "）");
+    }
+    if(bytes.length !== e.size)
+      throw new Error("ZIPの中身のサイズが目録と合いません（" + e.name + "）");
+    if(crc32(bytes) !== e.crc)
+      throw new Error("ZIPの中身が壊れています（CRC不一致：" + e.name + "）");
+    out.push({ name:e.name, text:decodeText(bytes) });
+  }
+  return out;
+}
+const zipBaseName = name => name.split("/").pop();
+function zipPick(entries, base){ // ルート直下を優先し、同順位で複数あれば曖昧として弾く
+  const hits = entries.filter(e => zipBaseName(e.name) === base)
+    .sort((a,b) => a.name.split("/").length - b.name.split("/").length);
+  if(!hits.length) return null;
+  const depth = hits[0].name.split("/").length;
+  if(hits.filter(h => h.name.split("/").length === depth).length > 1)
+    throw new Error(base + " が複数あって、どれを読むか決められません");
+  return hits[0];
+}
+function zipSection(text, label){
+  const re = new RegExp("(?:^|\\n)【" + label + "(?:（[^）]*）)?】[ \\t]*\\n([\\s\\S]*?)(?=\\n【[^】\\n]+】[ \\t]*(?:\\n|$)|$)");
+  const m = String(text || "").match(re);
+  return m ? m[1].replace(/\n+$/, "") : "";
+}
+function zipBodySection(text){ // 【本文】は末尾の節として、以降すべてを本文にする
+  const m = String(text || "").match(/^【本文(?:（[^）]*）)?】[ \t]*\n/m);
+  if(!m) // 節分けのない話ファイルは全体を本文として扱う
+    return /^【(?:タイトル|公開状態|公開日時)/m.test(text || "") ? "" : String(text || "").replace(/\n+$/, "");
+  return text.slice(m.index + m[0].length).replace(/\n+$/, "");
+}
+/* カクヨムZIP（about.txt＋episode_連番.txt）。章割り・投稿状態を復元する。
+   予約済みの話はZIP内で「下書き」表記・公開日時なしのため判別できない。 */
+function parseKakuyomuZip(entries, zipName){
+  const aboutEntry = zipPick(entries, "about.txt");
+  const epEntries = entries
+    .map(e => ({ e, m: zipBaseName(e.name).match(/^episode_(\d+)\.txt$/i) }))
+    .filter(x => x.m)
+    .map(x => ({ entry:x.e, num:parseInt(x.m[1], 10) }))
+    .sort((a,b) => a.num - b.num);
+  if(!aboutEntry || !epEntries.length) return null;
+  const seenNum = new Set();
+  epEntries.forEach(x => {
+    if(seenNum.has(x.num)) throw new Error("episode_" + x.num + ".txt が複数あります");
+    seenNum.add(x.num);
+  });
+  const about = aboutEntry.text;
+  const workTitle = zipSection(about, "タイトル").split("\n")[0].trim() ||
+    String(zipName || "").replace(/\.zip$/i, "") || "取り込んだ作品";
+  const chapterOf = {};
+  let chapter = "本文";
+  zipSection(about, "目次").split("\n").forEach(line => {
+    const cm = line.match(/^\s*§\s*(.+)$/);
+    const em = line.match(/^\s*(\d+)\.\s/);
+    if(cm) chapter = cm[1].trim();
+    else if(em) chapterOf[parseInt(em[1], 10)] = chapter;
+  });
+  const nodes = [];
+  let curChapter = null, draftCount = 0;
+  epEntries.forEach((x, idx) => {
+    const t = x.entry.text;
+    const chName = chapterOf[x.num] || chapterOf[idx + 1] || "本文";
+    if(!curChapter || curChapter.title !== chName){
+      curChapter = { id:uid(), type:"chapter", parentId:null, title:chName,
+        body:"", postStatus:"下書き", end:false, updated:nowISO() };
+      nodes.push(curChapter);
+    }
+    const statusRaw = zipSection(t, "公開状態").trim();
+    const pubDate = zipSection(t, "公開日時").trim();
+    let postStatus = "下書き";
+    if(statusRaw.includes("公開済")) postStatus = "公開済み";
+    else if(statusRaw.includes("予約")) postStatus = "予約済み";
+    else if(pubDate){
+      const d = new Date(pubDate.replace("（+09:00）", "+09:00").replace(" ", "T"));
+      if(!isNaN(d.getTime()) && d > new Date()) postStatus = "予約済み";
+    }
+    if(postStatus === "下書き") draftCount++;
+    nodes.push({ id:uid(), type:"episode", parentId:curChapter.id,
+      title: zipSection(t, "タイトル").split("\n")[0].trim() || zipBaseName(x.entry.name),
+      body: zipBodySection(t), postStatus, end:false, updated:nowISO() });
+  });
+  const chapters = nodes.filter(n => n.type === "chapter").length;
+  return {
+    source:"カクヨムZIP",
+    summary: chapters + "章・" + epEntries.length + "話",
+    note: draftCount ? "予約済みの話はZIP内で判別できないため、下書き" + draftCount + "話として取り込んでいます" : "",
+    work:{ id:uid(), title:workTitle, kind:"novel", mode:"novel", status:"連載中",
+      updated:nowISO(), lastExport:null, lastNodeId:null, flags:[], choices:[], nodes }
+  };
+}
+function zipBodyFromText(text, title){ // 書き出し形式「タイトル\n\n本文\n」から本文だけ戻す
+  let body = String(text || "");
+  const prefix = String(title || "") + "\n\n";
+  if(body.startsWith(prefix)) body = body.slice(prefix.length);
+  else {
+    const nl = body.indexOf("\n");
+    if(nl >= 0 && body.slice(0, nl) === String(title || "")) body = body.slice(nl + 1).replace(/^\n/, "");
+  }
+  if(body.endsWith("\n")) body = body.slice(0, -1); // 書き出しで足した末尾改行を1つ外す
+  return body;
+}
+/* STEP作品ZIP（meta.json＋話／シーンごとのtxt）。終了フラグ・選択肢・フラグ含め復元。
+   meta.jsonにfile対応がない旧書き出しは、連番txtの順で対応付ける。 */
+function parseStepZip(entries, zipName){
+  const metaEntry = zipPick(entries, "meta.json");
+  if(!metaEntry) return null;
+  let meta;
+  try { meta = JSON.parse(metaEntry.text); }
+  catch(e){ throw new Error("meta.jsonが読めません（JSONとして壊れています）"); }
+  if(!meta || typeof meta !== "object" || !Array.isArray(meta.nodes) ||
+     !(meta.format === "step-work-zip" || meta.flags !== undefined || meta.choices !== undefined))
+    throw new Error("meta.jsonの形式がSTEP作品ZIPと合いません");
+  const base = metaEntry.name.includes("/") ? metaEntry.name.slice(0, metaEntry.name.lastIndexOf("/") + 1) : "";
+  const byPath = new Map();
+  entries.forEach(e => {
+    if(base && !e.name.startsWith(base)) return;
+    const rel = e.name.slice(base.length);
+    if(byPath.has(rel)) throw new Error("ZIP内に同じ名前のファイルが複数あります（" + rel + "）");
+    byPath.set(rel, e);
+  });
+  const metaNodes = meta.nodes.filter(n => n && typeof n === "object");
+  const leaves = metaNodes.filter(n => n.type !== "chapter");
+  const bodyOf = new Map();
+  if(leaves.every(n => typeof n.file === "string" && n.file)){
+    leaves.forEach(n => {
+      const hit = byPath.get(n.file);
+      if(!hit) throw new Error("本文ファイルがZIP内にありません（" + n.file + "）");
+      bodyOf.set(n, zipBodyFromText(hit.text, n.title));
+    });
+  } else {
+    const txts = [...byPath.entries()]
+      .filter(([rel]) => /\.txt$/i.test(rel) && zipBaseName(rel) !== "演出リスト.txt")
+      .sort((a,b) => {
+        const na = parseInt(zipBaseName(a[0]), 10), nb = parseInt(zipBaseName(b[0]), 10);
+        return (isNaN(na) ? 1e9 : na) - (isNaN(nb) ? 1e9 : nb) || a[0].localeCompare(b[0]);
+      });
+    if(txts.length !== leaves.length)
+      throw new Error("meta.jsonの話数（" + leaves.length + "）と本文txtの数（" + txts.length + "）が合いません");
+    leaves.forEach((n, i) => bodyOf.set(n, zipBodyFromText(txts[i][1].text, n.title)));
+  }
+  const idMap = new Map();
+  metaNodes.forEach(n => { if(typeof n.id === "string" && n.id && !idMap.has(n.id)) idMap.set(n.id, uid()); });
+  const nodes = metaNodes.map(n => ({
+    id: (typeof n.id === "string" && idMap.get(n.id) && metaNodes.find(x => x.id === n.id) === n)
+      ? idMap.get(n.id) : uid(),
+    type: ["chapter","episode","scene"].includes(n.type) ? n.type : "episode",
+    parentId: (typeof n.parentId === "string" && idMap.has(n.parentId)) ? idMap.get(n.parentId) : null,
+    title: typeof n.title === "string" ? n.title : "無題",
+    body: n.type === "chapter" ? "" : (bodyOf.get(n) || ""),
+    postStatus: ["下書き","予約済み","公開済み"].includes(n.postStatus) ? n.postStatus : "下書き",
+    end: n.end === true,
+    updated: (typeof n.updated === "string" && !isNaN(new Date(n.updated).getTime())) ? n.updated : nowISO()
+  }));
+  const remap = v => (typeof v === "string" && idMap.has(v)) ? idMap.get(v) : (typeof v === "string" ? v : "");
+  const kind = meta.kind === "game" ? "game" : "novel";
+  const work = {
+    id:uid(),
+    title: (typeof meta.title === "string" && meta.title) ? meta.title
+      : (String(zipName || "").replace(/\.zip$/i, "") || "取り込んだ作品"),
+    kind, mode: (meta.mode === "game" || meta.mode === "novel") ? meta.mode : kind,
+    status: typeof meta.status === "string" ? meta.status : (kind === "game" ? "制作中" : "連載中"),
+    updated: (typeof meta.updated === "string" && !isNaN(new Date(meta.updated).getTime())) ? meta.updated : nowISO(),
+    lastExport: (typeof meta.exportedAt === "string" && !isNaN(new Date(meta.exportedAt).getTime())) ? meta.exportedAt : null,
+    lastNodeId: (typeof meta.lastNodeId === "string" && idMap.has(meta.lastNodeId)) ? idMap.get(meta.lastNodeId) : null,
+    flags: (Array.isArray(meta.flags) ? meta.flags : []).filter(f => f && typeof f === "object")
+      .map(f => ({ id:uid(), name:String(f.name ?? ""), type:f.type === "数値" ? "数値" : "真偽",
+        init:String(f.init ?? ""), note:String(f.note ?? "") })),
+    choices: (Array.isArray(meta.choices) ? meta.choices : []).filter(c => c && typeof c === "object")
+      .map(c => ({ id:uid(), sceneId:remap(c.sceneId), text:String(c.text ?? ""),
+        cond:String(c.cond ?? ""), effect:String(c.effect ?? ""), targetId:remap(c.targetId) })),
+    nodes
+  };
+  const leafCount = nodes.filter(n => n.type !== "chapter").length;
+  return {
+    source:"STEP作品ZIP",
+    summary: nodes.filter(n => n.type === "chapter").length + "章・" + leafCount + (kind === "game" ? "シーン" : "話"),
+    note: (meta.memoMode && meta.memoMode !== "keep")
+      ? "メモを" + (meta.memoMode === "list" ? "演出リストへ分けて" : "除去して") + "書き出したZIPのため、メモは本文に戻りません" : "",
+    work
+  };
+}
+function parseZipImport(entries, zipName){
+  const step = parseStepZip(entries, zipName);
+  if(step) return step;
+  const kakuyomu = parseKakuyomuZip(entries, zipName);
+  if(kakuyomu) return kakuyomu;
+  throw new Error("カクヨムZIP（about.txt＋episode_連番.txt）でもSTEP作品ZIP（meta.json）でもありません");
+}
+/* ZIP_IMPORT_END */
+function exportZip(memoMode){
+  if(bootPersistBlocked){
+    toast("保存データを退避できていないため、作品ZIP書き出しは止めています。まず生のJSONをダウンロードしてください", 7000);
+    $("brokenOverlay").classList.add("open");
+    return;
+  }
+  const w = work();
+  download(makeZip(buildWorkZipFiles(w, memoMode)), safeFileName(w.title, "work") + ".zip");
   if(!readOnlyTab && !bootPersistBlocked){ w.lastExport = nowISO(); persist(); }
   toast("作品ZIPを書き出しました（メモ: " + ({keep:"残す",strip:"除去",list:"演出リスト別出し"})[memoMode] + "）");
+}
+/* ZIP読み込み：カクヨム／STEP作品ZIPを新しい作品として追加する（既存は壊さない） */
+async function importZip(file){
+  if(!canEdit()) return;
+  let parsed;
+  try {
+    const entries = await unzipEntries(await file.arrayBuffer());
+    parsed = parseZipImport(entries, file.name);
+  } catch(e){
+    toast("ZIPを取り込めませんでした: " + e.message, 7000);
+    return;
+  }
+  if(!canEdit()) return; // 展開中に読み取り専用へ変わっていたら追加しない
+  let w;
+  try {
+    w = normalizeState({ works:[parsed.work], currentWorkId:parsed.work.id }).works[0];
+  } catch(e){
+    toast("ZIPを取り込めませんでした: " + e.message, 7000);
+    return;
+  }
+  // 既存作品・ノードとIDが重なったら振り直す（参照も付け替え）
+  const usedWork = new Set(S.works.map(x => x.id));
+  const usedNode = new Set(S.works.flatMap(x => x.nodes.map(n => n.id)));
+  if(usedWork.has(w.id)) w.id = uid();
+  const idMap = new Map();
+  w.nodes.forEach(n => {
+    if(usedNode.has(n.id)){ const nid = uid(); idMap.set(n.id, nid); n.id = nid; }
+    usedNode.add(n.id);
+  });
+  if(idMap.size){
+    w.nodes.forEach(n => { if(n.parentId && idMap.has(n.parentId)) n.parentId = idMap.get(n.parentId); });
+    w.choices.forEach(c => {
+      if(idMap.has(c.sceneId)) c.sceneId = idMap.get(c.sceneId);
+      if(idMap.has(c.targetId)) c.targetId = idMap.get(c.targetId);
+    });
+    if(w.lastNodeId && idMap.has(w.lastNodeId)) w.lastNodeId = idMap.get(w.lastNodeId);
+  }
+  S.works.push(w);
+  closeSettings();
+  openWork(w.id);
+  persist();
+  toast(parsed.source + "を取り込みました：「" + w.title + "」（" + parsed.summary + "）新しい作品として追加" +
+    (parsed.note ? "。" + parsed.note : ""), parsed.note ? 8000 : 4000);
 }
 
 /* ================= 入力・イベント ================= */
@@ -4340,6 +4678,7 @@ function init(){
     exportZip(sel ? sel.value : "keep");
   });
   $("menuImpProject").addEventListener("click", () => { closeExportMenu(); if(canEdit()) $("importFile").click(); });
+  $("menuImpZip").addEventListener("click", () => { closeExportMenu(); if(canEdit()) $("zipImportFile").click(); });
   $("btnMemo").addEventListener("click", openMemo);
   $("treeFilter").addEventListener("input", renderTree);
   $("toggleTreePane").addEventListener("click", () => { if(!canEdit()) return; S.panes.tree = !S.panes.tree; applyPanes(); persist(); });
@@ -4492,6 +4831,10 @@ function init(){
   });
   $("importFile").addEventListener("change", e => {
     if(e.target.files[0]) importProject(e.target.files[0]);
+    e.target.value = "";
+  });
+  $("zipImportFile").addEventListener("change", e => {
+    if(e.target.files[0]) importZip(e.target.files[0]);
     e.target.value = "";
   });
   $("impCancel").addEventListener("click", closeImport);
