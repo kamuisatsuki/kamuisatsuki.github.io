@@ -163,6 +163,22 @@ body.treeSelectMode .treeRow .treeCheck,.treeRow.multiSelected .treeCheck{displa
 .treeRow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .treeRow.chapter .nm{font-weight:700}
 .treeRow .meta{font-size:11px;color:var(--muted);flex:none}
+.treeRenameBtn{flex:none;background:transparent;border-color:transparent;padding:2px 5px;font-size:12px;color:var(--muted);line-height:1.2}
+.treeRenameBtn:hover{color:var(--accent);background:var(--bg3)}
+body.readOnlyTab .treeRenameBtn,body.bootBlocked .treeRenameBtn{display:none}
+.treeRename{flex:1;min-width:0;font:inherit;font-weight:700;background:var(--input);border:1px solid var(--accent);border-radius:6px;padding:2px 6px}
+#treeMenu{position:fixed;z-index:70;min-width:196px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:6px;box-shadow:0 10px 28px rgba(0,0,0,.35);display:none}
+#treeMenu.open{display:block}
+#treeMenu button{display:block;width:100%;text-align:left;background:transparent;border-color:transparent;padding:8px 10px}
+#treeMenu button:hover:not(:disabled){background:var(--bg3)}
+#treeMenu button.danger{color:var(--err)}
+#treeMenu .sep{border-top:1px solid var(--border);margin:5px 2px}
+#treeMenu .hasSub{position:relative}
+#treeSubMenu{position:absolute;left:calc(100% - 4px);top:-6px;min-width:210px;max-width:min(300px,80vw);max-height:60dvh;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:6px;box-shadow:0 10px 28px rgba(0,0,0,.35);display:none}
+#treeSubMenu.open{display:block}
+#treeMenu.flipSub #treeSubMenu{left:auto;right:calc(100% - 4px)}
+#treeSubMenu button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#treeMenu .menuHead{font-size:12px;color:var(--muted);padding:5px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
 .treeKids{margin-left:16px;border-left:1px dashed var(--border);padding-left:4px}
 .dragHandle{flex:none;color:var(--muted);cursor:grab;padding:2px 3px;border-radius:5px;touch-action:none;user-select:none;-webkit-user-select:none;font-size:12px;line-height:1}
 .dragHandle:hover{color:var(--accent);background:var(--bg3)}
@@ -393,9 +409,9 @@ background:var(--bg2);border-bottom:1px solid var(--border);
 
 /* ===== 設定 ===== */
 #settings{position:fixed;top:calc(var(--header-h) + env(safe-area-inset-top) + var(--banner-h));right:0;bottom:0;width:min(580px,94vw);background:var(--bg);z-index:25;display:none;border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.28)}
-body.showSettings #settings{display:grid;grid-template-columns:156px 1fr}
+body.showSettings #settings{display:grid;grid-template-columns:208px 1fr}
 #setCats{border-right:1px solid var(--border);padding:12px;background:var(--panel);overflow:auto}
-#setCats button{display:block;width:100%;text-align:left;margin-bottom:4px;background:transparent;border-color:transparent}
+#setCats button{display:block;width:100%;text-align:left;margin-bottom:4px;background:transparent;border-color:transparent;padding:7px 8px;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
 #setCats button.on{background:var(--sel);font-weight:700}
 #setDetail{overflow:auto;padding:14px 16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 #setDetail .inner{max-width:720px}
@@ -446,7 +462,7 @@ padding-bottom:env(safe-area-inset-bottom);background:var(--bg2);border-top:1px 
 #mobileNav button.on{color:var(--accent);font-weight:800}
 body.showSettings #settings{grid-template-columns:1fr;grid-template-rows:auto 1fr;top:auto;left:0;right:0;width:auto;height:54dvh;bottom:calc(56px + env(safe-area-inset-bottom));border-left:0;border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.28)}
 #setCats{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px}
-#setCats button{width:auto;flex:none;white-space:nowrap}
+#setCats button{width:auto;flex:none;white-space:nowrap;margin-bottom:0}
 #gutter{width:38px}
 .seg button{padding:6px 9px}
 #toggleTreePane,#toggleRightPane{display:none}
@@ -529,7 +545,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.6'});</script>
+gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:'2026-12-22.7'});</script>
 </head>
 <body>
 <header>
@@ -584,6 +600,7 @@ gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_name:'STEP',app_version:
 <div class="small muted" style="padding:0 10px 8px">ドラッグで並び替え／章への出し入れ。Ctrl/⌘+クリック・Shift+クリック・長押しで複数選択（スマホは ⠿ ハンドル）</div>
 </aside>
 
+<div id="treeMenu" role="menu" aria-label="ツリー項目メニュー"></div>
 <!-- エディタ -->
 <main id="center">
 <div id="edHead">
@@ -1670,6 +1687,7 @@ function renderTree(){
         <span class="tw" data-tw="${esc(n.id)}">${isCh ? (collapsed.has(n.id) ? "▸" : "▾") : "・"}</span>
         ${isCh ? "" : `<span class="dot ${esc(n.postStatus)}" title="${esc(n.postStatus)}"></span>`}
         <span class="nm">${esc(n.title)}</span>
+        ${isCh ? `<button type="button" class="treeRenameBtn" data-rename="${esc(n.id)}" title="章名を変更" aria-label="章名を変更">✎</button>` : ""}
         <span class="meta">${isCh ? kids.length + "件" : cc.toLocaleString() + "字"}</span>
       </div>
       ${isCh ? `<div class="treeKids ${collapsed.has(n.id) && !q ? "closed" : ""}">${showKids.map(k => rowHtml(k, forceShow || selfMatch(n), kidsVisible)).join("")}</div>` : ""}
@@ -1683,6 +1701,7 @@ function renderTree(){
   $("tree").innerHTML = html.join("");
   $("tree").querySelectorAll("[data-node]").forEach(el => {
     el.addEventListener("click", ev => {
+      if(ev.target.closest("[data-rename]") || ev.target.closest(".treeRename")) return;
       if(ev.target.closest("[data-drag-handle]")) return;
       if(Date.now() < suppressTreeClickUntil) return; // 長押し直後のclickを無効化
       const n = nodeById(w, el.dataset.node);
@@ -1735,8 +1754,135 @@ function renderTree(){
       collapsed.has(n.id) ? collapsed.delete(n.id) : collapsed.add(n.id);
       renderTree(); persist();
     });
+    el.addEventListener("dblclick", ev => {
+      if(ev.target.closest("[data-drag-handle]") || ev.target.closest(".treeRename")) return;
+      ev.preventDefault();
+      startRenameNode(el.dataset.node);
+    });
   });
+  $("tree").querySelectorAll("[data-rename]").forEach(b =>
+    b.addEventListener("click", ev => { ev.stopPropagation(); startRenameNode(b.dataset.rename); }));
   refreshTreeSelectionUI();
+}
+let renamingNodeId = null;
+function startRenameNode(id){
+  if(!canEdit()) return;
+  const w = work();
+  const n = nodeById(w, id);
+  if(!n) return;
+  closeTreeMenu();
+  const row = $("tree").querySelector(`[data-node="${CSS.escape(id)}"]`);
+  if(!row) return;
+  const nm = row.querySelector(".nm");
+  if(!nm || row.querySelector(".treeRename")) return;
+  renamingNodeId = id;
+  row.draggable = false;
+  const input = document.createElement("input");
+  input.type = "text"; input.className = "treeRename"; input.value = n.title;
+  input.setAttribute("aria-label", n.type === "chapter" ? "章名" : "タイトル");
+  nm.replaceWith(input);
+  const btn = row.querySelector("[data-rename]"); if(btn) btn.remove();
+  let done = false;
+  const finish = commit => {
+    if(done) return; done = true; renamingNodeId = null;
+    const value = input.value.trim();
+    if(commit && value && value !== n.title){
+      if(!canEdit()){ renderTree(); return; }
+      n.title = value; n.updated = nowISO(); w.updated = nowISO();
+      renderTree(); renderOutline(); renderBranch(); renderEditor(true); persist();
+      toast(n.type === "chapter" ? "章名を変更しました" : "名前を変更しました");
+    } else {
+      if(commit && !value) toast("名前は空にできません");
+      renderTree();
+    }
+  };
+  input.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if(e.key === "Enter" && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); finish(true); }
+    else if(e.key === "Escape"){ e.preventDefault(); finish(false); }
+  });
+  input.addEventListener("blur", () => finish(true));
+  ["click","dblclick","pointerdown","contextmenu"].forEach(t =>
+    input.addEventListener(t, e => e.stopPropagation()));
+  input.focus(); input.select();
+}
+/* ===== ツリー右クリックメニュー ===== */
+let treeMenuNodeId = null;
+let lastTreePointerType = "";
+function closeTreeMenu(){
+  treeMenuNodeId = null;
+  const m = $("treeMenu"); if(m) m.classList.remove("open");
+}
+function openTreeMenu(id, x, y){
+  const w = work();
+  const n = nodeById(w, id);
+  if(!n) return;
+  // 複数選択中なら選択を保ち、主選択だけ右クリック項目へ。未選択なら単一選択にする
+  const ids = treeSelectionIds();
+  if(ids.includes(id)) setTreeSelection(ids, id);
+  else { setTreeSelection([id], id); treeAnchorId = id; }
+  renderTree(); persist();
+  treeMenuNodeId = id;
+  const multi = treeSelectionIds().length > 1;
+  const editable = canEdit();
+  const dis = editable ? "" : " disabled";
+  const moveRoots = treeMoveRoots(w, treeSelectionIds());
+  const moving = treeSubtreeIds(w, moveRoots);
+  // 移動先候補: ルート＋章ツリー（自分・子孫は循環になるため出さない）
+  const dests = [{ id:null, label:"ルート（章の外）", depth:0 }];
+  const walkCh = (pid, depth) => childrenOf(w, pid)
+    .filter(c => c.type === "chapter" && !moving.has(c.id))
+    .forEach(c => { dests.push({ id:c.id, label:c.title, depth }); walkCh(c.id, depth + 1); });
+  walkCh(null, 0);
+  const curParent = moveRoots.length === 1 ? nodeById(w, moveRoots[0]).parentId : undefined;
+  const m = $("treeMenu");
+  m.classList.remove("flipSub");
+  m.innerHTML =
+    `<div class="menuHead">${esc(multi ? treeSelectionIds().length + "件選択中" : n.title)}</div>` +
+    (n.type !== "chapter" ? `<button data-tm="open">開く</button>` : "") +
+    `<button data-tm="addNode"${dis}>新規${isGame() ? "シーン" : "話"}${n.type === "chapter" ? "（この章の中）" : ""}</button>` +
+    `<button data-tm="addChapter"${dis}>新規章</button>` +
+    `<div class="sep"></div>` +
+    `<button data-tm="rename"${dis}>名前を変更</button>` +
+    `<div class="hasSub"><button data-tm="move"${dis} aria-haspopup="menu" aria-expanded="false">${n.type === "chapter" ? "フォルダを移動" : "移動"}${multi ? "（選択分）" : ""}　›</button>` +
+    `<div id="treeSubMenu" role="menu" aria-label="移動先">` +
+      dests.map(d => `<button data-dest="${d.id === null ? "" : esc(d.id)}"${d.id === curParent ? " disabled" : ""} style="padding-left:${10 + d.depth * 16}px">${d.id === curParent ? "✓ " : ""}${esc(d.label)}</button>`).join("") +
+    `</div></div>` +
+    `<div class="sep"></div>` +
+    `<button data-tm="del" class="danger"${dis}>削除${multi ? "（選択分）" : ""}</button>`;
+  m.classList.add("open");
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + "px";
+  m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + "px";
+  if(x + r.width + 220 > innerWidth) m.classList.add("flipSub");
+  const sub = m.querySelector("#treeSubMenu");
+  const moveBtn = m.querySelector('[data-tm="move"]');
+  const showSub = show => {
+    sub.classList.toggle("open", show);
+    moveBtn.setAttribute("aria-expanded", String(show));
+  };
+  moveBtn.addEventListener("mouseenter", () => showSub(true));
+  moveBtn.addEventListener("click", e => { e.stopPropagation(); showSub(!sub.classList.contains("open")); });
+  sub.querySelectorAll("[data-dest]").forEach(b => b.addEventListener("click", () => {
+    const destId = b.dataset.dest || null;
+    const roots = treeMoveRoots(work(), treeSelectionIds());
+    closeTreeMenu();
+    if(applyTreeMove(roots, destId, destId === null ? "root" : "inside"))
+      toast("移動しました");
+  }));
+  m.querySelectorAll("[data-tm]").forEach(b => {
+    if(b.dataset.tm === "move") return;
+    b.addEventListener("click", () => {
+      const act = b.dataset.tm;
+      const targetId = treeMenuNodeId;
+      closeTreeMenu();
+      if(act === "open") selectNode(targetId);
+      else if(act === "rename") startRenameNode(targetId);
+      else if(act === "addChapter") addNode("chapter");
+      else if(act === "addNode") addNode(isGame() ? "scene" : "episode");
+      else if(act === "del") deleteSelected();
+    });
+  });
 }
 function selectedNode(){ return nodeById(work(), S.selectedNodeId); }
 function expandAncestors(w, id){
@@ -1935,6 +2081,7 @@ function initTreeDnD(){
   // --- PC: HTML5 drag events（行全体） ---
   tree.addEventListener("dragstart", e => {
     if(readOnlyTab || bootPersistBlocked){ e.preventDefault(); return; }
+    if(e.target.closest(".treeRename") || e.target.closest("[data-rename]")){ e.preventDefault(); return; }
     const row = e.target.closest("[data-node]");
     if(!row || $("treeFilter").value.trim()){ e.preventDefault(); return; }
     beginTreeDrag(row.dataset.node);
@@ -2018,7 +2165,7 @@ function initTreeDnD(){
   const cancelLongPress = () => { if(longPress){ clearTimeout(longPress.timer); longPress = null; } };
   tree.addEventListener("pointerdown", e => {
     if(e.pointerType === "mouse") return;
-    if(e.target.closest("[data-drag-handle]")) return;
+    if(e.target.closest("[data-drag-handle]") || e.target.closest("[data-rename]") || e.target.closest(".treeRename")) return;
     const row = e.target.closest("[data-node]");
     if(!row) return;
     cancelLongPress();
@@ -2044,9 +2191,17 @@ function initTreeDnD(){
   });
   tree.addEventListener("pointerup", cancelLongPress);
   tree.addEventListener("pointercancel", cancelLongPress);
+  tree.addEventListener("pointerdown", e => { lastTreePointerType = e.pointerType || ""; });
   tree.addEventListener("contextmenu", e => {
-    if(e.target.closest("[data-node]")) e.preventDefault(); // 長押しメニューを出さない
+    const row = e.target.closest("[data-node]");
+    if(!row) return;
+    e.preventDefault(); // 長押しメニューを出さない
+    // スマホ/ペンの長押しは選択モード用。右クリック（マウス）だけメニューを出す
+    if(lastTreePointerType === "touch" || lastTreePointerType === "pen"){ lastTreePointerType = ""; return; }
+    if(e.target.closest(".treeRename")) return;
+    openTreeMenu(row.dataset.node, e.clientX, e.clientY);
   });
+  tree.addEventListener("scroll", closeTreeMenu, { passive:true });
 
   // ドラッグ直後のclickで選択が走らないようにする／空白クリックで選択解除
   tree.addEventListener("click", e => {
@@ -4726,6 +4881,7 @@ function init(){
   document.addEventListener("click", e => {
     if(!eventInside(e, ".exportWrap")) closeExportMenu();
     if(!eventInside(e, ".workSwitchWrap")) closeWorkMenu();
+    if(!eventInside(e, "#treeMenu")) closeTreeMenu();
   });
   $("btnWorkSwitch").addEventListener("click", e => { e.stopPropagation(); toggleWorkMenu(); });
   $("menuExpProject").addEventListener("click", () => { closeExportMenu(); exportProject(); });
@@ -4923,7 +5079,8 @@ function init(){
       const hadOverlay = document.querySelector(".overlay.open") ||
         document.body.classList.contains("showSettings") ||
         document.body.classList.contains("showBranchWide") ||
-        $("workMenu").classList.contains("open");
+        $("workMenu").classList.contains("open") ||
+        $("treeMenu").classList.contains("open");
       document.querySelectorAll(".overlay.open").forEach(o => {
         if(o.id !== "brokenOverlay") o.classList.remove("open"); // 退避ダイアログはEscで閉じない
       });
@@ -4931,6 +5088,7 @@ function init(){
       document.body.classList.remove("showBranchWide");
       closeExportMenu();
       closeWorkMenu();
+      closeTreeMenu();
       if(!hadOverlay && (treeSelectMode || treeSelectionIds().length > 1))
         clearTreeSelection();
       return;
