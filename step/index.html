@@ -569,7 +569,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <body>
 <header>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-22.24 -->
+<!-- STEP v2026-12-22.25 -->
 <div class="title"><svg class="titleLogo" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#66bb6a" stroke-width="5" stroke-linecap="round"><path d="M32 32 H68 M32 68 H68 M32 32 V68 M68 32 V68"/><path d="M32 32 L68 68 M68 32 L32 68"/></g><circle cx="32" cy="32" r="17" fill="#1b8a4b"/><circle cx="68" cy="32" r="17" fill="#66bb6a"/><circle cx="32" cy="68" r="17" fill="#66bb6a"/><circle cx="68" cy="68" r="17" fill="#1b8a4b"/><g fill="#fff"><circle cx="32" cy="32" r="4.5"/><circle cx="68" cy="32" r="4.5"/><circle cx="32" cy="68" r="4.5"/><circle cx="68" cy="68" r="4.5"/></g><rect x="42" y="42" width="16" height="16" rx="3" transform="rotate(45 50 50)" fill="#ffd166"/></svg>STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
 <div class="seg" role="group" aria-label="モード切り替え">
 <button id="modeNovel" data-editonly="1">小説用</button>
@@ -2812,7 +2812,10 @@ function setMode(mode, opts){
   const sel = [ta.selectionStart, ta.selectionEnd], st = ta.scrollTop;
   const hadFocus = document.activeElement === ta;
   S.mode = mode;
-  if(work()) work().mode = mode; // モードは作品ごとに覚える
+  // モードは作品ごとに覚える。ただし初期化・他タブ反映（silent）では作品側を
+  // 上書きしない（端末ごとの表示モード差で「この端末も変更した」扱いになり、
+  // Drive側の新しい版が競合になって取り込めなくなるため）
+  if(work() && !(opts && opts.silent)) work().mode = mode;
   $("modeNovel").classList.toggle("on", mode === "novel");
   $("modeGame").classList.toggle("on", mode === "game");
   document.querySelectorAll("[data-gameonly]").forEach(el => {
@@ -4848,7 +4851,8 @@ class DriveSync {
 let driveSync = null;
 let driveMeta = { desired:false, lastSyncAt:null, records:{}, deleted:{} };
 let driveConflicts = new Map(); // workId -> {kind:"edit"|"deleted", title, remoteWork, remoteHash, fileId, folderId, remoteSavedAt}
-let driveBusy = false, driveQueued = false, driveTimer = null, driveLastError = "";
+let driveBusy = false, driveQueued = false, driveQueuedReason = "", driveTimer = null, driveLastError = "";
+let driveLastForegroundSyncAt = 0;
 function driveLoadMeta(){
   try {
     const raw = localStorage.getItem(DRIVE_LS_KEY);
@@ -4966,6 +4970,19 @@ function driveHeaderNote(){
   const n = driveUnsyncedCount();
   if(n) return "Drive未同期 " + n + " 件";
   return ""; // 同期済みのときは通常の保存先表示に戻す
+}
+function driveQueueSync(reason){
+  driveQueued = true;
+  // 手動・保存・接続の同期は、後回しになっても完了トーストを出す理由を残す
+  if(["manual","connect","save"].includes(reason) || !driveQueuedReason)
+    driveQueuedReason = reason || "queued";
+}
+function driveRunQueued(){
+  if(!driveQueued) return;
+  driveQueued = false;
+  const reason = driveQueuedReason || "queued";
+  driveQueuedReason = "";
+  driveSyncNow(reason);
 }
 function driveSettingsHtml(){
   const connected = driveSync && driveSync.connected;
@@ -5142,16 +5159,24 @@ async function driveDiscover(){
     for(const f of files){
       if(!/\.stpf$/i.test(f.name)) continue;
       const known = knownByFile.get(f.id);
+      // 同じ作品のファイルが複数ある場合（重複フォルダ等）は新しい方を採用する。
+      // 後から見つけた古いファイルで上書きすると、最新版が取り込まれない。
+      const putRemote = (id, entry) => {
+        const prev = byWork.get(id);
+        if(!prev || String(entry.modifiedTime || "") >= String(prev.modifiedTime || ""))
+          byWork.set(id, entry);
+      };
       if(known && known.record.remoteModifiedTime &&
-         known.record.remoteModifiedTime === f.modifiedTime && !driveConflicts.has(known.id)){
-        // 前回同期からDrive側が変わっていない: ダウンロードせずハッシュだけ使う
-        byWork.set(known.id, { fileId:f.id, folderId:folder.id, fileName:f.name,
+         known.record.remoteModifiedTime === f.modifiedTime){
+        // 前回同期からDrive側が変わっていない: ダウンロードせずハッシュだけ使う。
+        // 競合中でも同じ（競合の再判定はこのハッシュでできる）
+        putRemote(known.id, { fileId:f.id, folderId:folder.id, fileName:f.name,
           modifiedTime:f.modifiedTime, hash:known.record.baseHash, work:null, savedAt:null });
         continue;
       }
       try {
         const parsed = driveParsePayload(await driveSync.downloadText(f.id));
-        byWork.set(parsed.work.id, { fileId:f.id, folderId:folder.id, fileName:f.name,
+        putRemote(parsed.work.id, { fileId:f.id, folderId:folder.id, fileName:f.name,
           modifiedTime:f.modifiedTime, hash:parsed.hash, work:parsed.work, savedAt:parsed.savedAt });
       } catch(e){ /* 読めないファイルは触らず残す */ }
     }
@@ -5161,7 +5186,7 @@ async function driveDiscover(){
 async function driveSyncNow(reason){
   if(!driveMeta.desired || readOnlyTab || bootPersistBlocked) return;
   if(!driveSync || !driveSync.connected){ renderSaveState(); return; }
-  if(driveBusy){ driveQueued = true; return; }
+  if(driveBusy){ driveQueueSync(reason); return; }
   driveBusy = true; renderSaveState();
   if(document.body.classList.contains("showSettings") && setCat === "save") renderSettings();
   let applied = 0, uploaded = 0;
@@ -5172,7 +5197,7 @@ async function driveSyncNow(reason){
       const r = remote.get(id), rec = driveMeta.records[id];
       if(!r){ delete driveMeta.deleted[id]; delete driveMeta.records[id]; continue; }
       if(rec && r.hash !== rec.baseHash){
-        if(!driveConflicts.has(id)) driveConflicts.set(id, { kind:"deleted",
+        driveConflicts.set(id, { kind:"deleted",
           title: r.work ? r.work.title : "（削除した作品）", remoteWork:r.work,
           remoteHash:r.hash, fileId:r.fileId, folderId:r.folderId, remoteSavedAt:r.savedAt });
         continue;
@@ -5183,23 +5208,29 @@ async function driveSyncNow(reason){
     }
     // ローカルの各作品
     for(const w of [...S.works]){
-      if(driveConflicts.has(w.id)) continue; // 競合未解決の間は触らない
+      // 競合中でも毎回再判定する（Drive側がさらに新しくなっていたら競合表示を
+      // 最新化し、競合が解消していたら通常の取り込み／アップロードに戻す。
+      // 以前は競合中は丸ごと飛ばしていたため、手動同期しても古い競合のまま
+      // 最新内容が反映されなかった）
       const r = remote.get(w.id), rec = driveMeta.records[w.id];
       const judge = driveJudge(rec ? rec.baseHash : null, driveWorkHash(w), r ? r.hash : null);
       if(judge === "upload"){
         const info = await driveUploadWork(w, r);
         driveRecordSynced(w, info); uploaded++;
+        driveConflicts.delete(w.id);
       } else if(judge === "download"){
         const rw = r.work || driveParsePayload(await driveSync.downloadText(r.fileId)).work;
         driveApplyRemoteWork(rw);
         driveRecordSynced(rw, { fileId:r.fileId, folderId:r.folderId, modifiedTime:r.modifiedTime });
         applied++;
+        driveConflicts.delete(w.id);
       } else if(judge === "conflict"){
         const rw = r.work || driveParsePayload(await driveSync.downloadText(r.fileId)).work;
         driveConflicts.set(w.id, { kind:"edit", title:w.title, remoteWork:rw,
           remoteHash:r.hash, fileId:r.fileId, folderId:r.folderId, remoteSavedAt:r.savedAt });
       } else { // same
         if(r) driveRecordSynced(w, { fileId:r.fileId, folderId:r.folderId, modifiedTime:r.modifiedTime });
+        driveConflicts.delete(w.id);
       }
       remote.delete(w.id);
     }
@@ -5214,19 +5245,20 @@ async function driveSyncNow(reason){
     driveMeta.lastSyncAt = nowISO(); driveSaveMeta();
     driveLastError = "";
     if(driveConflicts.size)
-      toast("Drive同期で競合が " + driveConflicts.size + " 件あります。設定＞保存先でどちらを残すか選んでください", 7000);
-    else if(reason === "connect" || reason === "manual")
+      toast("Drive同期で競合が " + driveConflicts.size + " 件あり、その作品はまだ反映されていません。設定＞保存先でどちらを残すか選んでください", 8000);
+    else if(applied)
+      toast("Driveから " + applied + " 件取り込みました" +
+        (uploaded ? "（アップロード " + uploaded + " 件）" : ""));
+    else if(reason === "connect" || reason === "manual" || reason === "save")
       toast("Drive同期が終わりました" +
-        (uploaded ? "（アップロード " + uploaded + " 件" : "") +
-        (applied ? (uploaded ? "／" : "（") + "取り込み " + applied + " 件" : "") +
-        (uploaded || applied ? "）" : ""));
+        (uploaded ? "（アップロード " + uploaded + " 件）" : "（変更なし）"));
   } catch(e){
     driveLastError = driveHumanError(e);
-    if(reason === "connect" || reason === "manual") toast(driveLastError, 6000);
+    if(["connect","manual","save"].includes(reason)) toast(driveLastError, 6000);
   } finally {
     driveBusy = false;
     driveRerenderAfterSync();
-    if(driveQueued){ driveQueued = false; driveSyncNow("queued"); }
+    driveRunQueued();
   }
 }
 async function driveAutoUpload(){
@@ -5234,13 +5266,16 @@ async function driveAutoUpload(){
   // Drive側が前回同期から変わっていたら、潰さず全体同期（競合判定）へ回す
   if(!driveMeta.desired || readOnlyTab || bootPersistBlocked) return;
   if(!driveSync || !driveSync.connected){ renderSaveState(); return; }
-  if(driveBusy){ driveQueued = true; return; }
+  if(driveBusy){ driveQueueSync("auto"); return; }
   const changed = S.works.filter(w => {
     const r = driveMeta.records[w.id];
     return !driveConflicts.has(w.id) && (!r || r.baseHash !== driveWorkHash(w));
   });
   if(!changed.length && !Object.keys(driveMeta.deleted).length){ renderSaveState(); return; }
-  if(changed.some(w => !driveMeta.records[w.id]) || Object.keys(driveMeta.deleted).length){
+  if(changed.some(w => !driveMeta.records[w.id] || !driveMeta.records[w.id].remoteModifiedTime) ||
+     Object.keys(driveMeta.deleted).length){
+    // 記録が無い／Drive側の更新時刻が分からない作品は、盲目的に上書きせず
+    // 全体同期（競合判定・取り込み含む）へ回す
     driveSyncNow("auto"); return;
   }
   driveBusy = true; renderSaveState();
@@ -5259,7 +5294,7 @@ async function driveAutoUpload(){
     driveLastError = driveHumanError(e); // 自動同期の失敗は表示だけ。編集は止めない
   } finally {
     if(driveBusy){ driveBusy = false; driveRerenderAfterSync(); }
-    if(driveQueued){ driveQueued = false; driveSyncNow("queued"); }
+    driveRunQueued();
   }
 }
 async function driveResolveConflict(workId, choice){
@@ -5417,7 +5452,7 @@ function applyImportedState(resetHist){
   loadCollapsed(work());
   if(S.currentNodeId) expandAncestors(work(), S.currentNodeId);
   applyAppearance(); applyPanes();
-  setMode(S.mode || "novel", { silent:true });
+  setMode((work() && work().mode) || S.mode || "novel", { silent:true });
   renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags(); renderBranch(); renderProblems();
   closeSettings();
   persist();
@@ -6055,7 +6090,7 @@ async function reloadFromStorage(){
     loadCollapsed(work());
     if(S.currentNodeId) expandAncestors(work(), S.currentNodeId);
     applyAppearance(); applyPanes();
-    setMode(S.mode || "novel", { silent:true });
+    setMode((work() && work().mode) || S.mode || "novel", { silent:true });
     renderTree(); renderEditor(); renderOutline(); renderChoices();
     renderFlags(); renderBranch(); renderProblems();
     return true;
@@ -6077,7 +6112,7 @@ function applyRemoteState(st){
     loadCollapsed(work());
     if(S.currentNodeId) expandAncestors(work(), S.currentNodeId);
     applyAppearance(); applyPanes();
-    setMode(S.mode || "novel", { silent:true });
+    setMode((work() && work().mode) || S.mode || "novel", { silent:true });
     renderTree(); renderEditor(true); renderOutline(); renderChoices();
     renderFlags(); renderBranch(); renderProblems();
     if(document.body.classList.contains("showSettings")) renderSettings();
@@ -6138,7 +6173,7 @@ function init(){
   if(S.currentNodeId) expandAncestors(work(), S.currentNodeId); // 表示用のみ
   document.querySelectorAll("[data-editonly]").forEach(el => el.classList.add("editOnly"));
   applyAppearance(); applyPanes(); initTreeDnD();
-  setMode(S.mode || "novel", { silent:true });
+  setMode((work() && work().mode) || S.mode || "novel", { silent:true });
   renderTree(); renderEditor(); renderOutline(); renderChoices(); renderFlags();
   renderBranch(); renderProblems(); renderSaveState();
   updateBanner();
@@ -6470,13 +6505,29 @@ function init(){
   // 閉じる直前・非表示時に保存を確定する（デバウンス待ちで失わない）
   window.addEventListener("beforeunload", flushPersist);
   document.addEventListener("visibilitychange", () => {
-    if(document.visibilityState === "hidden"){ flushPersist(); return; }
+    if(document.visibilityState === "hidden"){
+      flushPersist();
+      // 非表示になる前に未同期分をすぐ送る（編集後4秒の間引き待ちのまま
+      // 閉じたりスリープしたりすると、Drive側が古いままになるため）
+      if(driveMeta.desired && !readOnlyTab && !bootPersistBlocked &&
+         driveSync && driveSync.connected && driveUnsyncedCount() > 0){
+        clearTimeout(driveTimer);
+        driveAutoUpload();
+      }
+      return;
+    }
     // タブ復帰時: ポップアップ取得はしない（ブロックされる）。
     // 保存済みトークン（別タブが更新した分含む）の復元と期限切れ表示だけ行う。
     // 再取得は次のユーザー操作（driveGestureAuth）で。
+    // 既に接続中なら、別端末の変更を取り込むため全体同期する
+    // （開きっぱなしのスマホでは起動時復元が走らず、最新が反映されなかった）。
     if(driveMeta.desired && !readOnlyTab && !bootPersistBlocked && driveSync){
       driveSync.maybeRefresh();
       if(!driveSync.connected) driveTryRestore();
+      else if(Date.now() - driveLastForegroundSyncAt > 20000){
+        driveLastForegroundSyncAt = Date.now();
+        driveSyncNow("foreground");
+      }
     }
   });
   // ブラウザ準拠テーマ: OS／ブラウザ側の配色変更へリアルタイム追従
