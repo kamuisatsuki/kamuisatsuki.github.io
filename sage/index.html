@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-24.1';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-24.2';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 const GA_BUTTON_LABELS={"helpBtn": "使い方", "darkBtn": "ダークモード切替", "noteNew": "記事：新規", "noteDuplicate": "記事：複製", "noteDelete": "記事：削除", "notesBackup": "記事：全下書きをファイルに保存", "notesRestore": "記事：全下書き読込", "noteCopy": "記事：本文コピー", "noteMdDownload": "記事：.mdダウンロード", "noteMdBtn": "記事：.md書き出し", "openImgEditor": "記事：画像エディタで作る", "noteImgBtn": "記事：サイズ最適化して添付", "noteImgRemove": "記事：画像を外す", "noteUndoBtn": "記事：アンドゥ", "noteRedoBtn": "記事：リドゥ", "noteFindBtn": "記事：検索", "noteReplaceBtn": "記事：置換", "noteReplaceAllBtn": "記事：すべて置換", "noteNew2": "記事一覧：新規", "ieClose": "画像：下書きへ戻る", "ieTplBtn": "画像：新規作成", "ieLayersBtn": "画像：レイヤー", "ieUndo": "画像：アンドゥ", "ieRedo": "画像：リドゥ", "ieSaveProject": "画像：作業ファイルを保存", "ieLoadProject": "画像：作業ファイル読込", "ieRestorePrev": "画像：前回の作業を復元", "ieBrokenExport": "画像：壊れたデータを書き出す", "ieBrokenDelete": "画像：退避を削除", "ieExport": "画像：画像を書き出して添付", "ieExportPdf": "画像：簡易PDF", "ieExportPsd": "画像：簡易PSD", "ieMCopy": "画像（下部バー）：コピー", "ieMCut": "画像（下部バー）：カット", "ieMPaste": "画像（下部バー）：ペースト", "ieMDup": "画像（下部バー）：複製", "ieMDel": "画像（下部バー）：削除", "ieCustomApply": "画像：サイズ適用", "ieZoomFit": "画像：全体表示", "ieZoomOut": "画像：縮小", "ieZoomIn": "画像：拡大", "ieZoom100": "画像：ビューのリセット", "ieToolSelect": "画像：選択ツール", "ieHand": "画像：手のひらツール", "ieShortcuts": "画像：ショートカット一覧", "ieAddImg": "画像：画像を追加", "ieReplaceImg": "画像：写真を差し替え", "ieAddText": "画像：文字を追加", "ieAddShape": "画像：図形を追加", "ieSwapFillStroke": "画像：塗りと縁取りを入れ替え", "ieShadowXReset": "影：横ずれリセット", "ieShadowYReset": "影：縦ずれリセット", "ieTextureImgBtn": "質感：画像を選ぶ", "ieFontBtn": "文字：フォントを選ぶ", "ieScaleXReset": "文字：横比率リセット", "ieScaleYReset": "文字：縦比率リセット", "ieAngleReset": "変形：角度リセット", "ieRatioLock": "変形：縦横比を固定", "ieFront": "配置：前面へ", "ieBack": "配置：背面へ", "ieDuplicate": "配置：複製", "ieCopy": "配置：コピー", "iePaste": "配置：ペースト", "ieCrop": "画像：トリミング", "ieKey": "画像：背景切り抜き", "ieGroup": "配置：グループ化", "ieUngroup": "配置：グループ解除", "ieMask": "配置：マスク作成", "ieUnmask": "配置：マスク解除", "ieDelete": "配置：削除", "ieCropReset": "トリミング：全体に戻す", "ieCropCancel": "トリミング：キャンセル", "ieCropApply": "トリミング：適用", "ieKeyAuto": "背景切り抜き：背景色を拾い直す", "ieKeyGreen": "背景切り抜き：グリーンバック", "ieKeyBlue": "背景切り抜き：ブルーバック", "ieKeySeedMode": "背景切り抜き：残った背景を指定", "ieKeyRemove": "背景切り抜き：切り抜き解除", "ieKeyCancel": "背景切り抜き：キャンセル", "ieKeyApply": "背景切り抜き：適用", "ieTplCancel": "テンプレート：キャンセル", "ieLayersClose": "レイヤー：閉じる", "ieFxReset": "効果：リセット"};
@@ -2469,7 +2469,13 @@ $('ieCanvasWrap').addEventListener('wheel',ev=>{
 },{passive:false});
 
 // --- 手のひらツール（パン） ---
-function ieHandleHit(){return Math.max(24,28/(ieView.mode==='fit'?ieView.scale:ieView.zoom));}
+function ieHandleHit(pointerType,m){
+  // ハンドルの当たり判定は画面上で半径16px（マウスは12px）。小さい要素では中心を掴んで移動できるよう上限を付ける
+  const scale=ieView.mode==='fit'?ieView.scale:ieView.zoom;
+  let hit=(pointerType==='touch'?16:12)/Math.max(.01,scale);
+  if(m)hit=Math.min(hit,Math.max(6/Math.max(.01,scale),Math.min(m.w,m.h)/3));
+  return hit;
+}
 function ieHandActive(){return ieView.hand||ieView.space;}
 function ieUpdateHandCursor(){
   ieCanvas().style.cursor=(ieView.space&&window.__ieCtrlDown&&window.__ieAltDown)?'zoom-out':(ieView.space&&window.__ieCtrlDown)?'zoom-in':ieHandActive()?'grab':(ieView.zoomTool==='out'?'zoom-out':ieView.zoomTool?'zoom-in':'');
@@ -3464,7 +3470,7 @@ $('ieCanvasWrap').addEventListener('pointerdown', ev=>{
     if(b){
       const handles=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]];
       for(const [dir,fx,fy] of handles){
-        if(Math.abs(p.x-(b.x+b.w*fx))<ieHandleHit()&&Math.abs(p.y-(b.y+b.h*fy))<ieHandleHit()){
+        if(Math.abs(p.x-(b.x+b.w*fx))<ieHandleHit(ev.pointerType,b)&&Math.abs(p.y-(b.y+b.h*fy))<ieHandleHit(ev.pointerType,b)){
           ie.drag={mode:'scaleMulti',dir,start:p,bounds:b,
             orig:b.sel.map(idx=>({idx,layer:{...ie.layers[idx]},m:ieMeasure(ie.layers[idx])}))};
           ieCanvas().setPointerCapture(ev.pointerId);return;
@@ -3477,8 +3483,8 @@ $('ieCanvasWrap').addEventListener('pointerdown', ev=>{
     const l=ie.layers[ie.sel], m=ieMeasure(l);
     const cx=l.x+m.w/2, cy=l.y+m.h/2;
     const lp=toLocal(l,m);
-    const hit=ieHandleHit(), out=hit*1.8;
-    const nearCorner=[[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>
+    const hit=ieHandleHit(ev.pointerType,m), out=hit*1.8;
+    const nearCorner=(lp.x<l.x||lp.x>l.x+m.w||lp.y<l.y||lp.y>l.y+m.h)&&[[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>
       Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out);
     if(nearCorner){
       ie.drag={mode:'rotate',start:p,orig:{...l},cx,cy,startAngle:Math.atan2(p.y-cy,p.x-cx)};
@@ -3491,7 +3497,7 @@ $('ieCanvasWrap').addEventListener('pointerdown', ev=>{
     const lp=toLocal(l,m);
     const handles=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]];
     for(const [dir,fx,fy] of handles){
-      if(Math.abs(lp.x-(l.x+m.w*fx))<ieHandleHit() && Math.abs(lp.y-(l.y+m.h*fy))<ieHandleHit()){
+      if(Math.abs(lp.x-(l.x+m.w*fx))<ieHandleHit(ev.pointerType,m) && Math.abs(lp.y-(l.y+m.h*fy))<ieHandleHit(ev.pointerType,m)){
         ie.drag={mode:'scale', dir, start:p, orig:{...l}, m};
         ieCanvas().setPointerCapture(ev.pointerId); return;
       }
@@ -3559,7 +3565,7 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
         const handles=[['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]];
         const curs={n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize',ne:'nesw-resize',sw:'nesw-resize',nw:'nwse-resize',se:'nwse-resize'};
         for(const [dir,fx,fy] of handles){
-          if(Math.abs(p0.x-(b.x+b.w*fx))<ieHandleHit()&&Math.abs(p0.y-(b.y+b.h*fy))<ieHandleHit()){cursor=curs[dir];break;}
+          if(Math.abs(p0.x-(b.x+b.w*fx))<ieHandleHit(ev.pointerType,b)&&Math.abs(p0.y-(b.y+b.h*fy))<ieHandleHit(ev.pointerType,b)){cursor=curs[dir];break;}
         }
         if(cursor==='default'&&p0.x>=b.x&&p0.x<=b.x+b.w&&p0.y>=b.y&&p0.y<=b.y+b.h)cursor='move';
       }
@@ -3573,7 +3579,7 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
       const base={n:0,ne:45,e:90,se:135,s:180,sw:225,w:270,nw:315};
       const names=['ns-resize','nesw-resize','ew-resize','nwse-resize'];
       for(const [dir,fx,fy] of handles){
-        if(Math.abs(lp.x-(l.x+m.w*fx))<ieHandleHit()&&Math.abs(lp.y-(l.y+m.h*fy))<ieHandleHit()){
+        if(Math.abs(lp.x-(l.x+m.w*fx))<ieHandleHit(ev.pointerType,m)&&Math.abs(lp.y-(l.y+m.h*fy))<ieHandleHit(ev.pointerType,m)){
           const deg=((base[dir]+(l.angle||0))%180+180)%180;
           cursor=names[Math.round(deg/45)%4];
           break;
@@ -3587,7 +3593,7 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
       const cx=l.x+m.w/2,cy=l.y+m.h/2,a=-(l.angle||0)*Math.PI/180;
       const dx=p0.x-cx,dy=p0.y-cy;
       const lp={x:cx+dx*Math.cos(a)-dy*Math.sin(a),y:cy+dx*Math.sin(a)+dy*Math.cos(a)};
-      const hit=ieHandleHit(),out=hit*1.8;
+      const hit=ieHandleHit(ev.pointerType,m),out=hit*1.8;
       if([[l.x,l.y],[l.x+m.w,l.y],[l.x+m.w,l.y+m.h],[l.x,l.y+m.h]].some(([hx,hy])=>Math.abs(lp.x-hx)>=hit*0.6&&Math.abs(lp.x-hx)<out&&Math.abs(lp.y-hy)>=hit*0.6&&Math.abs(lp.y-hy)<out))cursor="url('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22/%3E%3C/svg%3E') 12 12, grab";
     }
     if(cursor==='move'&&ev.altKey)cursor='copy';
