@@ -64,10 +64,6 @@ img{display:block;max-width:100%}
     linear-gradient(90deg,rgba(24,20,18,.80) 0%,rgba(24,20,18,.58) 42%,rgba(24,20,18,.14) 72%,rgba(24,20,18,0) 100%),
     linear-gradient(0deg,rgba(24,20,18,.45),rgba(24,20,18,0) 45%);
 }
-.hero-art-note{
-  position:absolute;right:14px;bottom:26px;
-  font-size:11px;color:rgba(255,255,255,.65);letter-spacing:.06em;
-}
 .hero-copy{
   position:relative;padding:88px var(--x) 104px;color:#f5f1ec;
   text-shadow:0 1px 14px rgba(20,16,14,.55);

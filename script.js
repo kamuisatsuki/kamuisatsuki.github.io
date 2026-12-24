@@ -161,7 +161,7 @@
     bubble.textContent = lines[idx % lines.length];
     idx++;
     /* 右半分にいるときは吹き出しを左向きに出す（画面外へのはみ出し防止） */
-    var catX = reduced ? window.innerWidth : x;
+    var catX = reduced ? window.innerWidth : x + wrap.offsetWidth / 2;
     bubble.style.left = catX > window.innerWidth / 2 ? "auto" : "";
     bubble.style.right = catX > window.innerWidth / 2 ? "78px" : "";
     wrap.classList.add("talk", "hop");
