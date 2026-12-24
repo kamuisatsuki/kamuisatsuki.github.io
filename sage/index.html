@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-24.10';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-24.11';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 const GA_BUTTON_LABELS={"helpBtn": "使い方", "darkBtn": "ダークモード切替", "noteNew": "記事：新規", "noteDuplicate": "記事：複製", "noteDelete": "記事：削除", "notesBackup": "記事：全下書きをファイルに保存", "notesRestore": "記事：全下書き読込", "noteCopy": "記事：本文コピー", "noteMdDownload": "記事：.mdダウンロード", "noteMdBtn": "記事：.md書き出し", "openImgEditor": "記事：画像エディタで作る", "noteImgBtn": "記事：サイズ最適化して添付", "noteImgRemove": "記事：画像を外す", "noteUndoBtn": "記事：アンドゥ", "noteRedoBtn": "記事：リドゥ", "noteFindBtn": "記事：検索", "noteReplaceBtn": "記事：置換", "noteReplaceAllBtn": "記事：すべて置換", "noteNew2": "記事一覧：新規", "ieClose": "画像：下書きへ戻る", "ieTplBtn": "画像：新規作成", "ieLayersBtn": "画像：レイヤー", "ieUndo": "画像：アンドゥ", "ieRedo": "画像：リドゥ", "ieSaveProject": "画像：作業ファイルを保存", "ieLoadProject": "画像：作業ファイル読込", "ieRestorePrev": "画像：前回の作業を復元", "ieBrokenExport": "画像：壊れたデータを書き出す", "ieBrokenDelete": "画像：退避を削除", "ieExport": "画像：画像を書き出して添付", "ieExportPdf": "画像：簡易PDF", "ieExportPsd": "画像：簡易PSD", "ieMCopy": "画像（下部バー）：コピー", "ieMCut": "画像（下部バー）：カット", "ieMPaste": "画像（下部バー）：ペースト", "ieMDup": "画像（下部バー）：複製", "ieMDel": "画像（下部バー）：削除", "ieCustomApply": "画像：サイズ適用", "ieZoomFit": "画像：全体表示", "ieZoomOut": "画像：縮小", "ieZoomIn": "画像：拡大", "ieZoom100": "画像：ビューのリセット", "ieToolSelect": "画像：選択ツール", "ieHand": "画像：手のひらツール", "ieShortcuts": "画像：ショートカット一覧", "ieAddImg": "画像：画像を追加", "ieReplaceImg": "画像：写真を差し替え", "ieAddText": "画像：文字を追加", "ieAddShape": "画像：図形を追加", "ieSwapFillStroke": "画像：塗りと縁取りを入れ替え", "ieShadowXReset": "影：横ずれリセット", "ieShadowYReset": "影：縦ずれリセット", "ieTextureImgBtn": "質感：画像を選ぶ", "ieFontBtn": "文字：フォントを選ぶ", "ieScaleXReset": "文字：横比率リセット", "ieScaleYReset": "文字：縦比率リセット", "ieAngleReset": "変形：角度リセット", "ieRatioLock": "変形：縦横比を固定", "ieFront": "配置：前面へ", "ieBack": "配置：背面へ", "ieDuplicate": "配置：複製", "ieCopy": "配置：コピー", "iePaste": "配置：ペースト", "ieCrop": "画像：トリミング", "ieKey": "画像：背景切り抜き", "ieGroup": "配置：グループ化", "ieUngroup": "配置：グループ解除", "ieMask": "配置：マスク作成", "ieUnmask": "配置：マスク解除", "ieDelete": "配置：削除", "ieCropReset": "トリミング：全体に戻す", "ieCropCancel": "トリミング：キャンセル", "ieCropApply": "トリミング：適用", "ieKeyAuto": "背景切り抜き：背景色を拾い直す", "ieKeyGreen": "背景切り抜き：グリーンバック", "ieKeyBlue": "背景切り抜き：ブルーバック", "ieKeySeedMode": "背景切り抜き：残った背景を指定", "ieKeyRemove": "背景切り抜き：切り抜き解除", "ieKeyCancel": "背景切り抜き：キャンセル", "ieKeyApply": "背景切り抜き：適用", "ieTplCancel": "テンプレート：キャンセル", "ieLayersClose": "レイヤー：閉じる", "ieFxReset": "効果：リセット", "ieNudgeUp": "方向ボタン：上", "ieNudgeDown": "方向ボタン：下", "ieNudgeLeft": "方向ボタン：左", "ieNudgeRight": "方向ボタン：右", "ieNudgeStep": "方向ボタン：移動量切替", "sageDriveBtn": "Drive同期", "sageDriveConnect": "Drive：接続", "sageDriveDisconnect": "Drive：解除", "sageDriveNow": "Drive：今すぐ同期"};
@@ -6197,9 +6197,13 @@ function sageDriveInit(){
   }
   document.addEventListener("pointerdown",sageDriveGestureAuth,true);
   document.addEventListener("keydown",sageDriveGestureAuth,true);
+  // 他端末の変更を取り込むため、復帰時と定期的にも同期する
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sageDriveSyncNow("visible");});
+  window.addEventListener("focus",()=>sageDriveSyncNow("focus"));
+  setInterval(()=>sageDriveSyncNow("periodic"),60000);
   sageDriveRender();
 }
-$("sageDriveBtn").onclick=()=>{sageDriveRender();$("sageDriveDialog").showModal();};
+$("sageDriveBtn").onclick=()=>{sageDriveRender();$("sageDriveDialog").showModal();sageDriveSyncNow("dialog");};
 $("sageDriveConnect").onclick=async()=>{
   try{
     await sageDriveEnsureGis();
