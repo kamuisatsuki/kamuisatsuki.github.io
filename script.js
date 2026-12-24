@@ -127,13 +127,14 @@
   var lines = ["ごはん", "草", "にゃーん", "んにゃーん？", "シャーーッッ！！"];
   var idx = 0;
 
+  var x = 24, dir = 1, speed = 52, last = null, pausedUntil = 0, talkTimer = null;
+
   if (reduced) {
     /* 動きを減らす設定では、右下で座って待つだけ */
     wrap.style.left = "auto";
     wrap.style.right = "14px";
     img.src = "images/cat-still.png";
   } else {
-    var x = 24, dir = 1, speed = 52, last = null, pausedUntil = 0;
     btn.classList.add("flip");
     wrap.classList.add("walking");
     function frame(t) {
@@ -154,18 +155,23 @@
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-
-    btn.addEventListener("click", function () {
-      bubble.textContent = lines[idx % lines.length];
-      idx++;
-      wrap.classList.add("talk", "hop");
-      img.src = "images/cat-still.png";
-      pausedUntil = performance.now() + 2200;
-      track("cat", "歩く猫");
-      setTimeout(function () {
-        wrap.classList.remove("talk", "hop");
-        img.src = "images/cat-walk.gif";
-      }, 2200);
-    });
   }
+
+  btn.addEventListener("click", function () {
+    bubble.textContent = lines[idx % lines.length];
+    idx++;
+    /* 右半分にいるときは吹き出しを左向きに出す（画面外へのはみ出し防止） */
+    var catX = reduced ? window.innerWidth : x;
+    bubble.style.left = catX > window.innerWidth / 2 ? "auto" : "";
+    bubble.style.right = catX > window.innerWidth / 2 ? "78px" : "";
+    wrap.classList.add("talk", "hop");
+    img.src = "images/cat-still.png";
+    pausedUntil = performance.now() + 2200;
+    track("cat", "歩く猫");
+    clearTimeout(talkTimer);
+    talkTimer = setTimeout(function () {
+      wrap.classList.remove("talk", "hop");
+      if (!reduced) img.src = "images/cat-walk.gif";
+    }, 2200);
+  });
 })();
