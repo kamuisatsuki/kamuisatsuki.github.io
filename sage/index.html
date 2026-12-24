@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-23.3';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-24.1';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 const GA_BUTTON_LABELS={"helpBtn": "使い方", "darkBtn": "ダークモード切替", "noteNew": "記事：新規", "noteDuplicate": "記事：複製", "noteDelete": "記事：削除", "notesBackup": "記事：全下書きをファイルに保存", "notesRestore": "記事：全下書き読込", "noteCopy": "記事：本文コピー", "noteMdDownload": "記事：.mdダウンロード", "noteMdBtn": "記事：.md書き出し", "openImgEditor": "記事：画像エディタで作る", "noteImgBtn": "記事：サイズ最適化して添付", "noteImgRemove": "記事：画像を外す", "noteUndoBtn": "記事：アンドゥ", "noteRedoBtn": "記事：リドゥ", "noteFindBtn": "記事：検索", "noteReplaceBtn": "記事：置換", "noteReplaceAllBtn": "記事：すべて置換", "noteNew2": "記事一覧：新規", "ieClose": "画像：下書きへ戻る", "ieTplBtn": "画像：新規作成", "ieLayersBtn": "画像：レイヤー", "ieUndo": "画像：アンドゥ", "ieRedo": "画像：リドゥ", "ieSaveProject": "画像：作業ファイルを保存", "ieLoadProject": "画像：作業ファイル読込", "ieRestorePrev": "画像：前回の作業を復元", "ieBrokenExport": "画像：壊れたデータを書き出す", "ieBrokenDelete": "画像：退避を削除", "ieExport": "画像：画像を書き出して添付", "ieExportPdf": "画像：簡易PDF", "ieExportPsd": "画像：簡易PSD", "ieMCopy": "画像（下部バー）：コピー", "ieMCut": "画像（下部バー）：カット", "ieMPaste": "画像（下部バー）：ペースト", "ieMDup": "画像（下部バー）：複製", "ieMDel": "画像（下部バー）：削除", "ieCustomApply": "画像：サイズ適用", "ieZoomFit": "画像：全体表示", "ieZoomOut": "画像：縮小", "ieZoomIn": "画像：拡大", "ieZoom100": "画像：ビューのリセット", "ieToolSelect": "画像：選択ツール", "ieHand": "画像：手のひらツール", "ieShortcuts": "画像：ショートカット一覧", "ieAddImg": "画像：画像を追加", "ieReplaceImg": "画像：写真を差し替え", "ieAddText": "画像：文字を追加", "ieAddShape": "画像：図形を追加", "ieSwapFillStroke": "画像：塗りと縁取りを入れ替え", "ieShadowXReset": "影：横ずれリセット", "ieShadowYReset": "影：縦ずれリセット", "ieTextureImgBtn": "質感：画像を選ぶ", "ieFontBtn": "文字：フォントを選ぶ", "ieScaleXReset": "文字：横比率リセット", "ieScaleYReset": "文字：縦比率リセット", "ieAngleReset": "変形：角度リセット", "ieRatioLock": "変形：縦横比を固定", "ieFront": "配置：前面へ", "ieBack": "配置：背面へ", "ieDuplicate": "配置：複製", "ieCopy": "配置：コピー", "iePaste": "配置：ペースト", "ieCrop": "画像：トリミング", "ieKey": "画像：背景切り抜き", "ieGroup": "配置：グループ化", "ieUngroup": "配置：グループ解除", "ieMask": "配置：マスク作成", "ieUnmask": "配置：マスク解除", "ieDelete": "配置：削除", "ieCropReset": "トリミング：全体に戻す", "ieCropCancel": "トリミング：キャンセル", "ieCropApply": "トリミング：適用", "ieKeyAuto": "背景切り抜き：背景色を拾い直す", "ieKeyGreen": "背景切り抜き：グリーンバック", "ieKeyBlue": "背景切り抜き：ブルーバック", "ieKeySeedMode": "背景切り抜き：残った背景を指定", "ieKeyRemove": "背景切り抜き：切り抜き解除", "ieKeyCancel": "背景切り抜き：キャンセル", "ieKeyApply": "背景切り抜き：適用", "ieTplCancel": "テンプレート：キャンセル", "ieLayersClose": "レイヤー：閉じる", "ieFxReset": "効果：リセット"};
@@ -2559,16 +2559,14 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
 const iePanEnd=()=>{if(iePanDrag){iePanDrag=null;ieUpdateHandCursor();}};
 $('ieCanvasWrap').addEventListener('pointerup',iePanEnd,true);
 $('ieCanvasWrap').addEventListener('pointercancel',iePanEnd,true);
-// --- ピンチ（2本指で拡大縮小＋移動） ---
+// --- ピンチ（2本指でキャンバスの拡大縮小＋移動。オブジェクトは拡大しない） ---
 const iePointers=new Map();let iePinch=null,iePinchBlock=false;
 $('ieCanvasWrap').addEventListener('pointerdown',ev=>{
   if(ev.pointerType!=='touch')return;
   iePointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   if(iePointers.size===2){
     const [a,b]=[...iePointers.values()];
-    const _objs=ieSelected().map(i=>ie.layers[i]).filter(l=>l&&!l.frame&&!l.locked).map(l=>{const m=ieMeasure(l);return{l,x:l.x,y:l.y,w:l.w,h:l.h,size:l.size,angle:l.angle||0,mw:m.w,mh:m.h,fx:l.fx,clip:l.clip?{...l.clip}:null};});
-    const _bc=_objs.length?{x:_objs.reduce((s,o)=>s+o.x+o.mw/2,0)/_objs.length,y:_objs.reduce((s,o)=>s+o.y+o.mh/2,0)/_objs.length}:null;
-    iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,angle:Math.atan2(b.y-a.y,b.x-a.x),obj:(()=>{if(!_objs.length)return null;const pa=iePos({clientX:a.x,clientY:a.y}),pb=iePos({clientX:b.x,clientY:b.y});const inside=pt=>_objs.some(o=>pt.x>=o.x&&pt.x<=o.x+o.mw&&pt.y>=o.y&&pt.y<=o.y+o.mh);return inside(pa)&&inside(pb)?{list:_objs,bc:_bc}:null;})(),
+    iePinch={dist:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,
              zoom:ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom,
              panX:ieView.panX,panY:ieView.panY};
     iePinchBlock=true; ieZoomTap=null;
@@ -2584,29 +2582,6 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
     const [a,b]=[...iePointers.values()];
     const dist=Math.hypot(a.x-b.x,a.y-b.y);
     const wrap=$('ieCanvasWrap');
-    if(iePinch.obj){const sc=dist/Math.max(1,iePinch.dist);
-      let ang=(Math.atan2(b.y-a.y,b.x-a.x)-iePinch.angle)*180/Math.PI;
-      ang=((ang+180)%360+360)%360-180;
-      const zoom=ieView.mode==='fit'?(ieCanvas().clientWidth/ieCanvas().width):ieView.zoom;
-      const dx=((a.x+b.x)/2-iePinch.cx)/Math.max(.01,zoom),dy=((a.y+b.y)/2-iePinch.cy)/Math.max(.01,zoom);
-      const rad=ang*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad),bc=iePinch.obj.bc;
-      iePinch.obj.list.forEach(o=>{
-        delete o.l.rot;
-        let nw,nh;
-        if(o.l.type==='text'){o.l.size=Math.max(8,Math.min(400,o.size*sc));const r=o.l.size/Math.max(1,o.size);nw=o.mw*r;nh=o.mh*r;}
-        else{o.l.w=Math.max(10,Math.min(20000,o.w*sc));o.l.h=Math.max(10,Math.min(20000,o.h*sc));nw=o.l.w;nh=o.l.h;}
-        const ocx=o.x+o.mw/2,ocy=o.y+o.mh/2;
-        const rx=(ocx-bc.x)*sc,ry=(ocy-bc.y)*sc;
-        const ncx=bc.x+rx*cos-ry*sin+dx,ncy=bc.y+rx*sin+ry*cos+dy;
-        o.l.x=ncx-nw/2;o.l.y=ncy-nh/2;
-        o.l.angle=Math.round(((o.angle+ang+180)%360+360)%360-180);
-        ieFxScaleFrom(o.l,o.fx,sc); // 効果（フィルター）
-        if(o.clip&&o.l.clip){const ccx=o.clip.x+o.clip.w/2,ccy=o.clip.y+o.clip.h/2;
-          const crx=(ccx-bc.x)*sc,cry=(ccy-bc.y)*sc;
-          const cncx=bc.x+crx*cos-cry*sin+dx,cncy=bc.y+crx*sin+cry*cos+dy;
-          o.l.clip={...o.clip,x:cncx-o.clip.w*sc/2,y:cncy-o.clip.h*sc/2,w:Math.max(1,o.clip.w*sc),h:Math.max(1,o.clip.h*sc)};}
-      });
-      ieDraw();ieInfo();return;}
     ieView.panX=Math.max(-wrap.clientWidth,Math.min(wrap.clientWidth,iePinch.panX+((a.x+b.x)/2-iePinch.cx)));
     ieView.panY=Math.max(-wrap.clientHeight,Math.min(wrap.clientHeight,iePinch.panY+((a.y+b.y)/2-iePinch.cy)));
     ieSetZoom(iePinch.zoom*(dist/Math.max(1,iePinch.dist)));
@@ -2614,7 +2589,7 @@ $('ieCanvasWrap').addEventListener('pointermove',ev=>{
 },true);
 const iePinchEnd=ev=>{
   iePointers.delete(ev.pointerId);
-  if(iePointers.size<2){if(iePinch&&iePinch.obj)ieHistCommit();iePinch=null;}
+  if(iePointers.size<2)iePinch=null;
   if(iePointers.size===0)iePinchBlock=false;
 };
 $('ieCanvasWrap').addEventListener('pointerup',iePinchEnd,true);
@@ -5554,7 +5529,7 @@ Ctrl+2 ロック（Ctrl+Alt+2 全部解除）
 Ctrl+] / [ 前面・背面（Shiftで最前面・最背面）
 Shift+クリック 複数選択／Ctrl+クリック 背面選択
 Alt+ドラッグ コピー移動／Shift+ドラッグ 45度刻み／Shift+Alt+ドラッグ コピー＋45度刻み
-ダブルクリック 文字編集／2本指ピンチ 選択中は要素の拡大縮小・回転・移動／未選択はキャンバスの拡大縮小・移動／中ボタンドラッグ 画面移動</pre>
+ダブルクリック 文字編集／2本指ピンチ キャンバスの拡大縮小・移動</pre>
 <button onclick="document.getElementById('ieShortcutDialog').close()" style="margin-top:.7rem">閉じる</button>
 </dialog>
 <dialog id="helpDialog" style="max-width:min(92vw,560px);max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
