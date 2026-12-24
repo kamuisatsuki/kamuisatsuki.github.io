@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>神威さつき</title>
+<meta name="description" content="神威さつきのプロフィールサイト。絵を描いたり小説書いたり猫吸ったりする人。カクヨムにてClover連載中。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-head">
+  <a class="brand" href="#top" id="brand"></a>
+  <nav aria-label="ページ内">
+    <a href="#works">作品</a>
+    <a href="#illust">イラスト</a>
+    <a href="#profile">プロフィール</a>
+    <a href="#links">リンク</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <!-- ヒーロー -->
+  <section class="hero" aria-label="紹介">
+    <div class="hero-art" id="heroArt" aria-hidden="true">
+      <span class="hero-art-note">ヒーロー画像アタリ（images/hero.jpg を置くと差し替わります）</span>
+    </div>
+    <div class="hero-copy">
+      <p class="hero-kicker">ILLUSTRATOR / NOVELIST</p>
+      <h1 id="heroName"></h1>
+      <p class="hero-core" id="heroCore"></p>
+      <p class="hero-tagline" id="heroTagline"></p>
+      <div class="hero-actions">
+        <a class="btn btn-main" href="#works">作品を読む</a>
+        <a class="btn" href="https://x.com/kamuisatsuki" target="_blank" rel="noopener" data-track="x-hero">Xを見る ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 作品 -->
+  <section class="block" id="works" aria-labelledby="worksHead">
+    <p class="kicker">WORKS</p>
+    <h2 id="worksHead">作品</h2>
+    <p class="lead" id="worksLead"></p>
+    <div class="works" id="worksList"></div>
+    <p class="more"><a id="worksMore" target="_blank" rel="noopener"></a></p>
+  </section>
+
+  <!-- イラスト -->
+  <section class="block tint" id="illust" aria-labelledby="illustHead">
+    <p class="kicker">ILLUSTRATION</p>
+    <h2 id="illustHead">イラスト</h2>
+    <div class="illust-grid" id="illustGrid"></div>
+    <p class="more"><a id="illustMore" target="_blank" rel="noopener"></a></p>
+  </section>
+
+  <!-- プロフィール -->
+  <section class="block" id="profile" aria-labelledby="profileHead">
+    <p class="kicker">PROFILE</p>
+    <h2 id="profileHead">プロフィール</h2>
+    <dl class="profile-rows" id="profileRows"></dl>
+  </section>
+
+  <!-- リンク -->
+  <section class="block tint" id="links" aria-labelledby="linksHead">
+    <p class="kicker">LINKS</p>
+    <h2 id="linksHead">リンク</h2>
+    <ul class="link-list" id="linkList"></ul>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <p id="copy"></p>
+  <a href="#top">ページの先頭へ ↑</a>
+</footer>
+
+<!-- 仕掛け：とことこ歩く猫のシルエット -->
+<div class="cat-wrap" id="catWrap">
+  <div class="cat-bubble" id="catBubble" aria-hidden="true">にゃーん</div>
+  <button class="cat" id="catBtn" type="button" aria-label="猫を呼ぶ">
+    <!-- 猫GIF素材：フリー素材サイトギャラリーハウス「猫が歩くGIFアニメ　黒バージョン」(利用規約：商用可・加工可・クレジット不要) -->
+    <img class="cat-img" id="catImg" src="images/cat-walk.gif" alt="" width="264" height="221">
+  </button>
+</div>
+
+<script src="data.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

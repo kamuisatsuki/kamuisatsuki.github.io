@@ -1,0 +1,206 @@
+/* ==========================================================
+   神威さつき プロフィールサイト v2（モック）
+   色は調整版で決めた配色を踏襲：温かいグレー地＋ブリックレッド差し色
+   ========================================================== */
+:root{
+  --bg:#f4f2f0;
+  --surface:#fffdfb;
+  --text:#33302e;
+  --sub:#7c756f;
+  --line:#e3ded9;
+  --accent:#a63d40;
+  --hero-shade:rgba(30,26,24,.72);
+  --hero-grad:linear-gradient(135deg,#4a4441,#7a716a);
+  --x:max(6vw,(100vw - 1040px)/2);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#1b1a19;
+    --surface:#262423;
+    --text:#ece8e4;
+    --sub:#a89f98;
+    --line:#3a3633;
+    --accent:#cf7168;
+    --hero-shade:rgba(10,9,8,.78);
+    --hero-grad:linear-gradient(135deg,#2c2825,#453f3a);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.9 "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+}
+h1,h2,p,dl,dd,ul,figure{margin:0}
+h1,h2{line-height:1.4;text-wrap:balance}
+a{color:inherit;text-underline-offset:4px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+img{display:block;max-width:100%}
+
+/* ---------- ヘッダー ---------- */
+.site-head{
+  position:sticky;top:0;z-index:20;
+  display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:12px var(--x);
+  background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);
+}
+.brand{font-weight:bold;text-decoration:none;letter-spacing:.04em}
+.site-head nav{display:flex;gap:20px}
+.site-head nav a{font-size:14px;font-weight:bold;text-decoration:none}
+.site-head nav a:hover{color:var(--accent)}
+
+/* ---------- ヒーロー ---------- */
+.hero{position:relative;overflow:hidden}
+.hero-art{
+  position:absolute;inset:0;background:var(--hero-grad);
+  clip-path:polygon(0 0,100% 0,100% 92%,0 100%);
+}
+.hero-art img{width:100%;height:100%;object-fit:cover}
+.hero-art::after{
+  content:"";position:absolute;inset:0;
+  background:
+    linear-gradient(90deg,rgba(24,20,18,.80) 0%,rgba(24,20,18,.58) 42%,rgba(24,20,18,.14) 72%,rgba(24,20,18,0) 100%),
+    linear-gradient(0deg,rgba(24,20,18,.45),rgba(24,20,18,0) 45%);
+}
+.hero-art-note{
+  position:absolute;right:14px;bottom:26px;
+  font-size:11px;color:rgba(255,255,255,.65);letter-spacing:.06em;
+}
+.hero-copy{
+  position:relative;padding:88px var(--x) 104px;color:#f5f1ec;
+  text-shadow:0 1px 14px rgba(20,16,14,.55);
+  max-width:calc(1040px + 12vw);
+}
+.hero-kicker{font:700 12px/1 Arial,sans-serif;letter-spacing:.32em;color:#e8c9a8}
+.hero-copy h1{font-size:clamp(40px,7vw,72px);letter-spacing:.02em;margin:14px 0 10px}
+.hero-core{font-size:clamp(19px,3vw,27px);font-weight:bold;line-height:1.6}
+.hero-tagline{margin-top:10px;color:rgba(245,241,236,.82)}
+.hero-actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:30px}
+.btn{
+  display:inline-block;padding:13px 26px;border:1px solid rgba(245,241,236,.7);
+  color:#f5f1ec;text-decoration:none;font-weight:bold;font-size:15px;
+}
+.btn:hover{background:rgba(245,241,236,.14)}
+.btn-main{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-main:hover{background:var(--accent);filter:brightness(1.12)}
+
+/* ---------- セクション共通 ---------- */
+.block{padding:72px var(--x)}
+.block.tint{background:var(--surface)}
+.kicker{
+  font:700 12px/1 Arial,sans-serif;letter-spacing:.3em;color:var(--accent);
+}
+.kicker::before{
+  content:"";display:inline-block;width:28px;vertical-align:middle;
+  border-top:3px solid var(--accent);margin-right:12px;
+}
+.block h2{font-size:clamp(28px,4vw,40px);margin:12px 0 14px}
+.lead{color:var(--sub);margin-bottom:28px}
+.more{margin-top:26px;font-weight:bold}
+.more a:hover{color:var(--accent)}
+
+/* ---------- 作品 ---------- */
+.works{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.work{
+  background:var(--surface);border:1px solid var(--line);
+  padding:26px;display:flex;flex-direction:column;gap:10px;
+}
+.block.tint .work{background:var(--bg)}
+.work-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.work-title{font-size:21px;font-weight:bold;line-height:1.5;text-decoration:none}
+.work-title:hover{color:var(--accent);text-decoration:underline}
+.badge{
+  flex:none;font-size:12px;font-weight:bold;color:#fff;background:var(--accent);
+  padding:3px 12px;border-radius:999px;
+}
+.work-genre{font-size:13px;color:var(--sub);letter-spacing:.08em}
+.work-hook{flex:1}
+.work-art{
+  height:110px;display:flex;align-items:center;justify-content:center;
+  background:var(--bg);border:1px dashed var(--line);overflow:hidden;
+}
+.block.tint .work-art{background:var(--surface)}
+.work-art img{max-height:92%;max-width:88%;object-fit:contain;background:#fff;padding:10px 16px;box-sizing:border-box}
+.work-art .atari{font-size:12px;color:var(--sub);letter-spacing:.1em}
+
+/* ---------- イラスト ---------- */
+.illust-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.illust-grid figure{
+  aspect-ratio:1;overflow:hidden;background:var(--bg);
+  border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+}
+.illust-grid img{width:100%;height:100%;object-fit:cover}
+.illust-grid .atari{font-size:12px;color:var(--sub);letter-spacing:.1em;text-align:center;padding:8px}
+
+/* ---------- プロフィール ---------- */
+.profile-rows>div{
+  display:grid;grid-template-columns:200px 1fr;gap:8px 32px;
+  border-top:1px solid var(--line);padding:16px 0;
+}
+.profile-rows dt{font-weight:bold;color:var(--accent)}
+.profile-rows dd{margin:0}
+
+/* ---------- リンク ---------- */
+.link-list{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.link-list a{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:16px 20px;background:var(--bg);border:1px solid var(--line);
+  text-decoration:none;font-weight:bold;
+}
+.link-list a:hover{border-color:var(--accent);color:var(--accent)}
+.link-list a::after{content:"↗";color:var(--sub);font-weight:normal}
+
+/* ---------- フッター ---------- */
+.site-foot{
+  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:28px var(--x) 90px;border-top:1px solid var(--line);
+  font-size:14px;color:var(--sub);
+}
+.site-foot a{text-decoration:none}
+.site-foot a:hover{color:var(--accent)}
+
+/* ---------- 仕掛け：とことこ歩く猫 ---------- */
+.cat-wrap{
+  position:fixed;left:0;bottom:0;z-index:30;width:132px;
+  pointer-events:none;will-change:transform;
+}
+.cat{
+  display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;
+  pointer-events:auto;color:var(--text);
+}
+.cat-img{width:100%;height:auto;display:block}
+.cat.flip .cat-img{transform:scaleX(-1)}
+.cat-bubble{
+  position:absolute;left:78px;bottom:104px;white-space:nowrap;
+  background:var(--surface);color:var(--text);border:1px solid var(--line);
+  padding:5px 14px;border-radius:999px;font-size:14px;font-weight:bold;
+  opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;
+}
+.cat-wrap.talk .cat-bubble{opacity:1;transform:none}
+.cat-wrap.hop .cat{animation:catHop .5s ease}
+@keyframes catHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-16px)}}
+
+/* ダークモードでは黒猫を白猫に反転 */
+@media (prefers-color-scheme:dark){
+  .cat-img{filter:invert(1)}
+}
+
+/* ---------- レスポンシブ ---------- */
+@media (max-width:760px){
+  .site-head nav{gap:14px}
+  .site-head nav a{font-size:13px}
+  .hero-copy{padding:60px var(--x) 80px}
+  .block{padding:54px var(--x)}
+  .works{grid-template-columns:1fr}
+  .illust-grid{grid-template-columns:repeat(2,1fr)}
+  .profile-rows>div{grid-template-columns:1fr;gap:2px}
+  .link-list{grid-template-columns:1fr}
+  .cat-wrap{width:96px}
+  .cat-bubble{left:62px;bottom:86px}
+}
+@media (max-width:380px){
+  .site-head nav a:nth-child(2){display:none}
+  .hero-actions .btn{padding:12px 18px}
+}
