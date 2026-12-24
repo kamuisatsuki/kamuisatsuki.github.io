@@ -8,6 +8,10 @@
 const GA_ID = "G-E4RSK9F4NV";
 // GA4の「測定ID」を入れる。"G-XXXXXXXXXX" のままだと計測は送信されない。
 
+/* ---------- アクセス解析（Microsoft Clarity） ---------- */
+const CLARITY_ID = "zxyp8tj0pw";
+// ClarityのプロジェクトIDを入れる。空のままだと読み込まれない。
+
 /* ---------- 画像 ----------
    images/ に決まった名前で置くと自動で表示される。なければアタリ表示。
      ヒーロー      … images/hero.jpg（横長推奨）

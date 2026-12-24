@@ -20,6 +20,15 @@
     window.gtag("js", new Date());
     window.gtag("config", GA_ID);
   }
+  /* Microsoft Clarity（ヒートマップ・セッション記録） */
+  if (typeof CLARITY_ID === "string" && CLARITY_ID) {
+    (function (c, l, a, r, i, t, y) {
+      c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+      t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
+      y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+    })(window, document, "clarity", "script", CLARITY_ID);
+  }
+
   function track(id, label) {
     if (gaReady && window.gtag) {
       window.gtag("event", "click_link", { link_id: id, link_label: label });
