@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-24.6';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-24.9';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 const GA_BUTTON_LABELS={"helpBtn": "使い方", "darkBtn": "ダークモード切替", "noteNew": "記事：新規", "noteDuplicate": "記事：複製", "noteDelete": "記事：削除", "notesBackup": "記事：全下書きをファイルに保存", "notesRestore": "記事：全下書き読込", "noteCopy": "記事：本文コピー", "noteMdDownload": "記事：.mdダウンロード", "noteMdBtn": "記事：.md書き出し", "openImgEditor": "記事：画像エディタで作る", "noteImgBtn": "記事：サイズ最適化して添付", "noteImgRemove": "記事：画像を外す", "noteUndoBtn": "記事：アンドゥ", "noteRedoBtn": "記事：リドゥ", "noteFindBtn": "記事：検索", "noteReplaceBtn": "記事：置換", "noteReplaceAllBtn": "記事：すべて置換", "noteNew2": "記事一覧：新規", "ieClose": "画像：下書きへ戻る", "ieTplBtn": "画像：新規作成", "ieLayersBtn": "画像：レイヤー", "ieUndo": "画像：アンドゥ", "ieRedo": "画像：リドゥ", "ieSaveProject": "画像：作業ファイルを保存", "ieLoadProject": "画像：作業ファイル読込", "ieRestorePrev": "画像：前回の作業を復元", "ieBrokenExport": "画像：壊れたデータを書き出す", "ieBrokenDelete": "画像：退避を削除", "ieExport": "画像：画像を書き出して添付", "ieExportPdf": "画像：簡易PDF", "ieExportPsd": "画像：簡易PSD", "ieMCopy": "画像（下部バー）：コピー", "ieMCut": "画像（下部バー）：カット", "ieMPaste": "画像（下部バー）：ペースト", "ieMDup": "画像（下部バー）：複製", "ieMDel": "画像（下部バー）：削除", "ieCustomApply": "画像：サイズ適用", "ieZoomFit": "画像：全体表示", "ieZoomOut": "画像：縮小", "ieZoomIn": "画像：拡大", "ieZoom100": "画像：ビューのリセット", "ieToolSelect": "画像：選択ツール", "ieHand": "画像：手のひらツール", "ieShortcuts": "画像：ショートカット一覧", "ieAddImg": "画像：画像を追加", "ieReplaceImg": "画像：写真を差し替え", "ieAddText": "画像：文字を追加", "ieAddShape": "画像：図形を追加", "ieSwapFillStroke": "画像：塗りと縁取りを入れ替え", "ieShadowXReset": "影：横ずれリセット", "ieShadowYReset": "影：縦ずれリセット", "ieTextureImgBtn": "質感：画像を選ぶ", "ieFontBtn": "文字：フォントを選ぶ", "ieScaleXReset": "文字：横比率リセット", "ieScaleYReset": "文字：縦比率リセット", "ieAngleReset": "変形：角度リセット", "ieRatioLock": "変形：縦横比を固定", "ieFront": "配置：前面へ", "ieBack": "配置：背面へ", "ieDuplicate": "配置：複製", "ieCopy": "配置：コピー", "iePaste": "配置：ペースト", "ieCrop": "画像：トリミング", "ieKey": "画像：背景切り抜き", "ieGroup": "配置：グループ化", "ieUngroup": "配置：グループ解除", "ieMask": "配置：マスク作成", "ieUnmask": "配置：マスク解除", "ieDelete": "配置：削除", "ieCropReset": "トリミング：全体に戻す", "ieCropCancel": "トリミング：キャンセル", "ieCropApply": "トリミング：適用", "ieKeyAuto": "背景切り抜き：背景色を拾い直す", "ieKeyGreen": "背景切り抜き：グリーンバック", "ieKeyBlue": "背景切り抜き：ブルーバック", "ieKeySeedMode": "背景切り抜き：残った背景を指定", "ieKeyRemove": "背景切り抜き：切り抜き解除", "ieKeyCancel": "背景切り抜き：キャンセル", "ieKeyApply": "背景切り抜き：適用", "ieTplCancel": "テンプレート：キャンセル", "ieLayersClose": "レイヤー：閉じる", "ieFxReset": "効果：リセット", "ieNudgeUp": "方向ボタン：上", "ieNudgeDown": "方向ボタン：下", "ieNudgeLeft": "方向ボタン：左", "ieNudgeRight": "方向ボタン：右", "ieNudgeStep": "方向ボタン：移動量切替", "sageDriveBtn": "Drive同期", "sageDriveConnect": "Drive：接続", "sageDriveDisconnect": "Drive：解除", "sageDriveNow": "Drive：今すぐ同期"};
@@ -98,6 +98,8 @@ document.addEventListener('click',e=>{
     #tree.open{transform:none}
   }
   @media(min-width:761px){ #ieMobileBar{display:none}#menuBtn{display:none}#ieNudge{display:none !important}}
+  #imgEditor{user-select:none;-webkit-user-select:none}
+  #imgEditor input,#imgEditor textarea,#imgEditor select{user-select:text;-webkit-user-select:text}
   @media(max-width:760px){#noteList{width:38vw !important}}
 
   /* スマホ：キャンバス（上）とメニュー（下）の表示領域を固定し、それぞれ独立してスクロールする */
@@ -578,8 +580,8 @@ C,20</textarea></label>
       <label>シアーX <input type="number" id="ieShearX" min="-60" max="60" value="0" style="width:56px">°</label>
       <label>シアーY <input type="number" id="ieShearY" min="-60" max="60" value="0" style="width:56px">°</label>
     </span>
-    <button id="ieFront">前面へ</button>
-    <button id="ieBack">背面へ</button>
+    <button id="ieFront" title="1つ前面へ（Shift＋クリックで最前面）">前面へ</button>
+    <button id="ieBack" title="1つ背面へ（Shift＋クリックで最背面）">背面へ</button>
     <button id="ieDuplicate">複製</button>
     <button id="ieCopy">コピー</button>
     <button id="iePaste">ペースト</button>
@@ -3474,7 +3476,7 @@ function ieMoveOrder(dir,extreme){
   }
   ieDraw(); ieInfo(); ieRenderLayers(); ieHistCommit();
 }
-$('ieFront').onclick = ()=>ieMoveOrder(1,true);
+$('ieFront').onclick = ev=>ieMoveOrder(1,ev.shiftKey);
 $('ieCanvasWrap').addEventListener('pointerdown', ev=>{
   if(ev.button!==0)return;
   if(iePinchBlock||iePointers.size>=2)return;
@@ -3633,7 +3635,9 @@ $('ieCanvasWrap').addEventListener('pointermove', ev=>{
     if(dir.includes('n'))top=Math.min(p.y,bottom-min);
     if(dir.includes('s'))bottom=Math.max(p.y,top+min);
     let sx=(right-left)/Math.max(b.w,1), sy=(bottom-top)/Math.max(b.h,1);
-    if(ev.shiftKey||dir.length===2&&ev.altKey){const k=dir==='n'||dir==='s'?sy:sx;sx=k;sy=k;
+    const hasImg=ie.drag.orig.some(({layer:o})=>o.type==='img');
+    const lockRatio=hasImg?!ev.shiftKey:ev.shiftKey; // 画像を含む複数選択は既定で比率固定、Shiftで自由
+    if(lockRatio||dir.length===2&&ev.altKey){const k=dir==='n'||dir==='s'?sy:sx;sx=k;sy=k;
       if(dir.includes('w'))left=right-b.w*sx; if(dir.includes('n'))top=bottom-b.h*sy;}
     if(ev.altKey){
       const cx=b.x+b.w/2, cy=b.y+b.h/2;
@@ -3940,6 +3944,7 @@ $('ieCanvasWrap').addEventListener('dblclick',ev=>{
 });
 // --- レイヤー管理 ---
 function ieLayerName(l){
+  if(l.name)return l.name;
   if(l.type==='text') return '文字：'+(l.text.split('\n')[0].slice(0,14)||'（空）');
   if(l.type==='img') return '画像';
   if(l.type==='frame') return '画像枠';
@@ -3955,6 +3960,15 @@ function ieRenderLayers(){
       (ie.selSet.has(i)?'background:rgba(166,61,47,.14);outline:1px solid #a63d2f':'background:var(--bg)');
     const name=document.createElement('span');
     name.textContent=ieLayerName(l);
+    name.title='ダブルクリックで名前変更';
+    name.ondblclick=ev=>{
+      ev.stopPropagation();
+      const v=prompt('レイヤー名（空にすると元に戻る）',l.name||ieLayerName(l));
+      if(v==null)return;
+      const trimmed=v.trim().slice(0,60);
+      if(trimmed)l.name=trimmed; else delete l.name;
+      ieRenderLayers(); ieHistCommit();
+    };
     name.style.cssText='flex:1;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'+((l.hidden||l.locked)?';opacity:.45':'');
     const mk=(label,fn,title)=>{ const b=document.createElement('button'); b.textContent=label; if(title){b.title=title;b.setAttribute('aria-label',title);}
       b.onclick=ev=>{ ev.stopPropagation(); fn(); }; return b; };
@@ -4050,7 +4064,7 @@ function ieRenderLayers(){
 $('ieLayersBtn').onclick=()=>{ const el=$('ieLayers');
   el.style.display=el.style.display==='none'?'block':'none'; ieRenderLayers(); };
 $('ieLayersClose').onclick=()=>{ $('ieLayers').style.display='none'; };
-$('ieBack').onclick=()=>ieMoveOrder(-1,true);
+$('ieBack').onclick=ev=>ieMoveOrder(-1,ev.shiftKey);
 let ieClipboard=null;
 function ieCloneLayer(l,dx=0,dy=0){
   const copy={...l};
@@ -4565,6 +4579,8 @@ document.addEventListener('keydown',ev=>{
   if(mod && key==='1'){ ev.preventDefault(); $('ieZoom100').click(); return; }
   if(mod && (key==='+'||key==='=')){ ev.preventDefault(); $('ieZoomIn').click(); return; }
   if(mod && key==='-'){ ev.preventDefault(); $('ieZoomOut').click(); return; }
+  if(mod && (ev.code==='BracketRight'||key===']')){ ev.preventDefault(); ieMoveOrder(1,ev.shiftKey); return; }
+  if(mod && (ev.code==='BracketLeft'||key==='[')){ ev.preventDefault(); ieMoveOrder(-1,ev.shiftKey); return; }
   if(typing) return;
   if(mod&&key==='g'&&!ev.repeat){
     ev.preventDefault();
@@ -4604,8 +4620,6 @@ document.addEventListener('keydown',ev=>{
       ieSetSelection(copies.map((_,k)=>insertAt+k));
       ieDraw(); ieInfo(); ieRenderLayers(); ieHistCommit();
     } }
-  else if(mod && ev.code==='BracketRight'){ ev.preventDefault(); ieMoveOrder(1,ev.shiftKey); }
-  else if(mod && ev.code==='BracketLeft'){ ev.preventDefault(); ieMoveOrder(-1,ev.shiftKey); }
   else if(ev.key==='Delete' || ev.key==='Backspace'){ ev.preventDefault(); $('ieDelete').click(); }
   else if(ev.key==='Escape'){ ie.sel=-1; ie.selSet.clear(); ieDraw(); ieInfo(); }
   else if(ev.key.startsWith('Arrow') && ie.sel>=0 && ie.layers[ie.sel]){
@@ -4732,6 +4746,7 @@ function ieValidateProject(project){
     if(l.type!=='text'&&(l.w>20000||l.h>20000))return false;
     if(l.type==='text'&&l.size>2000)return false;
     if(l.type==='img'&&l.image!=null&&!(typeof l.image==='string'&&l.image.startsWith('data:image/')&&l.image.length<=40000000))return false;
+    if(!str(l.name,60))return false;
     if(!range(l.angle,-10000,10000)||!range(l.opacity,0,100)||!range(l.shearX,-60,60)||!range(l.shearY,-60,60))return false;
     if(!range(l.weight,100,900)||!range(l.tracking,-100,500)||!range(l.leading,50,400))return false;
     if(!range(l.scaleX,10,400)||!range(l.scaleY,10,400)||!range(l.outlineWidth,0,200)||!range(l.strokeWidth,0,500))return false;
@@ -5509,8 +5524,10 @@ function ieShowCtxMenu(x,y){
     ['コピー',()=>ieCopySelected(),sel.length>0],
     ['ペースト',()=>{if(!iePasteClipboard())toast('コピーした要素がないよ');},true],
     ['複製',()=>$('ieDuplicate').click(),sel.length>0],
-    ['前面へ',()=>$('ieFront').click(),sel.length>0],
-    ['背面へ',()=>$('ieBack').click(),sel.length>0],
+    ['前面へ',()=>ieMoveOrder(1,false),sel.length>0],
+    ['背面へ',()=>ieMoveOrder(-1,false),sel.length>0],
+    ['最前面へ',()=>ieMoveOrder(1,true),sel.length>0],
+    ['最背面へ',()=>ieMoveOrder(-1,true),sel.length>0],
     ['グループ化',ieGroupSelected,sel.length>=2],
     ['グループ解除',ieUngroupSelected,sel.some(i=>ie.layers[i].groupId)],
     ['マスク作成',ieMakeMask,sel.length>=2],
