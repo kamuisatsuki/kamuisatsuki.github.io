@@ -23,7 +23,7 @@ const IMAGE_EXTS = ["jpg", "png", "webp"];
 /* ---------- サイトの基本情報 ---------- */
 const SITE = {
   name: "神威さつき",
-  core: "2000年代のエロゲの遺伝子を、Web小説に。",
+  core: "2000年代の\nエロゲの遺伝子を、\nWeb小説に。",
   tagline: "絵を描いたり小説書いたり猫吸ったりする人。",
   heroPosition: "62% 30%",
 };
