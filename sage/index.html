@@ -18,7 +18,7 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-RQ47FWE73G"></script>
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-const SAGE_VERSION='2026-12-24.4';console.info('SAGE',SAGE_VERSION);
+const SAGE_VERSION='2026-12-24.5';console.info('SAGE',SAGE_VERSION);
 gtag('js',new Date());gtag('config','G-RQ47FWE73G',{app_version:SAGE_VERSION});
 document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sageVersion').forEach(el=>el.textContent='v'+SAGE_VERSION);});
 const GA_BUTTON_LABELS={"helpBtn": "使い方", "darkBtn": "ダークモード切替", "noteNew": "記事：新規", "noteDuplicate": "記事：複製", "noteDelete": "記事：削除", "notesBackup": "記事：全下書きをファイルに保存", "notesRestore": "記事：全下書き読込", "noteCopy": "記事：本文コピー", "noteMdDownload": "記事：.mdダウンロード", "noteMdBtn": "記事：.md書き出し", "openImgEditor": "記事：画像エディタで作る", "noteImgBtn": "記事：サイズ最適化して添付", "noteImgRemove": "記事：画像を外す", "noteUndoBtn": "記事：アンドゥ", "noteRedoBtn": "記事：リドゥ", "noteFindBtn": "記事：検索", "noteReplaceBtn": "記事：置換", "noteReplaceAllBtn": "記事：すべて置換", "noteNew2": "記事一覧：新規", "ieClose": "画像：下書きへ戻る", "ieTplBtn": "画像：新規作成", "ieLayersBtn": "画像：レイヤー", "ieUndo": "画像：アンドゥ", "ieRedo": "画像：リドゥ", "ieSaveProject": "画像：作業ファイルを保存", "ieLoadProject": "画像：作業ファイル読込", "ieRestorePrev": "画像：前回の作業を復元", "ieBrokenExport": "画像：壊れたデータを書き出す", "ieBrokenDelete": "画像：退避を削除", "ieExport": "画像：画像を書き出して添付", "ieExportPdf": "画像：簡易PDF", "ieExportPsd": "画像：簡易PSD", "ieMCopy": "画像（下部バー）：コピー", "ieMCut": "画像（下部バー）：カット", "ieMPaste": "画像（下部バー）：ペースト", "ieMDup": "画像（下部バー）：複製", "ieMDel": "画像（下部バー）：削除", "ieCustomApply": "画像：サイズ適用", "ieZoomFit": "画像：全体表示", "ieZoomOut": "画像：縮小", "ieZoomIn": "画像：拡大", "ieZoom100": "画像：ビューのリセット", "ieToolSelect": "画像：選択ツール", "ieHand": "画像：手のひらツール", "ieShortcuts": "画像：ショートカット一覧", "ieAddImg": "画像：画像を追加", "ieReplaceImg": "画像：写真を差し替え", "ieAddText": "画像：文字を追加", "ieAddShape": "画像：図形を追加", "ieSwapFillStroke": "画像：塗りと縁取りを入れ替え", "ieShadowXReset": "影：横ずれリセット", "ieShadowYReset": "影：縦ずれリセット", "ieTextureImgBtn": "質感：画像を選ぶ", "ieFontBtn": "文字：フォントを選ぶ", "ieScaleXReset": "文字：横比率リセット", "ieScaleYReset": "文字：縦比率リセット", "ieAngleReset": "変形：角度リセット", "ieRatioLock": "変形：縦横比を固定", "ieFront": "配置：前面へ", "ieBack": "配置：背面へ", "ieDuplicate": "配置：複製", "ieCopy": "配置：コピー", "iePaste": "配置：ペースト", "ieCrop": "画像：トリミング", "ieKey": "画像：背景切り抜き", "ieGroup": "配置：グループ化", "ieUngroup": "配置：グループ解除", "ieMask": "配置：マスク作成", "ieUnmask": "配置：マスク解除", "ieDelete": "配置：削除", "ieCropReset": "トリミング：全体に戻す", "ieCropCancel": "トリミング：キャンセル", "ieCropApply": "トリミング：適用", "ieKeyAuto": "背景切り抜き：背景色を拾い直す", "ieKeyGreen": "背景切り抜き：グリーンバック", "ieKeyBlue": "背景切り抜き：ブルーバック", "ieKeySeedMode": "背景切り抜き：残った背景を指定", "ieKeyRemove": "背景切り抜き：切り抜き解除", "ieKeyCancel": "背景切り抜き：キャンセル", "ieKeyApply": "背景切り抜き：適用", "ieTplCancel": "テンプレート：キャンセル", "ieLayersClose": "レイヤー：閉じる", "ieFxReset": "効果：リセット", "ieNudgeUp": "方向ボタン：上", "ieNudgeDown": "方向ボタン：下", "ieNudgeLeft": "方向ボタン：左", "ieNudgeRight": "方向ボタン：右", "ieNudgeStep": "方向ボタン：移動量切替"};
@@ -470,6 +470,7 @@ C,20</textarea></label>
     <button id="ieTextureImgBtn" type="button">質感の画像を選ぶ</button>
     <input type="file" id="ieTextureImgFile" accept="image/*" style="display:none">
     <!-- 効果（フィルター）UI：切り離す場合はこのブロックを削除 -->
+    <label><input type="checkbox" id="ieFxInvert"> 色反転</label>
     <label><input type="checkbox" id="ieFxWaveOn"> 波形効果</label>
     <label>波の大きさ <input type="range" id="ieFxWaveAmp" min="0" max="60" value="0" style="width:80px"> <span id="ieFxWaveAmpVal">0</span></label>
     <label>波の細かさ <input type="range" id="ieFxWaveLen" min="20" max="400" value="120" style="width:80px"> <span id="ieFxWaveLenVal">120</span></label>
@@ -1669,7 +1670,7 @@ function ieClipPath(ctx,clip){
    ieCloneNestedのfx複製、検証のfx、PDF/PSDのieFxActive除外、グループ移動・
    シンプル非表示リストのieFx* を削除する。保存データのlayer.fxは残っても無害。 */
 let ieFxRendering=false;
-function ieFxActive(l){ const f=l&&l.fx; return !!(f&&((f.waveOn&&((f.waveAmp||0)>0))||(f.mosaic||0)>1||(f.rgbShift||0)>0||(f.noise||0)>0)); }
+function ieFxActive(l){ const f=l&&l.fx; return !!(f&&(f.invert||(f.waveOn&&((f.waveAmp||0)>0))||(f.mosaic||0)>1||(f.rgbShift||0)>0||(f.noise||0)>0)); }
 function ieFxProcess(src,layer){
   const f=layer.fx, W=src.width, H=src.height;
   // 加工はオブジェクト周辺だけに絞る（アートボード外の余白まで回すと重い）
@@ -1703,8 +1704,8 @@ function ieFxProcess(src,layer){
     x.drawImage(small,0,0,sw,sh,rx0,ry0,rw,rh);
     cur=out;
   }
-  // 色ずれ＋ノイズ：ピクセル単位（ノイズは固定シードでちらつかせない）
-  if((f.rgbShift||0)>0||(f.noise||0)>0){
+  // 色反転＋色ずれ＋ノイズ：ピクセル単位（ノイズは固定シードでちらつかせない）
+  if(f.invert||(f.rgbShift||0)>0||(f.noise||0)>0){
     const out=document.createElement('canvas'); out.width=W; out.height=H;
     const x=out.getContext('2d'); x.drawImage(cur,0,0);
     const img=x.getImageData(rx0,ry0,rw,rh), d=img.data, srcD=new Uint8ClampedArray(d);
@@ -1714,10 +1715,11 @@ function ieFxProcess(src,layer){
     for(let yy=0;yy<rh;yy++)for(let xx=0;xx<rw;xx++){
       const i=(yy*rw+xx)*4;
       if(srcD[i+3]===0)continue;
+      if(f.invert){ d[i]=255-srcD[i]; d[i+1]=255-srcD[i+1]; d[i+2]=255-srcD[i+2]; }
       if(shift>0){
         const xr=Math.min(rw-1,xx+shift), xb=Math.max(0,xx-shift);
-        d[i]=srcD[(yy*rw+xr)*4];
-        d[i+2]=srcD[(yy*rw+xb)*4+2];
+        d[i]=f.invert?255-srcD[(yy*rw+xr)*4]:srcD[(yy*rw+xr)*4];
+        d[i+2]=f.invert?255-srcD[(yy*rw+xb)*4+2]:srcD[(yy*rw+xb)*4+2];
         d[i+3]=Math.max(srcD[i+3],srcD[(yy*rw+xr)*4+3],srcD[(yy*rw+xb)*4+3]);
       }
       if(noise>0){
@@ -1805,6 +1807,7 @@ function ieFxSyncUI(l){
   set('ieFxRgb',f.rgbShift||0); set('ieFxNoise',f.noise||0);
   const dir=$('ieFxWaveDir'); if(dir)dir.value=f.waveDir||'h';
   const on=$('ieFxWaveOn'); if(on)on.checked=!!f.waveOn;
+  const inv=$('ieFxInvert'); if(inv)inv.checked=!!f.invert;
   ['ieFxWaveAmp','ieFxWaveLen','ieFxWaveDir','ieFxWavePhase'].forEach(id=>{ const el=$(id); if(el)el.disabled=!f.waveOn; });
 }
 [['ieFxWaveAmp','waveAmp'],['ieFxWaveLen','waveLen'],['ieFxWavePhase','wavePhase'],
@@ -1820,6 +1823,11 @@ $('ieFxWaveOn').addEventListener('change',()=>{
   ieSelected().forEach(i=>{ const l=ie.layers[i]; if(l){ l.fx=l.fx||{}; l.fx.waveOn=on;
     if(on&&!(l.fx.waveAmp>0))l.fx.waveAmp=20; } });
   ieFxSyncUI(ie.layers[ie.sel]); ieDraw(); ieHistCommit();
+});
+$('ieFxInvert').addEventListener('change',()=>{
+  const on=$('ieFxInvert').checked;
+  ieSelected().forEach(i=>{ const l=ie.layers[i]; if(l){ l.fx=l.fx||{}; l.fx.invert=on; } });
+  ieDraw(); ieHistCommit();
 });
 $('ieFxWaveDir').addEventListener('change',()=>{
   ieSelected().forEach(i=>{ const l=ie.layers[i]; if(l){ l.fx=l.fx||{}; l.fx.waveDir=$('ieFxWaveDir').value; } });
@@ -4170,7 +4178,7 @@ const ieAdvancedIds=['ieFontCustom','ieKerning',
   'ieBgGrad','ieBg2','ieBgGradDir','ieFrameShadowMode','ieStrokeGrad','ieStrokeGradDir','ieOutlineGrad','ieOutlineGradDir',
   'ieSwapFillStroke','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike',
   'ieChartData','ieShearX','ieShearY','ieCustomSize','ieBlend','ieTexture','ieTextureOpacity','ieTextureBlend','ieTextureScale','ieTextureColorOn','ieTextureColor','ieTextureImgBtn',
-  'ieShapeColor2','ieFontColor2','ieOutlineColor2','ieStrokeColor2','ieGroup','ieUngroup','ieMask','ieUnmask','ieKey','ieExportPdf','ieExportPsd','ieShadowOpacity','ieGrid','ieSnap','ieGridSize','ieFxWaveOn','ieFxWaveAmp','ieFxWaveLen','ieFxWaveDir','ieFxWavePhase','ieFxMosaic','ieFxRgb','ieFxNoise','ieFxReset'];
+  'ieShapeColor2','ieFontColor2','ieOutlineColor2','ieStrokeColor2','ieGroup','ieUngroup','ieMask','ieUnmask','ieKey','ieExportPdf','ieExportPsd','ieShadowOpacity','ieGrid','ieSnap','ieGridSize','ieFxInvert','ieFxWaveOn','ieFxWaveAmp','ieFxWaveLen','ieFxWaveDir','ieFxWavePhase','ieFxMosaic','ieFxRgb','ieFxNoise','ieFxReset'];
 function ieIsAdvanced(){ const m=$('ieMode'); return !!m&&m.value==='advanced'; }
 function ieApplyMode(){
   try{ if(!ieIsAdvanced()&&!localStorage.getItem('sage:iePrefs')){ $('ieGrid').checked=false; $('ieSnap').checked=false; } }catch(e){}
@@ -4733,7 +4741,8 @@ function ieValidateProject(project){
       if(!range(f.waveAmp,0,200)||!range(f.waveLen,5,2000)||!range(f.wavePhase,-360,720))return false;
       if(!range(f.mosaic,0,200)||!range(f.rgbShift,0,200)||!range(f.noise,0,100))return false;
       if(f.waveDir!=null&&!['h','v'].includes(f.waveDir))return false;
-      if(f.waveOn!=null&&typeof f.waveOn!=='boolean')return false;}
+      if(f.waveOn!=null&&typeof f.waveOn!=='boolean')return false;
+      if(f.invert!=null&&typeof f.invert!=='boolean')return false;}
     if(!stops(l.gradStops)||!stops(l.outlineGradStops)||!stops(l.strokeGradStops))return false;
     for(const k of ['color','color2','outlineColor','outlineColor2','strokeColor','strokeColor2','shadowColor','frameInnerColor','photoBorderColor','textureColor','font','shape','blend','texture','textureKind','outlineTexture','outlineTextureKind','strokeTexture','strokeTextureKind','align','kerning','gradDir','outlineGradDir','strokeGradDir','frameShadowMode','textEffect','groupId'])
       if(!str(l[k]))return false;
@@ -5244,7 +5253,7 @@ $('ieUnmask').onclick=ieReleaseMask;
 
   move(text,['ieAddText','ieText','ieFontBtn','ieFontPanel','ieFont','ieFontPreview','ieFontCustom','ieFontSize','ieWeight','ieAlign','ieFontColor','ieFontGrad','ieFontColor2','ieFontGradDir','ieOutline','ieOutlineColor','ieOutlineGrad','ieOutlineColor2','ieOutlineGradDir','ieOutlineWidth','ieKerning','ieTracking','ieLeading','ieScaleX','ieScaleXNum','ieScaleXReset','ieScaleY','ieScaleYNum','ieScaleYReset','ieUnderline','ieStrike','ieTextEffect','ieGlowOpacity','ieGlowBlur','ieGlowSize','ieSwapFillStroke']);
   move(shape,['ieShape','ieAddShape','ieChartData','ieShapeColor','ieShapeGrad','ieShapeColor2','ieShapeGradDir','ieStrokeColor','ieStrokeDash','ieStrokeWidth','ieStrokeGrad','ieStrokeColor2','ieStrokeGradDir','ieFrameWidth','ieFrameInset','ieFrameFill','ieFrameInnerFill','ieFrameInnerColor']);
-  move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile','ieFxWaveOn','ieFxWaveAmp','ieFxWaveLen','ieFxWaveDir','ieFxWavePhase','ieFxMosaic','ieFxRgb','ieFxNoise','ieFxReset']);
+  move(effect,['iePhotoBorder','iePhotoBorderW','iePhotoBorderColor','ieBlend','ieOpacity','ieShadow','ieShadowColor','ieShadowOpacity','ieFrameShadowMode','ieShadowBlur','ieShadowX','ieShadowXNum','ieShadowXReset','ieShadowY','ieShadowYNum','ieShadowYReset','ieTexture','ieTextureBlend','ieTextureOpacity','ieTextureScale','ieTextureColorOn','ieTextureImgBtn','ieTextureImgFile','ieFxInvert','ieFxWaveOn','ieFxWaveAmp','ieFxWaveLen','ieFxWaveDir','ieFxWavePhase','ieFxMosaic','ieFxRgb','ieFxNoise','ieFxReset']);
   move(arrange,['ieAngle','ieAngleReset','ieTransform','ieFront','ieBack','ieDuplicate','ieCopy','iePaste','ieAlignLabel','align:','ieFlipX','ieFlipY','ieGroup','ieUngroup','ieMask','ieUnmask','ieDelete']);
   move(image,['ieAddImg','ieReplaceImg','ieImgFile','ieCrop','ieKey','ieBrightness','ieContrast','ieSaturate']);
   move(canvas,['ieSize','ieCustomSize','ieBg','ieBgGrad','ieBg2','ieBgGradDir','ieTransparent','ieGrid','ieSnap','ieGridSize','ieGuide']);
