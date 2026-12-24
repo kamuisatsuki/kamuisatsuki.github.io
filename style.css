@@ -74,8 +74,8 @@ img{display:block;max-width:100%}
   max-width:calc(1040px + 12vw);
 }
 .hero-kicker{font:700 12px/1 Arial,sans-serif;letter-spacing:.32em;color:#e8c9a8}
-.hero-copy h1{font-size:clamp(40px,7vw,72px);letter-spacing:.02em;margin:14px 0 10px}
-.hero-core{font-size:clamp(19px,3vw,27px);font-weight:bold;line-height:1.6}
+.hero-copy h1{font-size:clamp(32px,5.6vw,58px);letter-spacing:.02em;line-height:1.45;margin:16px 0 14px}
+.hero-name{font-size:clamp(19px,3vw,25px);font-weight:bold;letter-spacing:.14em}
 .hero-tagline{margin-top:10px;color:rgba(245,241,236,.82)}
 .hero-actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:30px}
 .btn{
