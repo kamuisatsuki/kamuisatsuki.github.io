@@ -124,7 +124,7 @@
   /* ---------- 仕掛け：とことこ歩く猫 ---------- */
   var wrap = $("catWrap"), btn = $("catBtn"), bubble = $("catBubble"), img = $("catImg");
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var lines = ["にゃーん", "にゃ？", "……にゃ", "ごはん？", "にゃっ"];
+  var lines = ["ごはん", "草", "にゃーん", "んにゃーん？", "シャーーッッ！！"];
   var idx = 0;
 
   if (reduced) {
