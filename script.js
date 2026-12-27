@@ -68,7 +68,8 @@
   $("worksLead").textContent = WORKS_LEAD;
   $("worksList").innerHTML = WORKS.map(function (w) {
     var art = w.image
-      ? '<img src="' + esc(w.image) + '" alt="' + esc(w.title) + ' ロゴ">'
+      ? '<a class="work-art-link" href="' + esc(w.url) + '" target="_blank" rel="noopener" data-track="' + esc(w.id) + '" aria-label="' + esc(w.title) + 'を読む">' +
+        '<img src="' + esc(w.image) + '" alt="' + esc(w.title) + ' ロゴ"></a>'
       : '<span class="atari">作品ロゴ／イラスト アタリ</span>';
     return '<article class="work">' +
       '<div class="work-head">' +
