@@ -569,7 +569,7 @@ body.readOnlyTab #choiceList input,body.readOnlyTab #choiceList select{opacity:.
 <body>
 <header>
 <!-- © 2026 Toriten Software Studio. All rights reserved. -->
-<!-- STEP v2026-12-23.1 -->
+<!-- STEP v2026-12-28.1 -->
 <div class="title"><svg class="titleLogo" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#66bb6a" stroke-width="5" stroke-linecap="round"><path d="M32 32 H68 M32 68 H68 M32 32 V68 M68 32 V68"/><path d="M32 32 L68 68 M68 32 L32 68"/></g><circle cx="32" cy="32" r="17" fill="#1b8a4b"/><circle cx="68" cy="32" r="17" fill="#66bb6a"/><circle cx="32" cy="68" r="17" fill="#66bb6a"/><circle cx="68" cy="68" r="17" fill="#1b8a4b"/><g fill="#fff"><circle cx="32" cy="32" r="4.5"/><circle cx="68" cy="32" r="4.5"/><circle cx="32" cy="68" r="4.5"/><circle cx="68" cy="68" r="4.5"/></g><rect x="42" y="42" width="16" height="16" rx="3" transform="rotate(45 50 50)" fill="#ffd166"/></svg>STEP <span>Satsuki Text &amp; Episode Planner／テスト版</span></div>
 <div class="seg" role="group" aria-label="モード切り替え">
 <button id="modeNovel" data-editonly="1">小説用</button>
@@ -4169,7 +4169,7 @@ function renderSettings(){
     const supported = "showDirectoryPicker" in window;
     html = `<h2>保存先</h2>` + driveSettingsHtml() +
       setItem("自動保存（一時ファイル）",
-        "ユーザーが決めた保存先へ、作品ごとの一時ファイルを間引いて書き出します。一時ファイルは復旧用で、プロジェクトファイル書き出しや作品ZIP書き出しとは別です。保存先にDriveやiCloud等の同期フォルダを選べば、Drive接続なしでも受け渡せます。",
+        "ユーザーが決めた保存先へ、作品ごとの一時ファイルを間引いて書き出します。一時ファイルは復旧用で、プロジェクトファイル書き出しや作品ZIP書き出しとは別です。PCでDrive等の同期フォルダを保存先に選べば、Drive接続なしでも受け渡せます。",
         supported ? `
           <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="primary" id="pickDir">保存先フォルダを選ぶ</button>
